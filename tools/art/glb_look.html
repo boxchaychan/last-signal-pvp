@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>glb look</title>
+<!-- Contact sheet of a character .glb on the KayKit skeleton: turnaround views + poses of KayKit moves, for checking a modded model.
+     Run: python3 -m http.server 8000 ; node tools/art/glb_look.js <file.glb> <out.png> [cell px 320] [hide=MeshA,MeshB] [tex=path.png] -->
+<body style="margin:0;background:#333">
+<script src="../../vendor/threejs/three.min.js"></script><script src="../../vendor/threejs/GLTFLoader.js"></script><script src="../../vendor/threejs/SkeletonUtils.js"></script>
+<script>
+const ld = new THREE.GLTFLoader();
+window.look = async (file, px = 320, hide = [], tex = null, views = null, bg = '#5a5f6e') => {
+  const R = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true }); R.setSize(px * 2, px * 2); R.setPixelRatio(1); R.outputEncoding = THREE.sRGBEncoding;
+  const S = new THREE.Scene(); S.background = new THREE.Color(bg); S.add(new THREE.HemisphereLight(0xfff2e0, 0x505068, 1.15)); const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(2, 4, 3); S.add(sun);
+  const [G, AN] = await Promise.all([ld.loadAsync(file), ld.loadAsync('../../art/grind3d/hero_anims.glb')]);
+  for (const c of AN.animations) for (const t of c.tracks) t.name = t.name.replace(/^([A-Za-z]+)_\d+\./, '$1.');
+  const root = G.scene, names = []; root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; names.push(o.name); if (hide.includes(o.name)) o.visible = false; } });
+  if (tex) { const t = await new THREE.TextureLoader().loadAsync(tex); t.flipY = false; t.encoding = THREE.sRGBEncoding; root.traverse(o => { if (o.isMesh && o.material.map) { o.material = o.material.clone(); o.material.map = t; } }); }
+  S.add(root); const mix = new THREE.AnimationMixer(root), clip = n => AN.animations.find(c => c.name === n);
+  /* [clip, time share, turn (rad), camera: 'full' | 'face' | 'top'] */
+  views = views || [['Idle', 0, 0, 'full'], ['Idle', 0, .7, 'full'], ['Idle', 0, 1.57, 'full'], ['Idle', 0, 3.14, 'full'], ['Idle', 0, -.7, 'full'], ['Idle', 0, .35, 'face'], ['Idle', 0, .5, 'top'],
+    ['Running_A', .2, .6, 'full'], ['Running_A', .7, -1.2, 'full'], ['Ranged_Magic_Summon', .45, .5, 'full'], ['Q_Spell_Simple_Shoot', .4, .9, 'full'], ['Death_A', .95, .6, 'full']];
+  const cols = Math.min(views.length, 6), rows = Math.ceil(views.length / cols), sheet = document.createElement('canvas'); sheet.width = cols * px; sheet.height = rows * px; const g = sheet.getContext('2d');
+  const cam = new THREE.PerspectiveCamera(26, 1, .1, 60);
+  views.forEach(([cn, tt, turn, kind], i) => { mix.stopAllAction(); const c = clip(cn) || clip('Idle'); if (c) { const a = mix.clipAction(c); a.play(); mix.setTime(c.duration * tt); } root.rotation.y = turn; root.updateMatrixWorld(true);
+    if (kind === 'face') { cam.position.set(0, 1.75, 3.4); cam.lookAt(0, 1.62, 0); } else if (kind === 'top') { cam.position.set(0, 5.2, 4.6); cam.lookAt(0, 1.0, 0); } else { cam.position.set(0, 1.5, 7.6); cam.lookAt(0, 1.1, 0); }
+    R.render(S, cam); g.drawImage(R.domElement, (i % cols) * px, Math.floor(i / cols) * px, px, px); });
+  return { png: sheet.toDataURL('image/png'), names };
+};
+/* the pose of a clip at a time as world-space skinning deltas per bone (pose x rest^-1, column-major), for tools/blender/beauty.py */
+window.pose = async (file, cn, tt) => {
+  const [G, AN] = await Promise.all([ld.loadAsync(file), ld.loadAsync('../../art/grind3d/hero_anims.glb')]); for (const c of AN.animations) for (const t of c.tracks) t.name = t.name.replace(/^([A-Za-z]+)_\d+\./, '$1.');
+  try { const UJ = await fetch('../../art/grind3d/ual_anims.json').then(r => r.json()); for (const c of UJ.clips) AN.animations.push(THREE.AnimationClip.parse(c)); } catch (e) { }
+  const root = G.scene; root.updateMatrixWorld(true); const rest = {}; root.traverse(o => { if (o.isBone) rest[o.name] = o.matrixWorld.clone().invert(); });
+  const c = AN.animations.find(q => q.name === cn); if (!c) return { error: 'no clip ' + cn, clips: AN.animations.map(q => q.name) };
+  const mix = new THREE.AnimationMixer(root); mix.clipAction(c).play(); mix.setTime(c.duration * tt); root.updateMatrixWorld(true); const out = {};
+  root.traverse(o => { if (o.isBone) out[o.name] = o.matrixWorld.clone().multiply(rest[o.name]).elements.map(v => +v.toFixed(6)); }); return out;
+};
+</script>

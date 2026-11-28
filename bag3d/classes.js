@@ -75,6 +75,11 @@ const BAGCLS = {
     sk: { n: 'เงาพิษพันคม', d: 'พุ่งแทงศัตรูใกล้ตัว 5 ตัว ติดพิษ', cd: 7, kind: 'venom', w: { ty: 'phy', poi: 2 }, h: [[.3, .35], [.42, .35], [.54, .35], [.66, .35], [.8, .6, 1]] },
     link: { n: 'พิษในเงา', a: 'w_fast', b: 'venom', per: { cd: .08, poi: 1 }, pd: 'ตีเร็ว +8% พิษ +1', tiers: [[2, { dodge: .06 }, 'หลบ +6%'], [4, { crit: .08 }, 'คริติคอล +8%'], [6, { critd: .4 }, 'แรงคริ +40%']] } },
 };
+/* THE MASKED ARCANIST (tools/blender/arcanist.py -> art/tribe3d/people/Arcanist.glb, 2026-11-28, owner: "เอา kaykit มาโมเป็นตัวใหม่ ... ขอนักเวทย์แนวเท่ๆ
+   ไม่เอาตาแก่ถือไม้เท้า"): the KayKit Mage modded in Blender into a cool masked mage: no hat, no staff (a big floating crystal is part of the model),
+   glowing eye slits, white flame hair, faceted; same skeleton, so the same moves. An OPT-IN body of the mage class until the owner picks it: add
+   ?mage=arc to bag3d.html (it passes it on to the arena) / horde.html / tools/art/cls_portraits.html. */
+if (typeof location !== 'undefined' && /[?&]mage=arc\b/.test(location.search)) Object.assign(BAGCLS.mage, { kk: 'Arcanist', wp: [], arc: 1, r: 'ร่ายเวท · หน้ากากและคริสตัลลอย' });
 /* the links of a bag: cellsOf(o) gives an item's cells, def(id) its table entry. -> { pairs: [[a, b]], per: Map(a -> n), n, tier: [[need, bonus, text, on]] } */
 function bagLinks(cls, items, cellsOf, def) {
   const C = BAGCLS[cls], out = { pairs: [], per: new Map(), n: 0, tier: [] }; if (!C) return out; const A = BAGKIND[C.link.a], B = BAGKIND[C.link.b], m = {};

@@ -105,6 +105,10 @@ Long chats cost a lot: when the subject changes, suggest a new chat; every decis
   - the owner moves to the PC for the art (GPT pictures in one pass, Meta AI effects, Gemini, a prettier map);
   - notes and the build order: the BIG ITEM DESIGN section at the end of `docs/action-game.md`.
 - NEWEST of all (owner 2026-11-28, latest): the owner's GPT tool RigForge 2D is on the site as `rigforge.html` (2D bones + mesh + timeline + game test + sprite-sheet export; CDN scripts made local in `vendor/rigforge/`; check `tools/qa/rigforge_check.js`; notes: RIGFORGE 2D section at the end of `docs/action-game.md`). What to use it for is not decided: ask. Owner 2026-11-28 "จะให้ gpt รับต่อ": GPT / Codex develops it from now on (brief `docs/codex/rigforge/TAKEOVER.md`); Claude only merges its pull requests after `rigforge_check.js` passes.
+- NEWEST of all (owner 2026-11-28 night): MODDED KAYKIT MAGE = the Masked Arcanist (a contest with GPT's modded knight; start on "โมเดลจอมเวท" / "โม kaykit"):
+  - `art/tribe3d/people/Arcanist.glb` by `tools/blender/arcanist.py` (free Blender script, same skeleton, all moves play); version 1 lost to GPT on looks, version 2 uses the lessons: 3 colour families, big shapes, a mask over the KayKit baby face, flat shading;
+  - RULE learned: show a 3D model as a studio beauty render in a pose (`tools/blender/beauty.py` + `tools/art/glb_pose.js`), never as flat test shots;
+  - opt-in in the game: `bag3d.html?mage=arc`; viewer `modelview.html` (also opens a local .glb); the owner has not picked it as the default mage body yet: ask. Notes: the MODDED KAYKIT MAGE section at the end of `docs/action-game.md`.
 - NEWEST of all (owner 2026-11-28, latest): every repeating item has its OWN named skill ("ไอเทมมีสกิลเฉพาะ", `bag3d/itemskills.js`, 16 kinds), set off every few uses of that item:
   - in the arena: full skills with big pixel effects (`BAGISK` in `bag3d/arena.js`), a callout over the item bar and a charge bar under each item;
   - in a duel: one big blow with its effect (`castIsk` in `bag3d/cast.js`);
