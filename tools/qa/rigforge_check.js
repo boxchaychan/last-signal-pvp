@@ -55,6 +55,21 @@ async function checkJointEditing(pg, touch) {
   const canvas = await pg.locator('#stageCanvas').boundingBox();
   await drag({x:canvas.x+12, y:canvas.y+canvas.height/2}, 8, 8);
   assert.equal(await clipState(), posedClip, 'empty stage drag leaves keys alone');
+  const track = pg.locator('#timelineTrack');
+  await track.scrollIntoViewIfNeeded();
+  const trackBox = await track.boundingBox();
+  const centerY = trackBox.y + trackBox.height / 2;
+  await drag({x: trackBox.x + trackBox.width * 0.25, y: centerY}, trackBox.width * 0.25, 0);
+  assert.equal(await pg.textContent('#timeReadout'), '50%', 'timeline scrub');
+  await pg.click('#btnAddKeyframe');
+  const diamond = pg.locator('[data-key-index="1"]');
+  await diamond.scrollIntoViewIfNeeded();
+  const box = await diamond.boundingBox();
+  await drag({x: box.x + box.width / 2, y: box.y + box.height / 2}, trackBox.width * 0.2, 0);
+  const middleKeyTime = () => pg.evaluate(() => state.clips[state.currentClip].keyframes[1].t);
+  assert.equal(await middleKeyTime(), 0.7, 'keyframe drag');
+  await pg.click('#btnUndo');
+  assert.equal(await middleKeyTime(), 0.5, 'undo keyframe drag');
   if (session) await session.detach();
 }
 

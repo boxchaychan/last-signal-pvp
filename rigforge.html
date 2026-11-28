@@ -46,6 +46,7 @@
       color: #ffffff;
     }
 
+    #timelineTrack { touch-action: none; }
     .kf-diamond {
       width: 12px;
       height: 12px;
@@ -2920,30 +2921,9 @@
         dot.className = `kf-diamond absolute top-1/2 border border-slate-950 cursor-pointer z-10 ${isNear ? 'active bg-cyan-400' : 'bg-amber-400 hover:bg-amber-300'}`;
         dot.style.left = `${kf.t * 100}%`;
         dot.title = `คีย์เฟรม #${idx + 1} (${Math.round(kf.t * 100)}%)`;
-        dot.addEventListener('mousedown', e => {
-          e.stopPropagation();
-          setPlaying(false);
-          state.time = kf.t;
-          state.manualPose = {};
-          updateTimelinePlayheadUI();
-          renderKeyframeMarkers();
-          syncInspectorValues(getActivePose());
-          const onMoveKf = ev => {
-            const rect = track.getBoundingClientRect();
-            const nt = Math.max(0, Math.min(1, Math.round(((ev.clientX - rect.left) / rect.width) * 100) / 100));
-            kf.t = nt;
-            state.time = nt;
-            clip.keyframes.sort((a, b) => a.t - b.t);
-            updateTimelinePlayheadUI();
-            renderKeyframeMarkers();
-          };
-          const onUpKf = () => {
-            window.removeEventListener('mousemove', onMoveKf);
-            window.removeEventListener('mouseup', onUpKf);
-            pushHistory();
-          };
-          window.addEventListener('mousemove', onMoveKf);
-          window.addEventListener('mouseup', onUpKf);
+        dot.dataset.keyIndex = idx;
+        dot.addEventListener('click', e => {
+          if (e.detail === 0) seekTimeline(kf.t); // Keyboard activation
         });
         container.appendChild(dot);
       });
@@ -3041,21 +3021,58 @@
 
     // Timeline Scrubber
     const track = document.getElementById('timelineTrack');
-    let scrubbing = false;
-    function scrubFromEvent(e) {
-      const rect = track.getBoundingClientRect();
-      const cx = e.touches ? e.touches[0].clientX : e.clientX;
-      const t = Math.max(0, Math.min(1, (cx - rect.left) / rect.width));
-      setPlaying(false);
-      state.time = Math.round(t * 100) / 100;
+    let timelineDrag = null;
+    function seekTimeline(t) {
+      if (state.isPlaying) setPlaying(false);
+      state.time = t;
       state.manualPose = {};
       updateTimelinePlayheadUI();
-      renderKeyframeMarkers();
       syncInspectorValues(getActivePose());
     }
-    track.addEventListener('mousedown', e => { scrubbing = true; scrubFromEvent(e); });
-    window.addEventListener('mousemove', e => { if (scrubbing) scrubFromEvent(e); });
-    window.addEventListener('mouseup', () => { scrubbing = false; });
+    function timelineTime(clientX) {
+      const rect = track.getBoundingClientRect();
+      return Math.max(0, Math.min(1, Math.round((clientX - rect.left) / rect.width * 100) / 100));
+    }
+    track.addEventListener('pointerdown', e => {
+      if (timelineDrag || !e.isPrimary || e.button !== 0) return;
+      e.preventDefault();
+      const marker = e.target.closest('[data-key-index]');
+      const clip = state.clips[state.currentClip];
+      const key = marker && clip.keyframes[Number(marker.dataset.keyIndex)];
+      timelineDrag = { id: e.pointerId, clip, key, marker, originalTime: key?.t, startX: e.clientX };
+      track.setPointerCapture(e.pointerId);
+      seekTimeline(key ? key.t : timelineTime(e.clientX));
+    });
+    track.addEventListener('pointermove', e => {
+      if (e.pointerId !== timelineDrag?.id) return;
+      const { key, clip, marker, startX } = timelineDrag;
+      const t = timelineTime(e.clientX);
+      if (key) {
+        if (Math.abs(e.clientX - startX) < 2 && key.t === timelineDrag.originalTime) return;
+        if (clip.keyframes.some(other => other !== key && Math.abs(other.t - t) < 0.0001)) return;
+        key.t = t;
+        clip.keyframes.sort((a, b) => a.t - b.t);
+        marker.style.left = `${t * 100}%`;
+      }
+      if (t !== state.time) seekTimeline(t);
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      track.addEventListener(event, e => {
+        if (e.pointerId !== timelineDrag?.id) return;
+        const { key, originalTime, clip } = timelineDrag;
+        timelineDrag = null;
+        if (key && key.t !== originalTime) {
+          if (event === 'pointerup') pushHistory();
+          else {
+            key.t = originalTime;
+            clip.keyframes.sort((a, b) => a.t - b.t);
+            seekTimeline(originalTime);
+          }
+        }
+        renderKeyframeMarkers();
+        if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId);
+      });
+    }
 
     document.getElementById('btnPlayPause').addEventListener('click', () => setPlaying(!state.isPlaying));
     document.getElementById('speedSlider').addEventListener('input', e => {
@@ -3077,6 +3094,7 @@
       }
       state.manualPose = {};
       renderKeyframeMarkers();
+      pushHistory();
     });
 
     document.getElementById('btnDeleteKeyframe').addEventListener('click', () => {
@@ -3086,6 +3104,7 @@
       if (idx === -1) { showToast('เลื่อนเส้นเวลาไปที่จุดคีย์เฟรม (ข้าวหลามตัด) ก่อนลบ'); return; }
       clip.keyframes.splice(idx, 1);
       renderKeyframeMarkers();
+      pushHistory();
       showToast('ลบคีย์เฟรมเรียบร้อย');
     });
 
