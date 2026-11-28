@@ -169,8 +169,14 @@ function bagFireX(W) { const X = W.x; if (!X) return; W.nN = (W.nN | 0) + 1;
    An effect shot from above (fx.json flat) lies on the sand and turns with the floor; the others face the camera, their foot point on the ground
    (MF_FOOT = how far up the picture the ground is, .5 = a burst in the middle of the air). Sheets load on first use (the pixel one plays that time).
    ?mfx=0 = only the old pixel effects. */
-const MFX = { J: null, T: {}, n: 0, on: true, go: false };   /* this file loads before horde.html's own script: the first call reads ?mfx and fetches the list */
-function mfxInit() { if (MFX.go) return; MFX.go = true; MFX.on = Q.get('mfx') !== '0'; if (!NORENDER && MFX.on) fetch('art/bag3d/fx/fx.json?v=2').then(r => r.json()).then(j => { MFX.J = j; }).catch(() => { }); }
+const MFX = { J: null, T: {}, n: 0, on: true, go: false, tone: true };
+/* FX TONE (owner 2026-11-28 "สกิลดูไม่เข้ากับตัวละครสี แปลกคนละโทน"): the Meta effects are neon cartoon colours, the arena is a warm painted golden hour.
+   Every painted effect is graded toward the arena in its shader: less saturation and a warm tint at the SAME brightness (a first try that also darkened them looked washed out), drawn a bit smaller.
+   ?fxtone=0 = the effects as they were cut. Numbers: MFX_TONE. */
+const MFX_TONE = { sat: +(new URLSearchParams(location.search).get('fxsat') || .72), tint: [1.05, .97, .86], size: .9, op: 1 };   /* ?fxsat= tries another saturation (1 = full colour) */
+function mfxGrade(m) { if (!MFX.tone) return m; const T = MFX_TONE; m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, ${T.sat.toFixed(3)}) * vec3(${T.tint.map(v => v.toFixed(3)).join(',')}); c *= l / max(dot(c, vec3(.299, .587, .114)), 1e-4); diffuseColor.rgb = c; }   /* same brightness, colour pulled toward the warm arena */`); }; m.customProgramCacheKey = () => 'mfxtone'; return m; }   /* this file loads before horde.html's own script: the first call reads ?mfx and fetches the list */
+function mfxInit() { if (MFX.go) return; MFX.go = true; MFX.on = Q.get('mfx') !== '0'; MFX.tone = Q.get('fxtone') !== '0'; if (!NORENDER && MFX.on) fetch('art/bag3d/fx/fx.json?v=2').then(r => r.json()).then(j => { MFX.J = j; }).catch(() => { }); }
 const MF_FOOT = { pillar: .06, blaze: .08, bolt: .05, spikes: .18, rain: .1, heal: .08, vines: .1, frost: .12, poisoncloud: .12, coins: .1, tornado: .06, meteor: .26, aura: .08, react_wet: .16, revive: .28, st_poison: .2, st_burn: .22, react_shatter: .3 };
 const MF_PF = { 'fire/meteor-strike': 'meteor', 'lightning/lightning-strike': 'bolt', 'lightning/static-burst': 'react_shock', 'shadow/void-implosion': 'void', 'explosions/implosion': 'void', 'nature/poison-cloud': 'poisoncloud',
   'ice/blizzard': 'blizzard', 'ice/frost-nova': 'frost', 'ice/freeze-encase': 'frost', 'ice/ice-spike': 'react_shatter', 'holy/divine-beam': 'pillar', 'holy/holy-smite': 'pillar', 'holy/shield-bubble': 'guard', 'holy/barrier-block': 'guard',
@@ -181,10 +187,10 @@ const MF_PF = { 'fire/meteor-strike': 'meteor', 'lightning/lightning-strike': 'b
 function mfxTex(k) { let t = MFX.T[k]; if (!t) { t = MFX.T[k] = TL.load(`art/bag3d/fx/${k}.webp?v=2`, q => { q.ok = true; }); t.encoding = THREE.sRGBEncoding; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; } return t.ok ? t : null; }
 function mfx(k, x, z, size, o = {}) {   /* size = width in world units; o.pri, o.dur (loops), o.speed, o.y, o.follow, o.add (light blend), o.turn (flat ones), o.opacity */
   mfxInit(); if (NORENDER || !MFX.on || !MFX.J) return false; const E = MFX.J[k]; if (!E) return false; const base = mfxTex(k); if (!base) return false; if (MFX.n >= (o.pri ? 30 : 20)) return true; MFX.n++;
-  const tex = base.clone(); tex.needsUpdate = true; tex.repeat.set(1 / E.cols, 1 / E.rows); tex.offset.set(0, 1 - 1 / E.rows); const s = size, op = o.opacity || 1;
+  const tex = base.clone(); tex.needsUpdate = true; tex.repeat.set(1 / E.cols, 1 / E.rows); tex.offset.set(0, 1 - 1 / E.rows); const s = size * (MFX.tone ? MFX_TONE.size : 1), op = (o.opacity || 1) * (MFX.tone ? MFX_TONE.op : 1);
   const mo = { map: tex, transparent: true, depthWrite: false, fog: false, opacity: op, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }; let m;
-  if (E.flat) { m = new THREE.Mesh(GEO.plane, new THREE.MeshBasicMaterial(mo)); m.scale.set(s, 1, s); m.rotation.y = o.turn != null ? o.turn : Math.random() * TAU; m.position.set(x, (o.y || 0) + .05 + MFX.n * .002, z); m.renderOrder = 3; }
-  else { const a = MF_FOOT[k] != null ? MF_FOOT[k] : .5; m = new THREE.Sprite(new THREE.SpriteMaterial(mo)); m.center.set(.5, a); m.scale.set(s, s, 1); m.position.set(x, o.y != null ? o.y : a < .5 ? .02 : s * .36, z); m.renderOrder = 6; }
+  if (E.flat) { m = new THREE.Mesh(GEO.plane, mfxGrade(new THREE.MeshBasicMaterial(mo))); m.scale.set(s, 1, s); m.rotation.y = o.turn != null ? o.turn : Math.random() * TAU; m.position.set(x, (o.y || 0) + .05 + MFX.n * .002, z); m.renderOrder = 3; }
+  else { const a = MF_FOOT[k] != null ? MF_FOOT[k] : .5; m = new THREE.Sprite(mfxGrade(new THREE.SpriteMaterial(mo))); m.center.set(.5, a); m.scale.set(s, s, 1); m.position.set(x, o.y != null ? o.y : a < .5 ? .02 : s * .36, z); m.renderOrder = 6; }
   const clip = E.n / E.fps / (o.speed || 1), life = o.dur || clip;
   addFx(m, life, (q, kk, dt, f) => { const fr = E.loop ? Math.floor(f.t * E.fps * (o.speed || 1)) % E.n : Math.min(E.n - 1, Math.floor(f.t / clip * E.n)); tex.offset.set((fr % E.cols) / E.cols, 1 - (Math.floor(fr / E.cols) + 1) / E.rows);
     q.material.opacity = op * Math.min(1, (life - f.t) / Math.min(.25, life * .3)); if (o.follow) q.position.set(o.follow.x, q.position.y, o.follow.z); }, () => { MFX.n--; tex.dispose(); m.material.dispose(); });
