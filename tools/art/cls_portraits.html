@@ -49,14 +49,14 @@ window.render = async (only, px = 150) => { R.setSize(px * 2, px * 2);   /* px =
   const [AN, WP, KN] = await Promise.all([ld.loadAsync('../../art/grind3d/hero_anims.glb'), ld.loadAsync('../../art/tribe3d/people/weapons.glb'), ld.loadAsync('../../art/tribe3d/people/Knight.glb')]);
   for (const c of AN.animations) for (const t of c.tracks) t.name = t.name.replace(/^([A-Za-z]+)_\d+\./, '$1.'); const W = {}; for (const c of WP.scene.children) W[c.name] = c; const out = {};
   const kh = (() => { const r = THREE.SkeletonUtils.clone(KN.scene); r.updateMatrixWorld(true); const bb = new THREE.Box3(); r.traverse(o => { if (o.isSkinnedMesh) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); return bb.max.y - bb.min.y; })();   /* the KayKit body height: a Tripo body is drawn as tall */
-  for (const k in BAGCLS) { if (only && only.length && !only.includes(k)) continue; const C = BAGCLS[k], TR = TRIPO[k]; let root, clips = AN.animations, poses;
+  for (const k in BAGCLS) { if (only && only.length && !only.includes(k)) continue; const C = BAGCLS[k], TR = C.gpt ? null : TRIPO[k];   /* ?knight=gpt: GPT's Eclipse Knight is a KayKit body */ let root, clips = AN.animations, poses;
     if (TR) { const [HU, WT] = await Promise.all([ld.loadAsync(TR.file), new THREE.TextureLoader().loadAsync(TR.tex)]); const T = rigTripo(HU, KN.scene, AN.animations.filter(c => TR.poses.includes(c.name)));
       WT.flipY = false; WT.encoding = THREE.sRGBEncoding; const sm = new THREE.MeshStandardMaterial({ map: WT, roughness: .45, metalness: .4 }), w = W[TR.wp].clone(); w.traverse(o => { if (o.isMesh) o.material = sm; }); w.scale.setScalar(T.k * .5); T.bone.handslotr.add(w);
       root = new THREE.Group(); root.add(T.root); T.root.scale.setScalar(kh / (T.h / 1.12) * .86);   /* a little smaller: the two-handed sword must stay inside its cell */ root.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); clips = T.clips; poses = TR.at.map((t, i) => [TR.poses[i], t]); }
     else { const G = await ld.loadAsync('../../art/tribe3d/people/' + C.kk + '.glb'), bone = {}; let mat = null; root = THREE.SkeletonUtils.clone(G.scene);
-      root.traverse(o => { if (o.isBone) bone[o.name] = o; if (o.isSkinnedMesh) mat = mat || o.material; if (o.isMesh) o.frustumCulled = false; });
+      root.traverse(o => { if (o.isBone) bone[o.name] = o; if (o.isSkinnedMesh && (!mat || (!mat.map && o.material.map))) mat = o.material; if (o.isMesh) o.frustumCulled = false; });
       for (const [w, b] of C.wp) { const c = W[w] && W[w].clone(); if (!c || !bone[b]) continue; c.traverse(o => { if (o.isMesh) o.material = mat; }); bone[b].add(c); }
-      poses = [[C.anim.idle, .3], [C.anim.melee, .45], [C.anim.skill[C.anim.skill.length - 1], .5]]; }
+      poses = C.poses || [[C.anim.idle, .3], [C.anim.melee, .45], [C.anim.skill[C.anim.skill.length - 1], .5]]; }
     S.add(root); root.rotation.y = TR ? TR.rot : .5; root.position.x = TR ? TR.dx || 0 : 0;   /* the sword sticks out to the right: the body a little left */ const mixRoot = TR ? root.children[0] : root, mix = new THREE.AnimationMixer(mixRoot), clip = n => clips.find(c => c.name === n);
     const sheet = document.createElement('canvas'); sheet.width = px * 3; sheet.height = px; const g = sheet.getContext('2d');
     for (let i = 0; i < 3; i++) { mix.stopAllAction(); const c = clip(poses[i][0]) || clip('Idle') || clips[0], a = mix.clipAction(c); a.play(); mix.setTime(c.duration * poses[i][1]); root.updateMatrixWorld(true);
