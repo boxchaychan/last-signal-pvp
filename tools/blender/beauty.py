@@ -3,10 +3,10 @@
 # contact shadow, glow parts (emissive) made stronger. The character can stand in a pose of any KayKit / Quaternius move:
 #   python3 -m http.server 8000 ; node tools/art/glb_pose.js <file.glb> Idle 0.2 /tmp/pose.json
 #   python3 tools/blender/beauty.py <file.glb> <out.png> [pose.json] [yaw=-28] [flat] [w=840] [h=980] [samples=128] [glow=1.4] [key=1500] [bloom=.5] [dist=7.4] [look=1.12]
-# flat = shade every face flat (the faceted low-poly look) for a model that was authored smooth.
+# asis = keep the model's own roughness / metal (for a model made elsewhere, e.g. GPT's knight). flat = shade every face flat (the faceted low-poly look) for a model that was authored smooth.
 import bpy, sys, json, math
 from mathutils import Matrix, Vector
-A = sys.argv[1:]; pos = [a for a in A if '=' not in a and a != 'flat']; opt = dict(a.split('=') for a in A if '=' in a)
+A = sys.argv[1:]; pos = [a for a in A if '=' not in a and a not in ('flat', 'asis')]; opt = dict(a.split('=') for a in A if '=' in a)
 SRC, OUT = pos[0], pos[1]; POSE = pos[2] if len(pos) > 2 else None
 YAW, Wd, Ht, SMP, GLOW = float(opt.get('yaw', -28)), int(opt.get('w', 840)), int(opt.get('h', 980)), int(opt.get('samples', 128)), float(opt.get('glow', 1.4))
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=SRC)
@@ -28,8 +28,9 @@ for m in bpy.data.materials:
     if m.node_tree:
         for n in m.node_tree.nodes:
             if n.type == 'BSDF_PRINCIPLED':
-                n.inputs['Emission Strength'].default_value = GLOW if n.inputs['Emission Color'].is_linked or sum(n.inputs['Emission Color'].default_value[:3]) > 0 else 0
-                n.inputs['Roughness'].default_value = max(.62, n.inputs['Roughness'].default_value)   # matte, like painted clay
+                es = n.inputs['Emission Strength'].default_value   # a part glows only if it glowed before (GPT's knight leaves a WHITE emission colour at strength 0 on every part)
+                n.inputs['Emission Strength'].default_value = GLOW if es > 0 and (n.inputs['Emission Color'].is_linked or sum(n.inputs['Emission Color'].default_value[:3]) > 0) else 0
+                if 'asis' not in A: n.inputs['Roughness'].default_value = max(.62, n.inputs['Roughness'].default_value)   # matte, like painted clay ('asis' = keep the model's own metal / shine)
 if 'flat' in A:
     for o in bpy.data.objects:
         if o.type == 'MESH':

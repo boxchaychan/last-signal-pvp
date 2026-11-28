@@ -84,6 +84,13 @@ const BAGCLS = {
 { const m = typeof location !== 'undefined' ? (location.search.match(/[?&]mage=(\w+)/) || [])[1] : '';
   if (m === 'arc') Object.assign(BAGCLS.mage, { kk: 'Arcanist', wp: [], arc: 'arc', r: 'ร่ายเวท · หน้ากากและคริสตัลลอย' });
   else if (m !== 'kk') Object.assign(BAGCLS.mage, { kk: 'Arcanist3', wp: [], arc: 'arc3', r: 'ร่ายเวท · ฮู้ดมืดและคริสตัลลอย' }); }
+/* GPT'S ECLIPSE KNIGHT (owner 2026-11-28 night, the file of the GPT contest: art/incoming/gpt_knight/Eclipse-Knight.glb, copied as art/tribe3d/people/EclipseKnight.glb):
+   the KayKit Knight modded by GPT (octagonal sallet with a glowing visor, copper crest, moon pauldron, eclipse mantle), the SAME Rig_Medium skeleton (23 bones, same
+   places), so every KayKit / Quaternius move plays. OPT-IN body of the knight class with ?knight=gpt (instead of the Tripo demon knight); it holds the KayKit
+   two-handed sword because the class plays the two-handed moves. Class card art/bag3d/cls_knight_gpt.png (node tools/art/cls_portraits.js --gpt). */
+{ const k = typeof location !== 'undefined' ? (location.search.match(/[?&]knight=(\w+)/) || [])[1] : '';
+  if (k === 'gpt') Object.assign(BAGCLS.knight, { kk: 'EclipseKnight', wp: [['sword_2handed_color', 'handslotr']], gpt: 1, card: 'knight_gpt', r: 'แนวหน้า · ดาบใหญ่สองมือ · ชุดเกราะสุริยคราส',
+    anim: Object.assign({}, BAGCLS.knight.anim, { idle: 'Melee_2H_Idle', melee: 'Melee_2H_Attack_Slice' }), poses: [['Melee_2H_Idle', .15], ['Melee_2H_Attack_Slice', .3], ['Melee_2H_Attack_Spin', .2]] }); }
 /* the links of a bag: cellsOf(o) gives an item's cells, def(id) its table entry. -> { pairs: [[a, b]], per: Map(a -> n), n, tier: [[need, bonus, text, on]] } */
 function bagLinks(cls, items, cellsOf, def) {
   const C = BAGCLS[cls], out = { pairs: [], per: new Map(), n: 0, tier: [] }; if (!C) return out; const A = BAGKIND[C.link.a], B = BAGKIND[C.link.b], m = {};
