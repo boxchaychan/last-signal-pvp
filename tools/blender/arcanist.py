@@ -13,12 +13,17 @@
 #   - the cape re-cut into two pointed tails with a lining and a brass sigil;
 #   - no staff: ONE big floating crystal with a brass ring and two small shards at his left.
 # Output = ONE skinned mesh "Arcanist_Body" + the skeleton, one material with a base-colour and an EMISSIVE palette (eyes, crystal, clasp gem).
+# VERSION 3 (ARC=3 -> Arcanist3.glb; owner 2026-11-28 "ลองเทส" after looking at GPT's knight again): what the knight did better = ONE big helmet-like head
+# shape with one signature crest, trim lines that cut the shapes, ONE glow. So version 3 drops the white hair and the mask: a big faceted HOOD
+# (chiselled, triangulated) with a dark face opening, a rolled brass rim, two glowing eyes floating in the dark, a tall point swept back, a crimson
+# gem; coat, hood and mantle are one indigo family, the flared collar goes, crimson = the one small warm accent (cape lining, gems).
 import bpy, bmesh, math, sys, os
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 SRC = 'art/tribe3d/people/Mage.glb'
-OUT = sys.argv[-1] if sys.argv[-1].endswith('.glb') else 'art/tribe3d/people/Arcanist.glb'
+V3 = os.environ.get('ARC', '2') == '3'   # ARC=3: VERSION 3, the HOODED arcanist (see the VERSION 3 notes above)
+OUT = sys.argv[-1] if sys.argv[-1].endswith('.glb') else ('art/tribe3d/people/Arcanist3.glb' if V3 else 'art/tribe3d/people/Arcanist.glb')
 DECI = float(os.environ.get('DECI', '0'))   # > 0 = decimate the KayKit parts to this share of their faces (bigger facets)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -42,6 +47,11 @@ RAMPS = {   # name: (col, row, [(t, colour)], emissive stops or None)
     'GLOW': (3, 1, [(0, '#b8fbff'), (.5, '#58eaff'), (1, '#1fb0e4')], [(0, '#8cf4ff'), (.5, '#3cd4f0'), (1, '#1690c8')]),
     'CRYSTAL': (5, 1, [(0, '#cdfcff'), (.4, '#60e6ff'), (1, '#2f7fe2')], [(0, '#90ecff'), (.4, '#34bce6'), (1, '#1e5cc0')]),
 }
+if V3:   # one indigo family for coat, hood and mantle (the hood a step lighter), brass trim, cyan glow only in the eyes and the crystal, crimson = the one small warm accent
+    RAMPS.update({'COAT': (0, 1, [(0, '#4f4a96'), (.35, '#363170'), (.65, '#24204e'), (1, '#100e28')], None),
+                  'MANTLE': (1, 1, [(0, '#6f69c0'), (.4, '#4b4599'), (1, '#25215a')], None),   # the first try (#857ed6) went pale in the studio light
+                  'LINING': (2, 1, [(0, '#d2506a'), (.5, '#962a46'), (1, '#4c1026')], None),
+                  'VOID': (3, 0, [(0, '#221d40'), (.5, '#100d24'), (1, '#05040c')], None)}); del RAMPS['MASK'], RAMPS['HAIR']
 def ramp(stops, n):
     out = np.zeros((n, 3)); ts = [s[0] for s in stops]; cs = [hx(s[1]) for s in stops]
     for i in range(n):
@@ -76,6 +86,7 @@ def parts_of(bm):
     return out
 def rule(mesh, blk, n, lo, hi, v0, v1):   # -> block name | 'DEL' | None (keep KayKit's)
     if mesh == 'Head':
+        if V3: return 'DEL'   # version 3: the whole KayKit head goes (the hood covers it)
         if blk == (0, 0) and (n == 196 or lo.x > .3 or hi.x < -.3): return None   # the face shell (under the mask) and the ears stay skin
         return 'DEL'   # hair, brows, eyes, nose, mouth
     if mesh == 'Body':
@@ -113,7 +124,7 @@ for key, ob in OB.items():
     if DECI > 0 and key != 'Head':
         md = ob.modifiers.new('deci', 'DECIMATE'); md.ratio = DECI
         with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]): bpy.ops.object.modifier_move_to_index(modifier='deci', index=0); bpy.ops.object.modifier_apply(modifier='deci')
-_bm = bmesh.new(); _bm.from_mesh(OB['Head'].data); FACE = BVHTree.FromBMesh(_bm)   # the bare face, for fitting the mask on it
+if not V3: _bm = bmesh.new(); _bm.from_mesh(OB['Head'].data); FACE = BVHTree.FromBMesh(_bm)   # the bare face, for fitting the mask on it
 
 # ---------- new geometry: parts are lists of vertices (place, shade in the ramp, bone weights) and faces (vertex ids, palette block)
 class Part:
@@ -161,24 +172,7 @@ for a, b in ((top, rt), (rt, bot), (bot, lf), (lf, top)): bar(a, b, .032, 'BRASS
 for a, b in (((0, cy, .9), (.045, cy, .84)), ((.045, cy, .84), (0, cy, .78)), ((0, cy, .78), (-.045, cy, .84)), ((-.045, cy, .84), (0, cy, .9))): bar(a, b, .034, 'BRASS', .15)
 NEW.append(P.build())
 
-# ---------- hair: KayKit's face is only a front shell (the old hair closed the back of the head): the cap is a whole rounded-box skull a little
-# smaller than the face in front, so the face / mask pokes out of it; then fat spikes swept up and back like a white flame
-P = Part('Arc_HairCap', HEADW); CC = Vector((0, .05, 1.615)); RA, RB, RC, PW = .505, .47, .41, 2.5; NS, NR = 14, 8
-def sq(d): return (abs(d.x / RA) ** PW + abs(d.y / RB) ** PW + abs(d.z / RC) ** PW) ** (-1 / PW)
-rows = []
-for i in range(1, NR):
-    ph = math.pi * i / NR; rows.append([])
-    for j in range(NS):
-        th = 6.2832 * (j + .5) / NS; d = Vector((math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph))); c = CC + d * sq(d)
-        k = min(1, max(0, (-.02 - c.y) / .13)) * min(1, max(0, (1.80 - c.z) / .10)); c.x *= 1 - .16 * k; c.y += .05 * k   # the cheeks: the cap stays inside the face there (no helmet look)
-        rows[-1].append(P.vert(c, .5 + .45 * i / NR))
-tp, bt = P.vert(CC + Vector((0, 0, RC)), .5), P.vert(CC - Vector((0, 0, RC)), .95)
-for j in range(NS):
-    P.face((tp, rows[0][j], rows[0][(j + 1) % NS]), 'HAIR'); P.face((bt, rows[-1][(j + 1) % NS], rows[-1][j]), 'HAIR')
-    for i in range(NR - 2): P.face((rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % NS], rows[i][(j + 1) % NS]), 'HAIR')
-NEW.append(P.build())
-P = Part('Arc_Hair', HEADW)
-def spike(root, tip, w, th, bend=(0, 0, 0), sides=5, rings=3, blk='HAIR', f0=.9, f1=.05):
+def spike(root, tip, w, th, bend=(0, 0, 0), sides=5, rings=3, blk='HAIR', f0=.9, f1=.05, tipblk=None):   # tipblk = another block for the last stretch (a brass cap)
     root, tip = Vector(root), Vector(tip); mid = (root + tip) / 2 + Vector(bend); N0 = (root - HC).normalized(); R = []
     for i in range(rings):
         t = i / rings; c = (1 - t) ** 2 * root + 2 * (1 - t) * t * mid + t * t * tip; T = (2 * (1 - t) * (mid - root) + 2 * t * (tip - mid)).normalized()
@@ -186,64 +180,137 @@ def spike(root, tip, w, th, bend=(0, 0, 0), sides=5, rings=3, blk='HAIR', f0=.9,
         R.append([P.vert(c + S * (w / 2 * k * math.cos(6.2832 * j / sides)) + N * (th / 2 * k * math.sin(6.2832 * j / sides)), f0 + (f1 - f0) * t) for j in range(sides)])
     tp = P.vert(tip, f1)
     for i in range(rings - 1):
-        for j in range(sides): P.face((R[i][j], R[i][(j + 1) % sides], R[i + 1][(j + 1) % sides], R[i + 1][j]), blk)
-    for j in range(sides): P.face((R[-1][j], R[-1][(j + 1) % sides], tp), blk)
-SP = [   # root, tip, width, thickness, bend
-    # the front: three big spikes rising from the top of the mask, leaning back
-    ((0, -.34, 1.93), (.04, -.26, 2.56), .34, .22, (0, -.16, .06)), ((-.27, -.28, 1.92), (-.50, -.16, 2.38), .32, .20, (-.04, -.14, .06)), ((.27, -.28, 1.92), (.52, -.12, 2.34), .32, .20, (.04, -.14, .06)),
-    # behind them
-    ((-.15, -.02, 2.0), (-.24, .24, 2.54), .34, .22, (0, -.10, .10)), ((.16, .0, 2.0), (.28, .30, 2.46), .34, .22, (0, -.10, .10)),
-    # the back: layered, swept back and up
-    ((0, .26, 1.98), (0, .70, 2.34), .34, .22, (0, 0, .14)), ((-.28, .20, 1.92), (-.56, .56, 2.18), .30, .20, (0, 0, .12)), ((.28, .20, 1.92), (.56, .56, 2.18), .30, .20, (0, 0, .12)),
-    ((-.16, .40, 1.72), (-.34, .80, 1.86), .28, .18, (0, .04, .08)), ((.16, .40, 1.72), (.34, .80, 1.86), .28, .18, (0, .04, .08)), ((0, .42, 1.64), (0, .78, 1.66), .26, .17, (0, .06, .04)),
-    # the sides: swept back over the ears
-    ((-.45, -.06, 1.86), (-.74, .20, 2.04), .26, .18, (-.05, -.02, .06)), ((.45, -.06, 1.86), (.74, .20, 2.04), .26, .18, (.05, -.02, .06)),
-    ((-.47, .10, 1.68), (-.72, .46, 1.72), .24, .16, (-.04, .02, .03)), ((.47, .10, 1.68), (.72, .46, 1.72), .24, .16, (.04, .02, .03)),
-]
-for s in SP: spike(*s)
-NEW.append(P.build())
+        for j in range(sides): P.face((R[i][j], R[i][(j + 1) % sides], R[i + 1][(j + 1) % sides], R[i + 1][j]), tipblk if tipblk and i == rings - 2 else blk)
+    for j in range(sides): P.face((R[-1][j], R[-1][(j + 1) % sides], tp), tipblk or blk)
+if not V3:
+    # ---------- hair: KayKit's face is only a front shell (the old hair closed the back of the head): the cap is a whole rounded-box skull a little
+    # smaller than the face in front, so the face / mask pokes out of it; then fat spikes swept up and back like a white flame
+    P = Part('Arc_HairCap', HEADW); CC = Vector((0, .05, 1.615)); RA, RB, RC, PW = .505, .47, .41, 2.5; NS, NR = 14, 8
+    def sq(d): return (abs(d.x / RA) ** PW + abs(d.y / RB) ** PW + abs(d.z / RC) ** PW) ** (-1 / PW)
+    rows = []
+    for i in range(1, NR):
+        ph = math.pi * i / NR; rows.append([])
+        for j in range(NS):
+            th = 6.2832 * (j + .5) / NS; d = Vector((math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph))); c = CC + d * sq(d)
+            k = min(1, max(0, (-.02 - c.y) / .13)) * min(1, max(0, (1.80 - c.z) / .10)); c.x *= 1 - .16 * k; c.y += .05 * k   # the cheeks: the cap stays inside the face there (no helmet look)
+            rows[-1].append(P.vert(c, .5 + .45 * i / NR))
+    tp, bt = P.vert(CC + Vector((0, 0, RC)), .5), P.vert(CC - Vector((0, 0, RC)), .95)
+    for j in range(NS):
+        P.face((tp, rows[0][j], rows[0][(j + 1) % NS]), 'HAIR'); P.face((bt, rows[-1][(j + 1) % NS], rows[-1][j]), 'HAIR')
+        for i in range(NR - 2): P.face((rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % NS], rows[i][(j + 1) % NS]), 'HAIR')
+    NEW.append(P.build())
+    P = Part('Arc_Hair', HEADW)
+    SP = [   # root, tip, width, thickness, bend
+        # the front: three big spikes rising from the top of the mask, leaning back
+        ((0, -.34, 1.93), (.04, -.26, 2.56), .34, .22, (0, -.16, .06)), ((-.27, -.28, 1.92), (-.50, -.16, 2.38), .32, .20, (-.04, -.14, .06)), ((.27, -.28, 1.92), (.52, -.12, 2.34), .32, .20, (.04, -.14, .06)),
+        # behind them
+        ((-.15, -.02, 2.0), (-.24, .24, 2.54), .34, .22, (0, -.10, .10)), ((.16, .0, 2.0), (.28, .30, 2.46), .34, .22, (0, -.10, .10)),
+        # the back: layered, swept back and up
+        ((0, .26, 1.98), (0, .70, 2.34), .34, .22, (0, 0, .14)), ((-.28, .20, 1.92), (-.56, .56, 2.18), .30, .20, (0, 0, .12)), ((.28, .20, 1.92), (.56, .56, 2.18), .30, .20, (0, 0, .12)),
+        ((-.16, .40, 1.72), (-.34, .80, 1.86), .28, .18, (0, .04, .08)), ((.16, .40, 1.72), (.34, .80, 1.86), .28, .18, (0, .04, .08)), ((0, .42, 1.64), (0, .78, 1.66), .26, .17, (0, .06, .04)),
+        # the sides: swept back over the ears
+        ((-.45, -.06, 1.86), (-.74, .20, 2.04), .26, .18, (-.05, -.02, .06)), ((.45, -.06, 1.86), (.74, .20, 2.04), .26, .18, (.05, -.02, .06)),
+        ((-.47, .10, 1.68), (-.72, .46, 1.72), .24, .16, (-.04, .02, .03)), ((.47, .10, 1.68), (.72, .46, 1.72), .24, .16, (.04, .02, .03)),
+    ]
+    for s in SP: spike(*s)
+    NEW.append(P.build())
 
-# ---------- the mask: an angular plate over the whole face (designed by hand, then pushed out wherever it would sink into the face), slanted glowing
-# eye slits, a brass brow with a point in the middle
-P = Part('Arc_Mask', HEADW)
-HALF = {   # right half (x >= 0), columns a (centre ridge) .. e (edge in front of the ear); rows 0 (top, under the hair) .. 6 (chin)
-    'a': [(0, -.385, 1.945), (0, -.58, 1.80), (0, -.515, 1.70), (0, -.63, 1.545), (0, -.555, 1.40), (0, -.50, 1.275), (0, -.43, 1.16)],   # brow overhang, the eyes set back, a sharp nose ridge, a pointed chin
-    'b': [(.17, -.37, 1.94), (.19, -.56, 1.80), (.17, -.485, 1.70), (.14, -.525, 1.545), (.15, -.50, 1.40), (.11, -.455, 1.275)],
-    'c': [(.30, -.31, 1.925), (.35, -.48, 1.80), (.34, -.425, 1.70), (.33, -.44, 1.545), (.30, -.43, 1.40), (.21, -.39, 1.29)],
-    'd': [None, (.465, -.31, 1.79), (.47, -.27, 1.70), (.47, -.27, 1.545), (.42, -.30, 1.40), (.30, -.31, 1.31)],
-    'e': [None, (.495, -.10, 1.77), (.50, -.08, 1.69), (.50, -.08, 1.545), (.46, -.10, 1.40), None],
-}
-def fit(p, margin=.03):   # keep a mask point at least `margin` outside the face
-    p = Vector(p); hit = FACE.find_nearest(p)
-    if hit[0] is None: return p
-    d = (p - hit[0]).dot(hit[1]); return p if d >= margin else hit[0] + hit[1] * margin
-MV = {}
-for sx in (1, -1):
-    for col, pts in HALF.items():
-        for r, p in enumerate(pts):
-            if p is None or (sx < 0 and col == 'a'): continue
-            MV[(sx, col, r)] = P.vert(fit((p[0] * sx, p[1], p[2])), .25 + .1 * r)
-def mv(sx, col, r): return MV.get((1 if col == 'a' else sx, col, r))
-for sx in (1, -1):
-    for c0, c1 in (('a', 'b'), ('b', 'c'), ('c', 'd'), ('d', 'e')):
-        for r in range(6):
-            q = [mv(sx, c0, r), mv(sx, c1, r), mv(sx, c1, r + 1), mv(sx, c0, r + 1)]; q = [i for i in q if i is not None]
-            if len(set(q)) >= 3: P.face(q if sx > 0 else q[::-1], 'MASK')
-MASK = P.build(recalc=False)
-bm = bmesh.new(); bm.from_mesh(MASK.data); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(MASK.data); MBVH = BVHTree.FromBMesh(bm); NEW.append(MASK)
-def on_mask(x, z, lift=.012):
-    hit = MBVH.ray_cast(Vector((x, -2, z)), Vector((0, 1, 0)))
-    if hit[0] is None: hit = MBVH.find_nearest(Vector((x, -.4, z)))   # past the edge of the mask: the nearest point of it
-    return hit[0] + Vector((0, -lift, 0))
-P = Part('Arc_MaskTrim', HEADW)
-for sx in (1, -1):   # the eyes: slanted up and out, sharp
-    q = [P.vert(on_mask(sx * x, z), f) for x, z, f in ((.075, 1.612, .6), (.10, 1.668, .2), (.36, 1.722, .1), (.335, 1.655, .5))]; P.face(q if sx > 0 else q[::-1], 'GLOW')
-    brow = [(0, 1.835, 1.775), (.18, 1.845, 1.785), (.34, 1.84, 1.78), (.45, 1.81, 1.755)]   # x, z of the top edge, z of the bottom edge: a brass band along the brow
-    for (x0, t0, b0), (x1, t1, b1) in zip(brow, brow[1:]):
-        q = [P.vert(on_mask(sx * x0, b0, .02), .7), P.vert(on_mask(sx * x0, t0, .02), .25), P.vert(on_mask(sx * x1, t1, .02), .25), P.vert(on_mask(sx * x1, b1, .02), .7)]; P.face(q if sx < 0 else q[::-1], 'BRASS')
-c = on_mask(0, 1.86, .03); pts = [P.vert(c + Vector(o), f) for o, f in (((0, -.02, .16), .1), ((.07, 0, 0), .5), ((0, -.02, -.07), .8), ((-.07, 0, 0), .5), ((0, -.05, .02), .3))]   # the point of the brow: a small brass blade standing on the forehead
-for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)): P.face((pts[a], pts[b], pts[4]), 'BRASS')
-NEW.append(P.build())
+    # ---------- the mask: an angular plate over the whole face (designed by hand, then pushed out wherever it would sink into the face), slanted glowing
+    # eye slits, a brass brow with a point in the middle
+    P = Part('Arc_Mask', HEADW)
+    HALF = {   # right half (x >= 0), columns a (centre ridge) .. e (edge in front of the ear); rows 0 (top, under the hair) .. 6 (chin)
+        'a': [(0, -.385, 1.945), (0, -.58, 1.80), (0, -.515, 1.70), (0, -.63, 1.545), (0, -.555, 1.40), (0, -.50, 1.275), (0, -.43, 1.16)],   # brow overhang, the eyes set back, a sharp nose ridge, a pointed chin
+        'b': [(.17, -.37, 1.94), (.19, -.56, 1.80), (.17, -.485, 1.70), (.14, -.525, 1.545), (.15, -.50, 1.40), (.11, -.455, 1.275)],
+        'c': [(.30, -.31, 1.925), (.35, -.48, 1.80), (.34, -.425, 1.70), (.33, -.44, 1.545), (.30, -.43, 1.40), (.21, -.39, 1.29)],
+        'd': [None, (.465, -.31, 1.79), (.47, -.27, 1.70), (.47, -.27, 1.545), (.42, -.30, 1.40), (.30, -.31, 1.31)],
+        'e': [None, (.495, -.10, 1.77), (.50, -.08, 1.69), (.50, -.08, 1.545), (.46, -.10, 1.40), None],
+    }
+    def fit(p, margin=.03):   # keep a mask point at least `margin` outside the face
+        p = Vector(p); hit = FACE.find_nearest(p)
+        if hit[0] is None: return p
+        d = (p - hit[0]).dot(hit[1]); return p if d >= margin else hit[0] + hit[1] * margin
+    MV = {}
+    for sx in (1, -1):
+        for col, pts in HALF.items():
+            for r, p in enumerate(pts):
+                if p is None or (sx < 0 and col == 'a'): continue
+                MV[(sx, col, r)] = P.vert(fit((p[0] * sx, p[1], p[2])), .25 + .1 * r)
+    def mv(sx, col, r): return MV.get((1 if col == 'a' else sx, col, r))
+    for sx in (1, -1):
+        for c0, c1 in (('a', 'b'), ('b', 'c'), ('c', 'd'), ('d', 'e')):
+            for r in range(6):
+                q = [mv(sx, c0, r), mv(sx, c1, r), mv(sx, c1, r + 1), mv(sx, c0, r + 1)]; q = [i for i in q if i is not None]
+                if len(set(q)) >= 3: P.face(q if sx > 0 else q[::-1], 'MASK')
+    MASK = P.build(recalc=False)
+    bm = bmesh.new(); bm.from_mesh(MASK.data); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(MASK.data); MBVH = BVHTree.FromBMesh(bm); NEW.append(MASK)
+    def on_mask(x, z, lift=.012):
+        hit = MBVH.ray_cast(Vector((x, -2, z)), Vector((0, 1, 0)))
+        if hit[0] is None: hit = MBVH.find_nearest(Vector((x, -.4, z)))   # past the edge of the mask: the nearest point of it
+        return hit[0] + Vector((0, -lift, 0))
+    P = Part('Arc_MaskTrim', HEADW)
+    for sx in (1, -1):   # the eyes: slanted up and out, sharp
+        q = [P.vert(on_mask(sx * x, z), f) for x, z, f in ((.075, 1.612, .6), (.10, 1.668, .2), (.36, 1.722, .1), (.335, 1.655, .5))]; P.face(q if sx > 0 else q[::-1], 'GLOW')
+        brow = [(0, 1.835, 1.775), (.18, 1.845, 1.785), (.34, 1.84, 1.78), (.45, 1.81, 1.755)]   # x, z of the top edge, z of the bottom edge: a brass band along the brow
+        for (x0, t0, b0), (x1, t1, b1) in zip(brow, brow[1:]):
+            q = [P.vert(on_mask(sx * x0, b0, .02), .7), P.vert(on_mask(sx * x0, t0, .02), .25), P.vert(on_mask(sx * x1, t1, .02), .25), P.vert(on_mask(sx * x1, b1, .02), .7)]; P.face(q if sx < 0 else q[::-1], 'BRASS')
+    c = on_mask(0, 1.86, .03); pts = [P.vert(c + Vector(o), f) for o, f in (((0, -.02, .16), .1), ((.07, 0, 0), .5), ((0, -.02, -.07), .8), ((-.07, 0, 0), .5), ((0, -.05, .02), .3))]   # the point of the brow: a small brass blade standing on the forehead
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)): P.face((pts[a], pts[b], pts[4]), 'BRASS')
+    NEW.append(P.build())
+
+# ---------- VERSION 3 head: ONE big faceted HOOD (it reads like a helmet), a dark face opening with a rolled brass rim, two glowing eyes floating
+# in the dark, a tall point swept back (the one signature shape), a crimson gem over the opening
+if V3:
+    HC3 = Vector((0, .02, 1.66)); RA3, RF3, RK3, RC3, PW3 = .64, .60, .64, .53, 2.3   # half-sizes across / to the front / to the back / up-down, squareness
+    def shell(e):   # a direction (in the hood's own scaled space) -> the point of the hood that way
+        e = e.normalized(); s = (abs(e.x) ** PW3 + abs(e.y) ** PW3 + abs(e.z) ** PW3) ** (-1 / PW3)
+        return HC3 + Vector((e.x * RA3, e.y * (RF3 if e.y < 0 else RK3), e.z * RC3)) * s
+    def e_of(x, z):   # the front direction whose hood point lies over (x, z)
+        nx, nz = x / RA3, (z - HC3.z) / RC3; return Vector((nx, -math.sqrt(max(.04, 1 - nx * nx - nz * nz)), nz)).normalized()
+    OZ, NA = 1.585, 20
+    def rim2d(a):   # the opening seen from the front (a = 0 at the top): wide at the eyes, a rounded chin, a pointed arch on top
+        s, c = math.sin(a), math.cos(a); return .41 * s, OZ + (.30 * c + .16 * c ** 12 if c > 0 else .29 * c)
+    def shade(z): return min(.95, max(.25, .25 + .7 * (2.2 - z) / 1.1))   # light on top, dark below (the KayKit ramps); not the palest end: in the studio light it went pale
+    import random; rnd = random.Random(7); BK = Vector((0, 1, 0)); TS = [0, .05, .15, .28, .42, .57, .72, .86]
+    P = Part('Arc_Hood', HEADW); G = []; RIM = []
+    for i in range(NA):
+        x, z = rim2d(6.2832 * i / NA); e0 = e_of(x, z); om = math.acos(max(-1, min(1, e0.dot(BK)))); col = []
+        for t in TS:
+            p = shell((e0 * math.sin((1 - t) * om) + BK * math.sin(t * om)) / math.sin(om))
+            if t == 0: RIM.append(p.copy())
+            if t >= .15: p += Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * .014   # chiselled: no two facets alike
+            col.append(P.vert(p, .3 if t < .1 else shade(p.z)))
+        G.append(col)
+    # (the back is one cap face, triangulated with the rest: no star of thin triangles round a pole)
+    for i in range(NA):
+        A, B = G[i], G[(i + 1) % NA]
+        for j in range(len(TS) - 1): P.face((A[j], B[j], B[j + 1], A[j + 1]), 'BRASS' if j == 0 else 'MANTLE')
+    P.face([c[-1] for c in G], 'MANTLE')
+    HOOD = P.build()
+    bm = bmesh.new(); bm.from_mesh(HOOD.data); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(HOOD.data); bm.free(); NEW.append(HOOD)
+    # the inside: the brass rim rolls in, then the dark goes deep; the eyes float in it
+    P = Part('Arc_HoodIn', HEADW); ry = sum(p.y for p in RIM) / NA; R0, L1, L2 = [], [], []
+    for p in RIM:
+        c = Vector((0, p.y, OZ + .03)); R0.append(P.vert(p, .25)); L1.append(P.vert(p + (c - p) * .07 + Vector((0, .07, 0)), .6)); L2.append(P.vert(p + (c - p) * .18 + Vector((0, .22, 0)), .7))
+    ctr = P.vert(Vector((0, ry + .34, OZ)), .95)
+    for i in range(NA):
+        j = (i + 1) % NA; P.face((R0[i], R0[j], L1[j], L1[i]), 'BRASS'); P.face((L1[i], L1[j], L2[j], L2[i]), 'VOID'); P.face((L2[i], L2[j], ctr), 'VOID')
+    NEW.append(P.build())
+    P = Part('Arc_HoodEyes', HEADW)
+    def eye_pt(x, z, back=.11): p = shell(e_of(x, z)); return Vector((x, p.y + back, z))
+    for sx in (1, -1):   # slanted up and out, sharp: the only face he shows
+        q = [P.vert(eye_pt(sx * x, z), f) for x, z, f in ((.065, 1.575, .6), (.085, 1.64, .2), (.32, 1.70, .1), (.30, 1.62, .5))]; P.face(q if sx > 0 else q[::-1], 'GLOW')
+    NEW.append(P.build())
+    # the point of the hood: tall, swept back, a little forward-curled like a flame; a brass cap on its tip
+    P = Part('Arc_HoodPoint', HEADW)
+    spike((0, .10, 2.06), (0, .80, 2.78), .46, .38, (0, -.20, .20), 7, 5, 'MANTLE', .55, .12, 'BRASS')
+    NEW.append(P.build())
+    # a crimson gem in a brass setting just over the point of the opening, lying on the slope of the hood
+    P = Part('Arc_HoodGem', HEADW); gz = OZ + .46 + .075; base = shell(e_of(0, gz)); n = (base - HC3).normalized(); up = Vector((0, 0, 1)); up = (up - n * up.dot(n)).normalized(); rt = up.cross(n)
+    def gem(c, rx, rz, lift, blk, f0, f1):
+        tp, bt, lf, r_, fr = (P.vert(c + o, f) for o, f in ((up * rz, f0), (-up * rz, f1), (-rt * rx, .5), (rt * rx, .5), (n * lift, f0)))
+        for a, b in ((tp, lf), (lf, bt), (bt, r_), (r_, tp)): P.face((a, b, fr), blk)
+    gem(base + n * .005, .085, .11, .035, 'BRASS', .2, .8); gem(base + n * .03, .05, .07, .04, 'LINING', .05, .6)
+    NEW.append(P.build())
 
 # ---------- the mantle: a yoke over the shoulders with a zigzag brass edge (its sides are weighted to the upper arms: they hang when the arms hang),
 # and the flared collar that stands on it, open at the front, higher at the back
@@ -262,24 +329,25 @@ for i in range(NT):
     A, B = ringsM[i], ringsM[(i + 1) % NT]
     for j, blk in ((0, 'MANTLE'), (1, 'MANTLE'), (2, 'BRASS')): P.face((A[j], B[j], B[j + 1], A[j + 1]), blk)
 NEW.append(P.build())
-P = Part('Arc_Collar', CH); TH = [math.radians(-138 + 276 * i / 14) for i in range(15)]; CY = .03
-def ztop(a): d = abs(math.degrees(a)); return 1.57 - .09 * (d / 90) ** 2 if d <= 90 else 1.48 - .30 * ((d - 90) / 48) ** 1.2
-def ring(a, s, inner):   # s: 0 base .. 1 top
-    zt = ztop(a); z = 1.16 + (zt - 1.16) * s; k = s ** .8; rx = .36 + .22 * k; ry = .35 + .21 * k
-    if inner: rx -= .03; ry -= .03
-    return Vector((rx * math.sin(a), CY + ry * math.cos(a), z))
-Sx = [0, .5, .86, 1.0]; out = [[P.vert(ring(a, s, False), .55 - .3 * s) for s in Sx] for a in TH]; inn = [[P.vert(ring(a, s, True), .3 + .4 * (1 - s)) for s in Sx] for a in TH]
-for i in range(14):
-    for j in range(3): P.face((out[i][j], out[i + 1][j], out[i + 1][j + 1], out[i][j + 1]), 'BRASS' if j == 2 else 'MANTLE'); P.face((inn[i + 1][j], inn[i][j], inn[i][j + 1], inn[i + 1][j + 1]), 'DARK')
-    P.face((out[i][3], out[i + 1][3], inn[i + 1][3], inn[i][3]), 'BRASS')
-for i in (0, 14):
-    for j in range(3): q = (out[i][j], out[i][j + 1], inn[i][j + 1], inn[i][j]); P.face(q if i == 14 else q[::-1], 'BRASS')
-NEW.append(P.build(recalc=False))
-P = Part('Arc_Clasp', CH); c = Vector((0, -.36, 1.17))   # the clasp that closes the mantle: a brass plate and a glowing diamond
+if not V3:
+    P = Part('Arc_Collar', CH); TH = [math.radians(-138 + 276 * i / 14) for i in range(15)]; CY = .03
+    def ztop(a): d = abs(math.degrees(a)); return 1.57 - .09 * (d / 90) ** 2 if d <= 90 else 1.48 - .30 * ((d - 90) / 48) ** 1.2
+    def ring(a, s, inner):   # s: 0 base .. 1 top
+        zt = ztop(a); z = 1.16 + (zt - 1.16) * s; k = s ** .8; rx = .36 + .22 * k; ry = .35 + .21 * k
+        if inner: rx -= .03; ry -= .03
+        return Vector((rx * math.sin(a), CY + ry * math.cos(a), z))
+    Sx = [0, .5, .86, 1.0]; out = [[P.vert(ring(a, s, False), .55 - .3 * s) for s in Sx] for a in TH]; inn = [[P.vert(ring(a, s, True), .3 + .4 * (1 - s)) for s in Sx] for a in TH]
+    for i in range(14):
+        for j in range(3): P.face((out[i][j], out[i + 1][j], out[i + 1][j + 1], out[i][j + 1]), 'BRASS' if j == 2 else 'MANTLE'); P.face((inn[i + 1][j], inn[i][j], inn[i][j + 1], inn[i + 1][j + 1]), 'DARK')
+        P.face((out[i][3], out[i + 1][3], inn[i + 1][3], inn[i][3]), 'BRASS')
+    for i in (0, 14):
+        for j in range(3): q = (out[i][j], out[i][j + 1], inn[i][j + 1], inn[i][j]); P.face(q if i == 14 else q[::-1], 'BRASS')
+    NEW.append(P.build(recalc=False))
+P = Part('Arc_Clasp', CH); c = Vector((0, -.385, 1.05) if V3 else (0, -.36, 1.17))   # the clasp that closes the mantle: a brass plate and a glowing diamond
 def diamond(c, rx, rz, dy, blk, f0, f1):
     tp, bt, lf, rt, fr = (P.vert(c + Vector(o), f) for o, f in (((0, 0, rz), f0), ((0, 0, -rz), f1), ((-rx, 0, 0), .5), ((rx, 0, 0), .5), ((0, -dy, 0), f0)))
     for a, b in ((tp, lf), (lf, bt), (bt, rt), (rt, tp)): P.face((a, b, fr), blk)
-diamond(c, .10, .13, .035, 'BRASS', .2, .8); diamond(c + Vector((0, -.026, 0)), .06, .085, .045, 'GLOW', .05, .6)
+diamond(c, .10, .13, .035, 'BRASS', .2, .8); diamond(c + Vector((0, -.026, 0)), .06, .085, .045, 'LINING' if V3 else 'GLOW', .05, .6)
 NEW.append(P.build())
 
 # ---------- his focus instead of a staff: ONE big floating crystal at his left, a brass ring round it, two small shards
@@ -288,8 +356,8 @@ def shard(a, b, r, sides=6, girdle=.6, twist=.3, blk='CRYSTAL'):
     a, b = Vector(a), Vector(b); T = (b - a).normalized(); S = T.cross(Vector((0, 1, 0))).normalized(); N = S.cross(T); g = a + (b - a) * girdle
     ia, ib = P.vert(a, .98), P.vert(b, .02); R = [P.vert(g + (S * math.cos(twist + 6.2832 * j / sides) + N * math.sin(twist + 6.2832 * j / sides)) * r, .4 + .25 * (j % 2)) for j in range(sides)]
     for j in range(sides): P.face((ia, R[(j + 1) % sides], R[j]), blk); P.face((ib, R[j], R[(j + 1) % sides]), blk)
-KC = Vector((.90, -.14, 1.66)); shard(KC + Vector((-.03, .01, -.46)), KC + Vector((.03, -.01, .46)), .17)
-shard((.60, -.40, 1.86), (.64, -.42, 2.08), .055, 4, .45, 0); shard((1.16, .10, 1.36), (1.20, .12, 1.58), .055, 4, .45, .5)
+XO = Vector((.1, 0, -.03) if V3 else (0, 0, 0)); KC = Vector((.90, -.14, 1.66)) + XO; shard(KC + Vector((-.03, .01, -.46)), KC + Vector((.03, -.01, .46)), .17)   # version 3: a little further out (the hood is wider)
+shard(Vector((.60, -.40, 1.86)) + XO, Vector((.64, -.42, 2.08)) + XO, .055, 4, .45, 0); shard(Vector((1.16, .10, 1.36)) + XO, Vector((1.20, .12, 1.58)) + XO, .055, 4, .45, .5)
 RM = Matrix.Rotation(math.radians(24), 4, 'X') @ Matrix.Rotation(math.radians(-16), 4, 'Y'); NR2 = 14; RR, RW, RH = .30, .034, .03   # the ring: a flat brass band, tilted
 ringv = []
 for i in range(NR2):
