@@ -79,10 +79,11 @@ const BAGCLS = {
    ไม่เอาตาแก่ถือไม้เท้า"): the KayKit Mage modded in Blender into a cool masked mage: no hat, no staff (a big floating crystal is part of the model),
    glowing eye slits, white flame hair, faceted; same skeleton, so the same moves. An OPT-IN body of the mage class until the owner picks it: add
    ?mage=arc to bag3d.html (it passes it on to the arena) / horde.html / tools/art/cls_portraits.html. */
-if (typeof location !== 'undefined' && /[?&]mage=arc\b/.test(location.search)) Object.assign(BAGCLS.mage, { kk: 'Arcanist', wp: [], arc: 'arc', r: 'ร่ายเวท · หน้ากากและคริสตัลลอย' });
-/* VERSION 3 = THE HOODED ARCANIST (ARC=3 python3 tools/blender/arcanist.py -> art/tribe3d/people/Arcanist3.glb, 2026-11-28, owner "ลองเทส" after GPT's knight):
-   a big faceted hood with a dark face opening and glowing eyes, a tall point swept back, brass rim, crimson gem; opt-in with ?mage=arc3. */
-if (typeof location !== 'undefined' && /[?&]mage=arc3\b/.test(location.search)) Object.assign(BAGCLS.mage, { kk: 'Arcanist3', wp: [], arc: 'arc3', r: 'ร่ายเวท · ฮู้ดมืดและคริสตัลลอย' });
+/* VERSION 3 = THE HOODED ARCANIST (ARC=3 python3 tools/blender/arcanist.py -> art/tribe3d/people/Arcanist3.glb, 2026-11-28, owner "ลองเทส" after GPT's knight; owner "นักเวทย์ก็เอา" = take it):
+   a big faceted hood with a dark face opening and glowing eyes, a tall point swept back, brass rim, crimson gem; it is now THE mage class body by default; ?mage=kk = the old KayKit mage (staff + book), ?mage=arc = version 2. */
+{ const m = typeof location !== 'undefined' ? (location.search.match(/[?&]mage=(\w+)/) || [])[1] : '';
+  if (m === 'arc') Object.assign(BAGCLS.mage, { kk: 'Arcanist', wp: [], arc: 'arc', r: 'ร่ายเวท · หน้ากากและคริสตัลลอย' });
+  else if (m !== 'kk') Object.assign(BAGCLS.mage, { kk: 'Arcanist3', wp: [], arc: 'arc3', r: 'ร่ายเวท · ฮู้ดมืดและคริสตัลลอย' }); }
 /* the links of a bag: cellsOf(o) gives an item's cells, def(id) its table entry. -> { pairs: [[a, b]], per: Map(a -> n), n, tier: [[need, bonus, text, on]] } */
 function bagLinks(cls, items, cellsOf, def) {
   const C = BAGCLS[cls], out = { pairs: [], per: new Map(), n: 0, tier: [] }; if (!C) return out; const A = BAGKIND[C.link.a], B = BAGKIND[C.link.b], m = {};
