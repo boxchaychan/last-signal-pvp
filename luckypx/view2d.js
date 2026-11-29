@@ -96,7 +96,8 @@ if (LOOK2D) {
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
   drawFx = function (f) {
     if (f.sk && P2D.fxswap && P2D.fxswap[f.sk] && IMG['fx2_' + P2D.fxswap[f.sk]]) { f.col0 = f.col0 || FXCOL[f.sk]; f.sk = P2D.fxswap[f.sk]; }
-    if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);                 // cartoon skill effect (Google Flow)
+    if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);
+    if (f.sk && f.sk.startsWith('ult_')) f.sk = null;   // no 2D ultimate art yet: the pixel one                 // cartoon skill effect (Google Flow)
     if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
   };
   const FXCOL = { deer_grove: '#9dff6a', owl_storm: '#6fd8ff', gecko_spray: '#7dff3a', crow_murder: '#c46bff', boar_charge: '#ffb04a', raccoon_puddle: '#d070ff',

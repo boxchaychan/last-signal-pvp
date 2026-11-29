@@ -588,31 +588,31 @@ function castU(B, u) {
       for (let k = 0; spots.length < 5 && k < 40; k++) { const m = live.length ? pick(live) : null, p = m ? pathPos(B, m.dist + (R() - 0.5) * 120) : pathPos(B, R() * B.L); if (far(p[0], p[1])) spots.push([p[0], p[1]]); }
       spots.forEach(([x, y], i) => B.warns.push({ x, y, r: 34, t: -i * 0.18, T: 1.0, kind: 'meteor', fn: () => {
         const MF = PACK.fx['new:meteor_gemini'] || PACK.fx['new:meteor'];
-        B.fx.push({ fx: PACK.fx['new:meteor_gemini'] ? 'new:meteor_gemini' : 'new:meteor', x, y: y + 2, t: 0 });
+        B.fx.push({ fx: PACK.fx['new:meteor_gemini'] ? 'new:meteor_gemini' : 'new:meteor', x, y: y + 2, t: 0, sk: 'ult_meteor', sks: 1.25, dur: 1.3 });
         later(B, MF.hit * MF.ms / 1000, () => { for (const m of near(B, x, y, 34)) { hurt(B, m, dm * 8, u, { num: 1, big: 1, col: '#ffb347' }); burn(m, dm * 0.6, 3, u); } pool(B, { kind: 'fire', x, y, r: 22, T: 4, dps: dm * 0.4, u }); G.shake = 0.3; });
       } }));
       break;
     }
     case 'phoenix': {
-      B.fx.push({ fx: 'new:sunrebirth', x: B.gx + B.gw / 2, y: B.gy + B.gh / 2 + 18, t: 0 }); G.flash = 0.35;
+      B.fx.push({ fx: 'new:sunrebirth', x: B.gx + B.gw / 2, y: B.gy + B.gh / 2 + 18, t: 0, sk: 'ult_sunrebirth', sks: 2.4, dur: 1.7 }); G.flash = 0.35;
       later(B, 0.35, () => { for (const m of B.mons) if (!m.dead) { hurt(B, m, dm * 4, u, { num: 1, col: '#ffcf5a' }); burn(m, dm * 1.2, 5, u); } });
       B.relief.push({ n: 5, t: 15 }); break;
     }
     case 'monkey': {
-      for (let i = 0; i < 8; i++) { const p = pathPos(B, B.L * (i + 0.5) / 8); const x = p[0], y = p[1] + 2; cloneAt(B, u, x, y, 8, 1); if (i % 2 === 0) B.fx.push({ fx: 'new:clones', x, y: y + 2, t: -i * 0.04 }); }
+      for (let i = 0; i < 8; i++) { const p = pathPos(B, B.L * (i + 0.5) / 8); const x = p[0], y = p[1] + 2; cloneAt(B, u, x, y, 8, 1); if (i % 2 === 0) B.fx.push({ fx: 'new:clones', x, y: y + 2, t: -i * 0.04, sk: 'ult_clones', sks: 0.9, dur: 1.1 }); }
       break;
     }
     case 'elephant': {
-      for (let i = 0; i < 6; i++) { const p = pathPos(B, B.L * i / 6 + B.L / 12); B.fx.push({ fx: 'new:stampede', x: p[0], y: p[1] + 4, t: -i * 0.06 }); }
+      for (let i = 0; i < 6; i++) { const p = pathPos(B, B.L * i / 6 + B.L / 12); B.fx.push({ fx: 'new:stampede', x: p[0], y: p[1] + 4, t: -i * 0.06, sk: 'ult_stampede', sks: 1.1, dur: 1.3 }); }
       later(B, 0.25, () => { for (const m of B.mons) if (!m.dead) { cc(B, m, 2, 'stun', true); hurt(B, m, (m.boss ? m.mhp * 0.05 : 0) + dm * 3, u, { num: 1, big: m.boss, col: '#ffe08a' }); } G.shake = 0.45; });
       break;
     }
     case 'kitsune': {
-      B.fx.push({ fx: 'new:ninefox', x: u.x, y: u.y + 6, t: 0 });
+      B.fx.push({ fx: 'new:ninefox', x: u.x, y: u.y + 6, t: 0, sk: 'ult_ninefox', sks: 1.7, dur: 1.5 });
       const ms = live.slice(0, 18); ms.forEach((m, i) => later(B, 0.3 + i * 0.03, () => B.shots.push({ x: u.x + Math.cos(i) * 22, y: u.y - 24 + Math.sin(i) * 14, m, tx: m.x, ty: m.y - 10, pj: 'foxfire', u, spd: 190, flame: 1, conf: 1, dmg: dm * 4, t: 0 })));
       break;
     }
-    case 'turtle': B.fx.push({ fx: 'new:turtleshield', x: B.gx + B.gw / 2, y: B.gy + B.gh / 2 + 20, t: 0 }); B.shellT = 10; break;
+    case 'turtle': B.fx.push({ fx: 'new:turtleshield', x: B.gx + B.gw / 2, y: B.gy + B.gh / 2 + 20, t: 0, sk: 'ult_turtleshield', sks: 2.4, dur: 1.8 }); B.shellT = 10; break;
   }
 }
 
