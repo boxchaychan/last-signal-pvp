@@ -40,6 +40,10 @@ Long chats cost a lot: when the subject changes, suggest a new chat; every decis
 - Per champion: GPT big-pixel 3-view sheet (free) → PixelLab redraw B at body 128 (1 credit; say the cost, the owner's "เทส" / "เจน" is the go-ahead) → for the bag game only the SIDE view is used, so clips are ordered east only: character 4 + idle 1 + attack combo 4 + hurt 1 + death 1 ≈ 12 credits, only on "เจน".
 - `bag.html` = the game being worked on ("ศึกแชมเปี้ยนเผ่า"): full-screen battle, bags along the bottom, generated item icons + arena, PVFX Foundry effects in `art/pvfx/` (CC0) not wired in yet.
 
+## NEWEST (owner 2026-11-29, latest of all): ROBLOX game, not started (start on "เกม Roblox")
+- Roblox Studio is installed on the PC and its built-in MCP server is connected to Claude Code (user-scope server `Roblox_Studio`); Studio must be open with a place. Original characters only (anime-character games get DMCA takedowns). Genre not chosen yet. Notes: the ROBLOX section at the end of `docs/action-game.md`.
+- Same day: samurai hero for `hoodfall.html` from Google Flow clips (2 moves per clip, cut by `tools/art/samurai_cut.py`, not in the game yet), and GPT prompts for 4 original animal heroes with weapons (`art/incoming/beastfighter/`). Notes: the samurai lines just before the ROBLOX section.
+
 ## NEWEST (owner 2026-11-26, latest of all): MONSTER CARD GAME `cards.html` "ศึกการ์ดอสูร" (start on "เกมการ์ดมอนสเตอร์")
 - Playable card battler where the monsters stay as CARDS on the board (owner: "แบบ hearthstone", genre only, nothing copied): drag a card onto a target to attack, a pretty attack effect per card; Lu Bu deck (leader + ทีเด็ด) vs the computer's Tomb King deck on the owner's painted Gemini arena; card design tests `cardtest.html`. Now: NEW painted chibi full-art card pictures by Gemini (owner), Lu Bu deck first (boxes `art/incoming/monstercards/PROMPTS_gemini.md`). Checks `node tools/qa/cards_check.js`. Notes: the MONSTER CARD GAME section at the end of `docs/action-game.md`. The pixgrind work below is paused (owner "มาแนวนี้คงไม่เวิค").
 
