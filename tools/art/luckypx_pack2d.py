@@ -47,6 +47,18 @@ for k, c in cut.items():
     pack['units'][k]['atk'] = {'img': '%s/a_%s.png' % (OUT, k), 'cell': c['cell'], 'fx': c['fx'], 'fy': c['fy'],
                                'sc': round(U2['h'] * U2['sc'] / c['body'], 4), 'f': frames_list(fr.get(k, '1-16'))}
 
+# 2D SKILL moves (GPT desktop chat, owner 2026-11-29 "อยากให้มีสกิลออกจากตัวละคร"): sheets cut by luckypx_cut2d.py as skill_<unit>;
+# a jump may lift the feet (that check is ignored here), a frame touching the cell edge keeps the sheet out unless frames.json lists it
+for k, c in cut.items():
+    if not k.startswith('skill_'): continue
+    u = k[6:]
+    if u not in pack['units'] or not os.path.exists('%s/a_%s.png' % (OUT, k)): continue
+    edge = [b for b in c['bad'] if 'edge' in b[1]]
+    if edge and k not in fr: print('skip', k, '(touches the cell edge):', edge); continue
+    U2 = pack['units'][u]
+    U2['skl'] = {'img': '%s/a_%s.png' % (OUT, k), 'cell': c['cell'], 'fx': c['fx'], 'fy': c['fy'],
+                 'sc': round(U2['h'] * U2['sc'] / c['body'], 4), 'f': frames_list(fr.get(k, '1-16'))}
+
 MOBS = {  # name -> display height
     # map 1 (meadow / forest)
     'mob_meadow_larva': 30, 'mob_meadow_beetle': 30, 'mob_meadow_hopper': 30, 'mob_meadow_fuzzfly': 30, 'mob_vale_bee': 30, 'mob_vale_frog': 30,

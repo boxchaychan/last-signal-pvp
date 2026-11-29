@@ -280,7 +280,9 @@ if (LOOK2D) {
     const casting = u.castT > 0 && !u.ghost; if (casting) powerBack(u, x, y);
     if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 19, 4, x, y - 19, 26); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 19, 26, 0, TAU); lg.fill(); }
     const A = atkSheet(u.k), pop = casting ? 1 + 0.12 * Math.sin(Math.min(1, (1 - u.castT / (u.castD || 0.5)) * 2) * Math.PI) : 1;
-    if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) { drawFrame(A, u, x, y, flip, pop); if (casting && u.castT > (u.castD || 0.5) - 0.12) { lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.6; drawFrame(A, u, x, y, flip, pop); lg.restore(); } }   // drawn frames (Codex sheet); a skill = pop + a bright flash
+    const SKL = u.skAn >= 0 && !u.ghost && u.stun <= 0 && !(u.sp > 0) ? sklSheet(u.k) : null;
+    if (SKL) { drawSkill(SKL, u, x, y, flip); if (u.skAn < 0.1) { lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.5 * (1 - u.skAn / 0.1); drawSkill(SKL, u, x, y, flip); lg.restore(); } }   // GPT skill move: the cast comes out of the character
+    else if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) { drawFrame(A, u, x, y, flip, pop); if (casting && u.castT > (u.castD || 0.5) - 0.12) { lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.6; drawFrame(A, u, x, y, flip, pop); lg.restore(); } }   // drawn frames (Codex sheet); a skill = pop + a bright flash
     else { const img = u.ghost ? IMG['ug2_' + u.k] : u.stun > 0 ? IMG['ud2_' + u.k] : IMG['u2_' + u.k];
       drawPic(img, U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, u.ghost ? 0.78 + 0.12 * Math.sin(VT * 8) : null); }
     if (u.sp > 0) drawPic(IMG['uw2_' + u.k], U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, Math.min(1, u.sp / 0.3));
@@ -298,6 +300,17 @@ if (LOOK2D) {
     const A = P2D.units[k].atk; if (!A) return null;
     if (ATK[k] === undefined) { ATK[k] = null; loadImg(A.img + '?v=' + (window.LPX_V || 1)).then(i => { ATK[k] = i; }).catch(() => { }); }
     return ATK[k] ? A : null;
+  }
+  // drawn SKILL moves (GPT sheets, owner 2026-11-29 "อยากให้มีสกิลออกจากตัวละคร"): loaded the first time, 16 frames over SKA s
+  const SKS = {};
+  function sklSheet(k) {
+    const A = P2D.units[k] && P2D.units[k].skl; if (!A) return null;
+    if (SKS[k] === undefined) { SKS[k] = null; loadImg(A.img + '?v=' + (window.LPX_V || 1)).then(i => { SKS[k] = i; }).catch(() => { }); }
+    return SKS[k] ? A : null;
+  }
+  function drawSkill(A, u, x, y, flip) {
+    const f = A.f[Math.min(A.f.length - 1, Math.floor(u.skAn / SKA * A.f.length))], c = A.cell, sc = A.sc, im = SKS[u.k];
+    lg.save(); lg.translate(x, y); lg.scale((flip ? -1 : 1) * sc, sc); lg.drawImage(im, ((f - 1) % 4) * c, ((f - 1) >> 2) * c, c, c, -A.fx, -A.fy, c, c); lg.restore();
   }
   function frameOf(A, an, anDur, id) {
     if (an >= 0 && anDur) { const af = A.f.filter(n => n >= 4); return af[Math.min(af.length - 1, Math.floor(an / anDur * af.length))]; }
@@ -349,7 +362,8 @@ if (LOOK2D) {
 
   // ---------- shots, swooshes, particles ----------
   function skillOrb(s) {   // a high-tier skill leaving the character: charges in the hand, then flies with a trail
-    const col = UCOL[s.u.k] || '#ffffff', x = s.x, y = s.y, ch = s.t < 0 ? 1 + s.t / 0.22 : 1, r = 3 + 4 * ch;
+    const ch = s.t < 0 ? 1 + s.t / 0.22 : 1; if (ch <= 0) return;   // the character is still in its cast move: the orb shows only in the last 0.22 s
+    const col = UCOL[s.u.k] || '#ffffff', x = s.x, y = s.y, r = 3 + 4 * ch;
     lg.save(); lg.globalCompositeOperation = 'lighter';
     if (s.t >= 0) { const dx = x - s.sx0, dy = y - s.sy0, l = Math.hypot(dx, dy) || 1, n = Math.min(10, l / 6);
       for (let i = 1; i <= n; i++) { const k = i / n; lg.globalAlpha = 0.55 * (1 - k); lg.fillStyle = col; lg.beginPath(); lg.arc(x - dx / l * i * 6, y - dy / l * i * 6, r * (1 - k * 0.6), 0, TAU); lg.fill(); } }

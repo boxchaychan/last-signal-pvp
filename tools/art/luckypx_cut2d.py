@@ -33,6 +33,22 @@ for i in range(16):
     m = 3; edge = bool(a[:m].any() or a[-m:].any() or a[:, :m].any() or a[:, -m:].any())
     info.append({'top': int(ys.min()), 'bot': int(ys.max()), 'l': int(xs.min()), 'r': int(xs.max()), 'edge': edge})
     frames.append(f)
+# SKILL sheets (skill_<unit>, GPT): an effect that reaches the cell edge fades out over the outer 10 px instead of ending in a
+# straight cut, and frames GPT drew off the ground line can be put back on it: 3rd argument e.g. "9-12" (a jump stays a jump)
+if name.startswith('skill_'):
+    ALN = []
+    for part in (sys.argv[3] if len(sys.argv) > 3 else '').split(','):
+        if part: lo_, _, hi_ = part.partition('-'); ALN += list(range(int(lo_), int(hi_ or lo_) + 1))
+    for n in ALN:
+        d = info[n - 1]
+        if d.get('empty'): continue
+        dy = info[0]['bot'] - d['bot']
+        if dy: frames[n - 1] = np.roll(frames[n - 1], dy, axis=0); (frames[n - 1][:dy] if dy > 0 else frames[n - 1][dy:])[...] = 0; d['top'] += dy; d['bot'] += dy
+    for i, f in enumerate(frames):
+        hh_, ww_ = f.shape[:2]; yy_, xx_ = np.mgrid[0:hh_, 0:ww_]
+        ramp = np.clip(np.minimum(np.minimum(xx_, ww_ - 1 - xx_), np.minimum(yy_, hh_ - 1 - yy_)) / 10.0, 0, 1)
+        f = f.copy(); f[..., 3] = (f[..., 3] * ramp).astype(np.uint8); frames[i] = f
+        if info[i].get('edge'): info[i]['edge'] = False; info[i]['faded'] = True
 f1 = info[0]; h1 = f1['bot'] - f1['top']
 bad = []
 for i, d in enumerate(info):

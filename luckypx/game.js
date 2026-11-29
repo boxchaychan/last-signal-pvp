@@ -79,7 +79,7 @@ const ev = (t, B, o = {}) => { if (B.me || o.both) G.ev.push(Object.assign({ t, 
 function mkUnit(k) {
   const d = UD[k];
   return { id: G.uid++, k, d, tier: d.tier, cd: R() * 0.4, an: -1, tgt: null, hitDone: false, mana: 0, ult: d.ult ? d.ult * 0.55 : 0, cnt: 0, stun: 0, vAn: -1,
-    haste: 0, mir: 0, frenzy: 0, chan: 0, chanT: 0, t1: R() * 2, face: 1, sp: 0.35, bf: { as: 1, dm: 1, crit: 0, mana: 1 }, dx: null, dy: null };
+    haste: 0, mir: 0, frenzy: 0, chan: 0, chanT: 0, t1: R() * 2, face: 1, sp: 0.35, skAn: -1, bf: { as: 1, dm: 1, crit: 0, mana: 1 }, dx: null, dy: null };
 }
 function addUnit(B, k, prefer) {
   const t = UD[k].tier;
@@ -302,6 +302,7 @@ function unitDmg(B, u) { return BASE_DMG[u.tier] * u.d.dm * enhMul(B, u.tier) * 
 function unitStep(B, u, dt) {
   if (u.sp > 0) u.sp -= dt;
   if (u.castT > 0) u.castT -= dt;
+  if (u.skAn >= 0) { u.skAn += dt; if (u.skAn > SKA) u.skAn = -1; }
   if (u.vAn >= 0) { u.vAn += dt; if (u.vAn > 0.5 || u.an >= 0) u.vAn = -1; }
   if (u.haste > 0) u.haste -= dt;
   if (u.stun > 0) { u.stun -= dt; return; }
@@ -382,12 +383,12 @@ function skillTarget(B, u) {
 function startSkill(B, u) {
   const t = skillTarget(B, u);
   if (!t && !['deer', 'mantis', 'monkey'].includes(u.k)) { u.mana = 90; return; }
-  powerUp(u, 0.75); u.skHint = t || null;
+  powerUp(u, 0.75); u.skHint = t || null; u.skAn = 0;   // the cast move (2D look: the unit's skill sheet, frame 9 = SKREL s)
   if (LAUNCH.has(u.k) && t) {
     const ok = d2(u, t) > 18 * 18;
-    if (ok) { B.shots.push({ x: u.x + u.face * 8, y: u.y - 26, m: t, tx: t.x, ty: t.y - 12, pj: 'skillorb', u, spd: 230, skill: 1, t: -0.22, sx0: u.x, sy0: u.y - 26 }); return; }
+    if (ok) { B.shots.push({ x: u.x + u.face * 8, y: u.y - 26, m: t, tx: t.x, ty: t.y - 12, pj: 'skillorb', u, spd: 230, skill: 1, t: -SKREL, sx0: u.x, sy0: u.y - 26 }); return; }
   }
-  later(B, 0.3, () => castM(B, u));
+  later(B, SKREL, () => castM(B, u));
 }
 function hitOne(B, u, m, primary) {
   const r = roll(B, u, m);
@@ -499,6 +500,7 @@ function shotLand(B, s) {
     if (best) B.shots.push({ x: m.x, y: m.y - 10, m: best, tx: best.x, ty: best.y - 10, pj: s.pj, u, spd: 220, bounce: s.bounce - 1, hit: s.hit, mul: s.mul * 0.8, t: 0 });
   }
 }
+const SKA = 0.8, SKREL = 0.4;   // skill move length and the moment it goes off (owner 2026-11-29 "อยากให้มีสกิลออกจากตัวละคร")
 const SKD = 1.2;   // a skill effect drawn by Google Flow (2D look) plays 24 frames of 50 ms
 const PJCOL = { bolt: '#fff3b0', leaf: '#9dff7a', page: '#e9f2ff', dart: '#b6ff5a', ice: '#bff4ff', ring: '#ffe27a', fire: '#ffb347', foxfire: '#8fd8ff', bead: '#ffe066', crow: '#b88cff' };
 function lobLand(B, s) {
@@ -542,7 +544,7 @@ function timers(B, u, dt) {
   if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
-  if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
+  if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); u.skAn = 0; later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
 }
 function powerUp(u, T) { if (T >= (u.castT || 0)) { u.castT = T; u.castD = T; } if (u.an < 0) u.vAn = 0; }   // a shorter power-up never cuts a longer one short   // visual only: the view plays the attack frames, the unit's attacks are not held up   // a skill: the character powers up (drawn by the view)
 function castM(B, u) {
