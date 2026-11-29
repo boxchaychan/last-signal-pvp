@@ -540,8 +540,7 @@ function drawFx(f) {
   const F = PACK.fx[f.fx]; if (!F) return; const img = IMG[F.img]; if (!img) return;
   let i = Math.floor(f.t * 1000 / F.ms); if (f.loopFx || F.loop) i %= F.r.length; else if (i >= F.r.length) return;
   const [sx, sy] = F.r[i]; let px = F.px, py = F.py;
-  if (f.fx.startsWith('new:')) { px = 48; py = 66; }
-  else if (px === 0 && py === 0) { px = F.w / 2; py = f.centre ? F.h / 2 : F.h; }
+  if (px === 0 && py === 0) { px = F.w / 2; py = f.centre ? F.h / 2 : F.h; }
   lg.save(); if (f.alpha) lg.globalAlpha = f.alpha;
   if (f.flip) { lg.translate(Math.round(f.x), 0); lg.scale(-1, 1); lg.drawImage(img, sx, sy, F.w, F.h, -px, Math.round(f.y - py), F.w, F.h); }
   else lg.drawImage(img, sx, sy, F.w, F.h, Math.round(f.x - px), Math.round(f.y - py), F.w, F.h);

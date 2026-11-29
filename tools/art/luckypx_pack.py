@@ -105,6 +105,8 @@ os.remove(tmp)
 
 # effects
 FX = json.load(open('art/incoming/luckypx/skills_fx.json', encoding='utf-8'))
+# Gemini meteor (owner's landscape GIF, 30 frames): falls for 8 frames, flash on frame 8, ground ring centre at (48, 70)
+NEWFX = {'meteor_gemini': {'ms': 50, 'px': 48, 'py': 70, 'hit': 8}}
 used = set()
 for k, sk in FX.items():
     if k.startswith('_'):
@@ -116,8 +118,10 @@ for k, sk in FX.items():
         elif ref.startswith('new:'):
             n = ref[4:]
             shutil.copy('art/incoming/luckypx/vfx/%s/strip.png' % n, '%s/fx_%s.png' % (OUT, n))
-            pack['fx']['new:' + n] = {'img': '%s/fx_%s.png' % (OUT, n), 'w': 96, 'h': 96, 'px': 48, 'py': 60,
-                                      'r': [[i * 96, 0] for i in range(16)], 'ms': 70}
+            nf = json.load(open('art/incoming/luckypx/vfx/%s/vfx.json' % n))['frames']
+            o = NEWFX.get(n, {})   # pivot = the ground point in the 96 px frame, hit = the frame where the damage lands
+            pack['fx']['new:' + n] = {'img': '%s/fx_%s.png' % (OUT, n), 'w': 96, 'h': 96, 'px': o.get('px', 48), 'py': o.get('py', 66),
+                                      'r': [[i * 96, 0] for i in range(nf)], 'ms': o.get('ms', 70), 'hit': o.get('hit', 3)}
 # basic hits / projectiles / statuses the game uses besides the skill table
 used |= {'impacts/hit-spark', 'impacts/punch-hit', 'explosions/small-explosion', 'projectiles/ice-shard', 'projectiles/poison-dart',
          'fire/fireball-impact', 'status/stun-stars', 'status/frozen-chill', 'arcane/portal-summon', 'ui/level-up',

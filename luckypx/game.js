@@ -558,11 +558,14 @@ function castU(B, u) {
   const live = B.mons.filter(m => !m.dead);
   switch (u.k) {
     case 'dragon': {
-      const spots = []; const ms = live.slice().sort((a, b) => b.hp - a.hp);
-      for (let i = 0; i < 5; i++) { const m = ms[i % Math.max(1, ms.length)]; const x = m ? m.x + (R() - 0.5) * 12 : B.gx + R() * B.gw, y = m ? m.y : B.gy + R() * B.gh; spots.push([x, y]); }
+      // five spots at least 44 px apart: the toughest monsters first, then the busiest stretches of road
+      const spots = [], far = (x, y) => spots.every(([a, b]) => (a - x) ** 2 + (b - y) ** 2 >= 44 * 44);
+      for (const m of live.slice().sort((a, b) => b.hp - a.hp)) { if (spots.length >= 5) break; if (far(m.x, m.y)) spots.push([m.x, m.y]); }
+      for (let k = 0; spots.length < 5 && k < 40; k++) { const m = live.length ? pick(live) : null, p = m ? pathPos(B, m.dist + (R() - 0.5) * 120) : pathPos(B, R() * B.L); if (far(p[0], p[1])) spots.push([p[0], p[1]]); }
       spots.forEach(([x, y], i) => B.warns.push({ x, y, r: 34, t: -i * 0.18, T: 1.0, kind: 'meteor', fn: () => {
-        B.fx.push({ fx: 'new:meteor', x, y: y + 4, t: 0 });
-        later(B, 0.18, () => { for (const m of near(B, x, y, 34)) { hurt(B, m, dm * 8, u, { num: 1, big: 1, col: '#ffb347' }); burn(m, dm * 0.6, 3, u); } pool(B, { kind: 'fire', x, y, r: 22, T: 4, dps: dm * 0.4, u }); G.shake = 0.3; });
+        const MF = PACK.fx['new:meteor_gemini'] || PACK.fx['new:meteor'];
+        B.fx.push({ fx: PACK.fx['new:meteor_gemini'] ? 'new:meteor_gemini' : 'new:meteor', x, y: y + 2, t: 0 });
+        later(B, MF.hit * MF.ms / 1000, () => { for (const m of near(B, x, y, 34)) { hurt(B, m, dm * 8, u, { num: 1, big: 1, col: '#ffb347' }); burn(m, dm * 0.6, 3, u); } pool(B, { kind: 'fire', x, y, r: 22, T: 4, dps: dm * 0.4, u }); G.shake = 0.3; });
       } }));
       break;
     }
