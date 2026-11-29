@@ -177,9 +177,29 @@ if (LOOK2D) {
     X.save(); X.shadowColor = 'rgba(0,0,0,.4)'; X.shadowBlur = 14; X.shadowOffsetY = 6; X.fillStyle = snow ? '#5a6478' : '#6b5232'; RR(X, x0, y0, bw, bh, 12); X.fill(); X.restore();
     // road ring of cobbles, darker towards both edges (it sits lower than the grass and the plaza)
     X.save(); RR(X, x0 + 1.5, y0 + 1.5, bw - 3, bh - 3, 11); X.rect(gx + gw + 6, gy - 6, -(gw + 12), gh + 12); X.clip('evenodd');
-    X.fillStyle = pat(X, snow ? IMG.tx_icecob : IMG.tx_cobble, 0.2); X.fillRect(x0, y0, bw, bh);
+    X.fillStyle = pat(X, snow ? IMG.tx_icecob : IMG.tx_cobble, 0.26); X.fillRect(x0, y0, bw, bh);
+    // owner 2026-11-29 "ปรับสนามให้สวยๆ หน่อย": the grey road becomes warm sandstone (meadow) / pale ice (snow)
+    X.globalCompositeOperation = 'multiply'; X.fillStyle = snow ? '#dde9f7' : '#e8c48e'; X.fillRect(x0, y0, bw, bh);
+    X.globalCompositeOperation = 'soft-light'; X.fillStyle = snow ? 'rgba(255,255,255,.45)' : 'rgba(255,214,150,.55)'; X.fillRect(x0, y0, bw, bh);
+    X.globalCompositeOperation = 'source-over';
+    { // the worn track in the middle of the ring (the monsters' path): smoother, lighter, with two faint ruts
+      const ix0 = gx - 6, iy0 = gy - 6, ix1 = gx + gw + 6, iy1 = gy + gh + 6, rw = Math.min(ix0 - x0, iy0 - y0), px0 = (x0 + ix0) / 2, py0 = (y0 + iy0) / 2, px1 = (x0 + bw + ix1) / 2, py1 = (y0 + bh + iy1) / 2;
+      X.lineJoin = 'round'; X.strokeStyle = snow ? 'rgba(255,255,255,.22)' : 'rgba(255,236,196,.20)'; X.lineWidth = rw * 0.55; RR(X, px0, py0, px1 - px0, py1 - py0, 8); X.stroke();
+      X.strokeStyle = snow ? 'rgba(70,100,140,.14)' : 'rgba(90,55,20,.16)'; X.lineWidth = 1.1;
+      for (const o of [-rw * 0.17, rw * 0.17]) { RR(X, px0 + o, py0 + o, px1 - px0 - 2 * o, py1 - py0 - 2 * o, 8); X.stroke(); }
+    }
     const rg = X.createLinearGradient(0, y0, 0, y0 + bh); rg.addColorStop(0, 'rgba(255,240,210,.14)'); rg.addColorStop(1, 'rgba(40,20,0,.14)'); X.fillStyle = rg; X.fillRect(x0, y0, bw, bh);
     for (let k = 0; k < 6; k++) { const a = 0.07 * (6 - k) / 6; X.strokeStyle = 'rgba(20,10,0,' + a.toFixed(3) + ')'; X.lineWidth = 2; RR(X, x0 + 2 + k * 1.6, y0 + 2 + k * 1.6, bw - 4 - k * 3.2, bh - 4 - k * 3.2, 10); X.stroke(); X.strokeRect(gx - 6 - k * 1.6, gy - 6 - k * 1.6, gw + 12 + k * 3.2, gh + 12 + k * 3.2); }
+    { // curb stones along the outer edge: a row of rounded blocks with a lit top and a dark foot
+      const cb = (x, y, w, h) => { X.fillStyle = snow ? '#6c7a92' : '#6a4c2a'; RR(X, x, y + 0.8, w, h, 1.6); X.fill(); const g2 = X.createLinearGradient(0, y, 0, y + h); g2.addColorStop(0, snow ? '#f4f8ff' : '#f3dcb2'); g2.addColorStop(1, snow ? '#b9c8dc' : '#c79d68'); X.fillStyle = g2; RR(X, x, y, w, h - 0.8, 1.6); X.fill(); };
+      for (let x = x0 + 13; x < x0 + bw - 16; x += 9.5) { cb(x, y0 + 1.6, 8, 4.6); cb(x, y0 + bh - 6.2, 8, 4.6); }
+      for (let y = y0 + 13; y < y0 + bh - 16; y += 9.5) { cb(x0 + 1.6, y, 4.6, 8); cb(x0 + bw - 6.2, y, 4.6, 8); }
+      if (!snow) for (let i = 0; i < 34; i++) {
+        const t = r(), side = r() * 4 | 0, x = side < 2 ? x0 + 14 + t * (bw - 28) : side === 2 ? x0 + 4 : x0 + bw - 4, y = side === 0 ? y0 + 6.5 : side === 1 ? y0 + bh - 7 : y0 + 14 + t * (bh - 28);
+        X.fillStyle = r() < 0.5 ? '#4f9a3c' : '#6fbf4a'; X.beginPath(); X.ellipse(x, y, 2.4, 1.3, 0, 0, TAU); X.fill();
+        if (r() < 0.45) { const fc = ['#ffffff', '#ffe066', '#ff9ac8', '#b8a0ff'][r() * 4 | 0]; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; X.fillStyle = fc; X.beginPath(); X.arc(x + Math.cos(a) * 1.1, y - 1 + Math.sin(a) * 1.1, 0.8, 0, TAU); X.fill(); } X.fillStyle = '#e0a020'; X.beginPath(); X.arc(x, y - 1, 0.55, 0, TAU); X.fill(); }
+      }
+    }
     if (snow) { // drifts along both edges
       X.fillStyle = '#ffffff';
       for (let x = x0 + 6; x < x0 + bw - 6; x += 5) { X.beginPath(); X.ellipse(x, y0 + 3, 4, 2 + Math.sin(x * 0.7) * 1.2, 0, 0, TAU); X.fill(); X.beginPath(); X.ellipse(x, y0 + bh - 3, 4, 2 + Math.cos(x * 0.6) * 1.2, 0, 0, TAU); X.fill(); }
@@ -197,7 +217,7 @@ if (LOOK2D) {
     X.strokeStyle = snow ? '#3c4456' : '#4a3418'; X.lineWidth = 1.6; RR(X, x0 + 0.8, y0 + 0.8, bw - 1.6, bh - 1.6, 11.5); X.stroke();
     // raised plaza: carved frame with a gold trim and corner studs
     X.save(); X.shadowColor = 'rgba(0,0,0,.45)'; X.shadowBlur = 8; X.shadowOffsetY = 4;
-    const fg = X.createLinearGradient(0, gy - 6, 0, gy + gh + 6); fg.addColorStop(0, snow ? '#5a3a22' : '#6f7784'); fg.addColorStop(1, snow ? '#2c1a10' : '#3a414e');
+    const fg = X.createLinearGradient(0, gy - 6, 0, gy + gh + 6); fg.addColorStop(0, snow ? '#5a3a22' : '#8a6a46'); fg.addColorStop(1, snow ? '#2c1a10' : '#3e2c1a');   // meadow: warm carved wood-stone like the snow map's frame
     X.fillStyle = fg; RR(X, gx - 6, gy - 6, gw + 12, gh + 12, 8); X.fill(); X.restore();
     X.strokeStyle = '#1a1208'; X.lineWidth = 1.2; RR(X, gx - 6, gy - 6, gw + 12, gh + 12, 8); X.stroke();
     X.strokeStyle = '#e8b84a'; X.lineWidth = 1.4; RR(X, gx - 3.5, gy - 3.5, gw + 7, gh + 7, 6); X.stroke();
@@ -208,7 +228,15 @@ if (LOOK2D) {
     for (let i = 0; i < 18; i++) {
       const c2 = i % 6, rr = (i / 6) | 0, x = gx + c2 * cw + 1, y = gy + rr * ch + 1, w = cw - 2, h = ch - 2;
       if (t16) { const v = (i * 7 + (B.me ? 3 : 11)) % 16, tw = t16.width / 4; X.drawImage(t16, (v % 4) * tw, ((v / 4) | 0) * tw, tw, tw, x, y, w, h);
-        const sh = X.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(255,250,235,.06)'); sh.addColorStop(1, 'rgba(20,10,0,.16)'); X.fillStyle = sh; X.fillRect(x, y, w, h); continue; }
+        const sh = X.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(255,250,235,.06)'); sh.addColorStop(1, 'rgba(20,10,0,.16)'); X.fillStyle = sh; X.fillRect(x, y, w, h);
+        const lv = ((i * 37 + (B.me ? 5 : 9)) % 7) / 6;
+        X.fillStyle = lv > 0.5 ? 'rgba(255,244,220,' + (0.09 * (lv - 0.5) * 2).toFixed(3) + ')' : 'rgba(30,20,10,' + (0.09 * (0.5 - lv) * 2).toFixed(3) + ')'; X.fillRect(x, y, w, h);
+        if ((i * 5 + (B.me ? 1 : 2)) % 3 === 0) {
+          if (!snow) { const cx2 = (i & 1) ? x + 2 : x + w - 2, cy2 = (i & 2) ? y + h - 2 : y + 2;
+            for (let k = 0; k < 6; k++) { X.fillStyle = k % 2 ? 'rgba(92,150,60,.55)' : 'rgba(120,176,74,.5)'; X.beginPath(); X.ellipse(cx2 + (r() - 0.5) * 9, cy2 + (r() - 0.5) * 7, 1.6 + r() * 2.2, 1 + r() * 1.4, 0, 0, TAU); X.fill(); } }
+          else { X.fillStyle = 'rgba(255,255,255,.9)'; X.beginPath(); X.ellipse((i & 1) ? x + 6 : x + w - 6, y + 2, 6, 2.2, 0, 0, TAU); X.fill(); }
+        }
+        continue; }
       if (tile) {   // the painted Gemini tile, turned 0 / 180 degrees (and mirrored) so the moss and cracks do not repeat
         const turn = (i * 7 + rr) % 4; X.save(); X.translate(x + w / 2, y + h / 2); if (turn & 1) X.rotate(Math.PI); if (turn & 2) X.scale(-1, 1);
         X.drawImage(tile, -w / 2, -h / 2, w, h); X.restore();
@@ -225,7 +253,9 @@ if (LOOK2D) {
       }
     }
     // warm light across the plaza from the top-left, a soft shade at the bottom-right
-    const lgt = X.createLinearGradient(gx, gy, gx + gw, gy + gh); lgt.addColorStop(0, 'rgba(255,236,190,.12)'); lgt.addColorStop(1, 'rgba(10,10,30,.12)'); X.fillStyle = lgt; X.fillRect(gx, gy, gw, gh);
+    X.globalCompositeOperation = 'multiply'; X.fillStyle = snow ? '#eef4ff' : '#f6e8cf'; X.fillRect(gx, gy, gw, gh); X.globalCompositeOperation = 'source-over';   // warmer stone (meadow) / cool stone (snow)
+    const lgt = X.createLinearGradient(gx, gy, gx + gw, gy + gh); lgt.addColorStop(0, 'rgba(255,236,190,.14)'); lgt.addColorStop(1, 'rgba(10,10,30,.14)'); X.fillStyle = lgt; X.fillRect(gx, gy, gw, gh);
+    const pool = X.createRadialGradient(gx + gw / 2, gy + gh / 2, 4, gx + gw / 2, gy + gh / 2, gw * 0.6); pool.addColorStop(0, snow ? 'rgba(255,255,255,.10)' : 'rgba(255,230,170,.12)'); pool.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = pool; X.fillRect(gx, gy, gw, gh);   // a soft light pool in the middle
     // corner lanterns
     for (const [lx, ly] of [[x0 + 7, y0 + 16], [x0 + bw - 7, y0 + 16], [x0 + 7, y0 + bh - 2], [x0 + bw - 7, y0 + bh - 2]]) { prop(X, 'lantern', lx, ly, 22, lx > x0 + bw / 2); if (snow) snowCap(X, lx + (lx > x0 + bw / 2 ? -3 : 3), ly - 22, 5); }
     if (!B.me) { X.fillStyle = 'rgba(16,24,48,.12)'; RR(X, x0, y0, bw, bh, 12); X.fill(); }
@@ -234,6 +264,14 @@ if (LOOK2D) {
     const r = rnd(3), snow = MAP.id === 'snow';
     if (snow) for (let i = 0; i < 70; i++) { const sp = 10 + r() * 16, ph = r() * 6.3, x = ((r() * W + Math.sin(VT * 0.9 + ph) * 8 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5, y = (r() * H + VT * sp) % H; disc(lg, x, y, i % 4 === 0 ? 1.4 : 0.8, 'rgba(255,255,255,.95)'); }
     else for (let i = 0; i < 16; i++) { const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.6 + Math.sin(VT * 1.3 + i) * 6) % H); if (i % 3 === 0) { if (((VT * 2 + i) | 0) % 3) disc(lg, x, y, 1, 'rgba(255,250,170,.9)'); } else { lg.save(); lg.translate(x, y); lg.rotate(VT * 2 + i); ell(lg, 0, 0, 1.8, 0.9, i % 2 ? '#ffc0d8' : '#ffe6f0'); lg.restore(); } }
+    for (const B of G.boards) {
+      const { x0, y0, bw, bh } = B; lg.save(); lg.globalCompositeOperation = 'lighter';
+      [[x0 + 7, y0 + 16], [x0 + bw - 7, y0 + 16], [x0 + 7, y0 + bh - 2], [x0 + bw - 7, y0 + bh - 2]].forEach(([lx, ly], j) => {
+        const f = 0.75 + 0.25 * Math.sin(VT * 7.3 + j * 1.9) * Math.sin(VT * 3.1 + j), gy2 = ly - 13, gr2 = lg.createRadialGradient(lx, gy2, 1, lx, gy2, 18 + 3 * f);
+        gr2.addColorStop(0, 'rgba(255,214,120,' + (0.55 * f).toFixed(3) + ')'); gr2.addColorStop(0.35, 'rgba(255,160,60,' + (0.18 * f).toFixed(3) + ')'); gr2.addColorStop(1, 'rgba(255,140,40,0)');
+        lg.fillStyle = gr2; lg.beginPath(); lg.arc(lx, gy2, 22, 0, TAU); lg.fill(); });
+      lg.restore();
+    }
     const rb = riverBand();
     if (rb) { const [y0, y1] = rb; for (let i = 0; i < 12; i++) { const x = (r() * W + VT * (snow ? 3 : 12) * (i % 2 ? 1 : 0.6)) % W, y = y0 + 4 + r() * (y1 - y0 - 8); if ((VT * 3 + i) % 2 > 0.7) { lg.fillStyle = 'rgba(255,255,255,.8)'; RR(lg, x, y, 4 + (i % 3) * 2, 1, 0.5); lg.fill(); } } }
   };
