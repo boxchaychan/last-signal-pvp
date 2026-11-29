@@ -301,6 +301,7 @@ function near(B, x, y, r) { const out = []; for (const m of B.mons) if (!m.dead 
 function unitDmg(B, u) { return BASE_DMG[u.tier] * u.d.dm * enhMul(B, u.tier) * u.bf.dm * (u.ghost ? u.gm : 1); }
 function unitStep(B, u, dt) {
   if (u.sp > 0) u.sp -= dt;
+  if (u.castT > 0) u.castT -= dt;
   if (u.haste > 0) u.haste -= dt;
   if (u.stun > 0) { u.stun -= dt; return; }
   const d = u.d; u.cd -= dt;
@@ -344,10 +345,10 @@ function doHit(B, u) {
     if (u.k === 'monkey') { const dm = unitDmg(B, u) * 0.6; for (const m of near(B, t.x, t.y, 28)) if (m !== t) hurt(B, m, dm, u); }
     if (u.k === 'mantis' && u.mir > 0) { u.mir--; const o = inRange(B, u, d.rg).find(m => m !== t); if (o) { hitOne(B, u, o, false); slashFx(B, u, o); } }
   } else if (d.atk === 'shot') {
-    if (u.k === 'fox' && u.cnt % 4 === 0) { pierce(B, u, t); }
+    if (u.k === 'fox' && u.cnt % 4 === 0) { pierce(B, u, t); powerUp(u, 0.35); }
     else B.shots.push({ x: sx, y: sy, m: t, tx: t.x, ty: t.y - 10, pj: d.pj, u, spd: d.pj === 'foxfire' ? 170 : 240, bounce: u.k === 'owl' ? 3 : 0, hit: [], mul: 1, t: 0 });
   } else if (d.atk === 'lob') {
-    const big = u.k === 'otter' && u.cnt % 5 === 0;
+    const big = u.k === 'otter' && u.cnt % 5 === 0; if (big) powerUp(u, 0.4);
     B.shots.push({ x: sx, y: sy, sx, sy, m: t, tx: t.x, ty: t.y - 4, pj: d.pj, u, lob: true, T: 0.42, t: 0, big, mul: 1 });
   } else if (d.atk === 'line') {
     lineHit(B, u, t, 1, u.k === 'dragon' ? 'fire' : 'water');
@@ -374,14 +375,14 @@ function hitOne(B, u, m, primary) {
 }
 function onHitKind(B, u, m, primary, dmg) {
   switch (u.k) {
-    case 'rabbit': if (primary && R() < 0.2) later(B, 0.12, () => { if (!m.dead) { hurt(B, m, dmg, u, { num: 1, col: '#ffd7f0' }); slashFx(B, u, m, true); } }); break;
-    case 'boar': if (primary && R() < 0.12) cc(B, m, 0.6, 'stun'); break;
-    case 'crow': if (primary && u.cnt % 5 === 0) m.markT = 3; break;
+    case 'rabbit': if (primary && R() < 0.2) { powerUp(u, 0.35); later(B, 0.12, () => { if (!m.dead) { hurt(B, m, dmg, u, { num: 1, col: '#ffd7f0' }); slashFx(B, u, m, true); } }); } break;
+    case 'boar': if (primary && R() < 0.12) { cc(B, m, 0.6, 'stun'); powerUp(u, 0.35); } break;
+    case 'crow': if (primary && u.cnt % 5 === 0) { m.markT = 3; powerUp(u, 0.35); } break;
     case 'crab': m.crack = Math.min(0.4, m.crack + 0.04); break;
     case 'whitetiger': if (!m.dead && !m.boss && m.hp < m.mhp * 0.1) { hurt(B, m, m.hp + 1, u, { num: 1, col: '#ff6a6a' }); } break;
-    case 'deer': if (primary && R() < 0.1) { cc(B, m, m.boss ? 0.3 : 1, 'root', true); B.fx.push({ fx: 'pvfx:nature/vine-snare', x: m.x, y: m.y + 2, t: 0 }); } break;
+    case 'deer': if (primary && R() < 0.1) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'root', true); B.fx.push({ fx: 'pvfx:nature/vine-snare', x: m.x, y: m.y + 2, t: 0 }); } break;
     case 'gecko': poison(B, m, 1, u); break;
-    case 'eagle': if (primary && u.cnt % 8 === 0) { cc(B, m, m.boss ? 0.3 : 1, 'freeze', true); B.fx.push({ fx: 'pvfx:ice/freeze-encase', x: m.x, y: m.y + 2, t: 0 }); } break;
+    case 'eagle': if (primary && u.cnt % 8 === 0) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'freeze', true); B.fx.push({ fx: 'pvfx:ice/freeze-encase', x: m.x, y: m.y + 2, t: 0 }); } break;
     case 'kitsune': burn(m, unitDmg(B, u) * 0.3, 3, u); if (R() < 0.1) m.confT = Math.max(m.confT, m.boss ? 0.3 : 1); break;
   }
 }
@@ -503,18 +504,19 @@ function warnStep(B, dt) {
 function timers(B, u, dt) {
   const d = u.d;
   u.t1 -= dt;
-  if (u.k === 'hedgehog' && u.t1 <= 0) { u.t1 = 6; const ms = inRange(B, u, 56); if (ms.length) { for (const m of ms) { hurt(B, m, unitDmg(B, u) * 1.5, u, { num: 1, col: '#ffe2a0' }); m.shredT = 3; m.shredV = Math.max(m.shredV, 0.1); } B.fx.push({ fx: 'pvfx:nature/earth-spike', x: u.x, y: u.y + 4, t: 0, sk: 'hedgehog_spikes', dur: SKD }); } else u.t1 = 0.5; }
-  if (u.k === 'mantis' && u.t1 <= 0) { const t = pickTarget(B, u); if (t) { u.t1 = 7; for (let i = 0; i < 6; i++) later(B, i * 0.09, () => { if (!t.dead) { hurt(B, t, unitDmg(B, u) * 0.8, u, { num: 1, col: '#e6ff9a' }); slashFx(B, u, t, i % 2); } }); B.fx.push({ fx: 'pvfx:wind/wind-blade', x: u.x + u.face * 6, y: u.y - 16, t: 0, flip: u.face < 0 }); } else u.t1 = 0.4; }
+  if (u.k === 'hedgehog' && u.t1 <= 0) { u.t1 = 6; const ms = inRange(B, u, 56); if (ms.length) { powerUp(u, 0.45); for (const m of ms) { hurt(B, m, unitDmg(B, u) * 1.5, u, { num: 1, col: '#ffe2a0' }); m.shredT = 3; m.shredV = Math.max(m.shredV, 0.1); } B.fx.push({ fx: 'pvfx:nature/earth-spike', x: u.x, y: u.y + 4, t: 0, sk: 'hedgehog_spikes', dur: SKD }); } else u.t1 = 0.5; }
+  if (u.k === 'mantis' && u.t1 <= 0) { const t = pickTarget(B, u); if (t) { u.t1 = 7; powerUp(u, 0.5); for (let i = 0; i < 6; i++) later(B, i * 0.09, () => { if (!t.dead) { hurt(B, t, unitDmg(B, u) * 0.8, u, { num: 1, col: '#e6ff9a' }); slashFx(B, u, t, i % 2); } }); B.fx.push({ fx: 'pvfx:wind/wind-blade', x: u.x + u.face * 6, y: u.y - 16, t: 0, flip: u.face < 0 }); } else u.t1 = 0.4; }
   if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
   if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; castU(B, u); } else u.ult = 0.5; } }
 }
+function powerUp(u, T) { u.castT = Math.max(u.castT || 0, T); u.castD = T; if (u.an < 0 && u.cd > 0.05) { u.an = 0; u.anDur = 0.5; u.hitAt = 0.25; u.hitDone = true; } }   // a skill: the character powers up (drawn by the view)
 function castM(B, u) {
   const d = u.d, dm = unitDmg(B, u), t = pickTarget(B, u);
   if (!t && !['deer', 'mantis'].includes(u.k)) { u.mana = 90; return; }
   const big = { num: 1, big: 1 };
-  ev('skill', B, { u, n: d.sk.find(s => s.t === 'M').n }); if (B.me) G.stats.skills = (G.stats.skills || 0) + 1;
+  ev('skill', B, { u, n: d.sk.find(s => s.t === 'M').n }); if (B.me) G.stats.skills = (G.stats.skills || 0) + 1; powerUp(u, 0.7);
   switch (u.k) {
     case 'deer': for (const a of units(B)) if (d2(a, u) < d.rg * d.rg) { a.haste = 4; B.parts.push({ code: 'leafup', x: a.x, y: a.y - 8, vx: 0, vy: -18, t: 0, T: 0.6 }); } B.fx.push({ fx: 'pvfx:nature/bloom-heal', x: u.x, y: u.y + 2, t: 0, sk: 'deer_grove', dur: SKD }); break;
     case 'boar': for (const m of near(B, t.x, t.y, 40)) { hurt(B, m, dm * 2, u, big); knock(m, 100); } B.fx.push({ fx: 'pvfx:smoke/dash-dust', x: t.x, y: t.y + 2, t: 0, flip: t.face > 0, sk: 'boar_charge', dur: SKD }); break;
@@ -554,7 +556,7 @@ function cloneAt(B, u, x, y, life, gm) {
 }
 function castU(B, u) {
   const d = u.d, dm = unitDmg(B, u), s = d.sk.find(x => x.t === 'U');
-  if (B.me) G.stats.ults++;
+  if (B.me) G.stats.ults++; powerUp(u, 1.1);
   ev('ult', B, { u, n: s.n, both: true });
   const live = B.mons.filter(m => !m.dead);
   switch (u.k) {

@@ -87,6 +87,9 @@ for d in sorted(glob.glob('art/incoming/luckypx/vfx/glow_*/strip.png')):
     shutil.copy(d, '%s/fx_%s.png' % (OUT, n)); shutil.copy(d[:-4] + '.jpg', '%s/fx_%s_add.jpg' % (OUT, n))
     pack['fx'][n] = {'img': '%s/fx_%s.png' % (OUT, n), 'add': '%s/fx_%s_add.jpg' % (OUT, n), 'sz': im.height, 'n': im.width // im.height}
 # which skills use a 3D glow effect instead of the Flow one (owner 2026-11-29 "เอาสกิล 3D")
-pack['fxswap'] = {'whitetiger_moon': 'glow_moon_3d'}
+# owner 2026-11-29 picked the brutal cartoon style ("แบบการ์ตูนโหด"): every skill with a glow_<skill> folder plays it
+pack['fxswap'] = {'whitetiger_moon': 'glow_moon_brutal'}
+for n in list(pack['fx']):
+    if n.startswith('glow_') and n[5:] in pack['fx']: pack['fxswap'][n[5:]] = n
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))

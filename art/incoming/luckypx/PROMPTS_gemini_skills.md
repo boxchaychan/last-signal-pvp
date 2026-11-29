@@ -96,3 +96,17 @@ COLOURS: <main colours>
 ```
 First test: `SKILL: a huge glowing crescent-moon scythe slash of energy rips across the centre with a blinding white-hot core, leaving a burning blood-red energy cut and silver sparks, then the energy cut explodes into glowing shards` / `COLOURS: white-hot core, crimson red energy, silver sparks`
 Use the Gemini account at https://gemini.google.com/u/1/app (the first account has no GIF plan).
+
+## FRAME LOCK (owner 2026-11-29 "หาทางทำให้ไม่ทะลุกรอบ", "ต้องมีวิธีล็อค", and the safe-area advice the owner pasted): put this in place of the "at its biggest fills at most the middle 60%" line
+
+```
+STRICT FRAME BOUNDARY RULES:
+- Fixed 16:9 canvas, the same size and the same camera in every frame.
+- Reserve an empty safety margin of 15% of the width on the left and right and 15% of the height at the top and bottom of every frame.
+- Every part of the effect (flashes, shards, sparks, smoke, speed lines, trails, debris) stays completely inside the central safe area.
+- Scale the whole effect uniformly so its biggest moment (the impact) fits inside the safe area: plan the biggest frame first.
+- Do not crop any part of the effect; no automatic cropping, zooming or resizing of single frames.
+- Pure solid black background #000000 in every frame.
+- Check every frame before assembling the GIF.
+```
+Black, not magenta, for effects: the cutter turns black into transparent light (glow stays soft); a magenta key leaves a pink fringe on soft glow. Our own lock on top: `tools/art/luckypx_glowfx.py` fades whatever reaches the source frame edge and softens the rim of the square, so nothing ends in a straight cut.

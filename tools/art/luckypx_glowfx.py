@@ -23,11 +23,28 @@ lit = [f.max(2) > 40 for f in fr]
 on = [i for i, m in enumerate(lit) if m.sum() > 30]
 if not on: sys.exit('nothing bright in ' + src)
 a, b = max(0, on[0] - 1), min(len(fr) - 1, on[-1] + 1)
-m = np.any([lit[i] for i in range(a, b + 1)], 0); ys, xs = np.where(m)
-y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; s = int(max(y1 - y0, x1 - x0) * 1.06)
+# a mark that never moves near the frame edge (a corner logo / watermark, lit in 85 % of the frames) is taken out of every frame
+static = np.mean([l for l in lit], 0) >= 0.85
+Hh, Ww = static.shape; edge_zone = np.zeros_like(static); bz = max(20, int(min(Hh, Ww) * 0.12))
+edge_zone[:bz] = edge_zone[-bz:] = True; edge_zone[:, :bz] = edge_zone[:, -bz:] = True
+static &= edge_zone   # only near the frame edge: the effect itself may glow in the centre all the time
+if static.any():
+    sm = np.repeat(static[..., None], 3, 2); fr = [np.where(sm, 0, f) for f in fr]; lit = [l & ~static for l in lit]
+    print('   static mark removed:', int(static.sum()), 'px')
+# crop on where the effect mostly is: pixels lit in 2+ frames, 1st-99th percentile (stray sparks at the edge do not count)
+# owner "สกิลดูสวยแต่ไม่เต็ม": the crop holds the WHOLE effect (every pixel lit in 2+ frames), so nothing is cut off
+cnt = np.sum([lit[i] for i in range(a, b + 1)], 0); ys, xs = np.where(cnt >= 2)
+if len(ys) < 50: ys, xs = np.where(cnt >= 1)
+m = cnt >= 1
+y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+s = int(max(y1 - y0, x1 - x0) * 1.06)
 cy, cx = (y0 + y1) // 2, (x0 + x1) // 2; H, W = fr[0].shape[:2]
 edge = bool(m[:2].any() or m[-2:].any() or m[:, :2].any() or m[:, -2:].any())
 idx = np.linspace(a, b, NF).round().astype(int)
+# lines that run off the source frame end in a straight cut: fade every source frame out over its outer 15 %
+yy0, xx0 = np.mgrid[0:H, 0:W]; dd = np.minimum(np.minimum(xx0, W - 1 - xx0), np.minimum(yy0, H - 1 - yy0)) / (min(H, W) * 0.15)
+efade = np.clip(dd, 0, 1); efade = (efade * efade * (3 - 2 * efade))[..., None]
+fr = [f * efade for f in fr]
 strip = Image.new('RGB', (SZ * NF, SZ), (0, 0, 0))
 for k, i in enumerate(idx):
     c = np.zeros((s, s, 3), np.float32); sy, sx = cy - s // 2, cx - s // 2
@@ -35,6 +52,13 @@ for k, i in enumerate(idx):
     c[ya - sy:yb - sy, xa - sx:xb - sx] = fr[i][ya:yb, xa:xb]
     strip.paste(Image.fromarray(c.astype(np.uint8)).resize((SZ, SZ), Image.LANCZOS), (k * SZ, 0))
 out = 'art/incoming/luckypx/vfx/glow_%s' % name; os.makedirs(out, exist_ok=True)
+# soft rim (owner 2026-11-29 "อย่าให้มันดูเหลี่ยม"): the outer 14 % of the square fades (corners a little more), the effect inside stays whole
+yy, xx = np.mgrid[0:SZ, 0:SZ]; rr = np.hypot((xx - SZ / 2 + 0.5) / (SZ / 2), (yy - SZ / 2 + 0.5) / (SZ / 2))
+rr = np.maximum(np.abs(xx - SZ / 2 + 0.5), np.abs(yy - SZ / 2 + 0.5)) / (SZ / 2) * 0.6 + rr * 0.4   # a rounded square: only the rim and corners fade
+fade = np.clip((1.0 - rr) / (1.0 - 0.86), 0, 1); fade = fade * fade * (3 - 2 * fade)
+st0 = np.asarray(strip).astype(np.float32)
+for k in range(NF): st0[:, k * SZ:(k + 1) * SZ] *= fade[..., None]
+strip = Image.fromarray(np.clip(st0, 0, 255).astype(np.uint8))
 strip.save(out + '/strip.jpg', quality=92)
 # the game draws strip.png (colour at full strength, alpha from brightness: keeps deep colours on bright grass) and then
 # strip.jpg again as added light at 35 % (the glow)

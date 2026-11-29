@@ -105,7 +105,7 @@ if (LOOK2D) {
     phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
   function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
     if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
-    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 120 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
+    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 136 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
     if (!f.shook) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
     const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
     if (e > 0 && e < 1) {                                                             // shockwave ring under the effect
@@ -119,7 +119,7 @@ if (LOOK2D) {
     if (glow) { lg.globalAlpha = 0.45; lg.drawImage(IMG['fxa_' + f.sk], i * F.sz, 0, F.sz, F.sz, cx - s / 2, cy - s / 2, s, s); }   // 3D glow: added light
     else { lg.globalAlpha = 0.3 * (1 - k); lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s * 0.55, cy - s * 0.55, s * 1.1, s * 1.1); }   // additive glow
     lg.restore();
-    if (e > 0 && e < 0.7) {                                                           // white-hot flash + speed lines at the hit
+    if (e > 0 && e < 0.7 && !glow) {                                                  // white-hot flash + speed lines at the hit (the Gemini art has its own)
       const q = e / 0.7; lg.save(); lg.globalCompositeOperation = 'lighter';
       const r = 8 + 34 * q, gr = lg.createRadialGradient(cx, cy, 0, cx, cy, r);
       gr.addColorStop(0, 'rgba(255,255,255,' + (0.95 * (1 - q)).toFixed(3) + ')'); gr.addColorStop(0.4, col + Math.round(160 * (1 - q)).toString(16).padStart(2, '0')); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -215,6 +215,27 @@ if (LOOK2D) {
     if (rb) { const [y0, y1] = rb; for (let i = 0; i < 12; i++) { const x = (r() * W + VT * (snow ? 3 : 12) * (i % 2 ? 1 : 0.6)) % W, y = y0 + 4 + r() * (y1 - y0 - 8); if ((VT * 3 + i) % 2 > 0.7) { lg.fillStyle = 'rgba(255,255,255,.8)'; RR(lg, x, y, 4 + (i % 3) * 2, 1, 0.5); lg.fill(); } } }
   };
 
+  // ---------- a skill: the character powers up (owner "ทำอนิเมชั่นที่ตัวละครด้วย สำหรับท่าเล็ก") ----------
+  const UCOL = { rabbit: '#ffffff', fox: '#ffd84a', otter: '#ff8a2a', hedgehog: '#ffb860', raccoon: '#d070ff', deer: '#7dff6a', boar: '#ffb04a', owl: '#6fb8ff',
+    gecko: '#9dff3a', crow: '#c46bff', snowleopard: '#a8f0ff', crab: '#ff6a5a', eagle: '#8fe8ff', mantis: '#7dff4a', panda: '#ff7ad8', shark: '#4fc8ff', bear: '#ff9a3a',
+    rhino: '#ffe08a', whitetiger: '#ff4a6a', fennec: '#ffd04a', dragon: '#ff5a2a', phoenix: '#ffb02a', monkey: '#ffd84a', elephant: '#c8d8ff', kitsune: '#5ab8ff', turtle: '#ffe86a' };
+  function powerBack(u, x, y) {   // behind the body: aura + a ring opening from the feet
+    const T = u.castD || 0.5, k = 1 - u.castT / T, col = UCOL[u.k] || '#ffffff', big = T >= 0.6, a = Math.sin(Math.min(1, k * 1.4) * Math.PI);
+    lg.save(); lg.globalCompositeOperation = 'lighter';
+    const r = (big ? 34 : 24) * (0.7 + 0.5 * k), gr = lg.createRadialGradient(x, y - 20, 2, x, y - 20, r);
+    gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.45, col + Math.round(110 * a).toString(16).padStart(2, '0')); gr.addColorStop(1, col + '00');
+    lg.globalAlpha = a; lg.fillStyle = gr; lg.beginPath(); lg.ellipse(x, y - 20, r * 0.8, r, 0, 0, TAU); lg.fill();
+    lg.globalAlpha = 1 - k; lg.strokeStyle = col; lg.lineWidth = 2.2 * (1 - k) + 0.6;
+    lg.beginPath(); lg.ellipse(x, y + 1, 6 + (big ? 26 : 18) * k, (6 + (big ? 26 : 18) * k) * 0.38, 0, 0, TAU); lg.stroke();
+    lg.restore();
+  }
+  function powerFront(u, x, y) {  // over the body: rising sparks + speed streaks, a white flash at the start
+    const T = u.castD || 0.5, k = 1 - u.castT / T, col = UCOL[u.k] || '#ffffff';
+    lg.save(); lg.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) { const ph = (i * 0.137 + k * 1.3) % 1, sx = x + Math.sin(i * 2.4 + u.id) * 11, sy = y - 4 - ph * 46; lg.globalAlpha = (1 - ph) * (1 - k * 0.6); lg.strokeStyle = i % 3 ? col : '#ffffff'; lg.lineWidth = 1.3; lg.beginPath(); lg.moveTo(sx, sy); lg.lineTo(sx, sy + 5 + 4 * (1 - ph)); lg.stroke(); }
+    lg.restore();
+  }
+
   // ---------- units: the owner's pictures moved by code ----------
   function unitPose(u) {
     const t = VT * 2.3 + u.id * 0.9; let sx = 1 - 0.012 * Math.sin(t), sy = 1 + 0.026 * Math.sin(t), ox = 0, oy = 0;
@@ -233,13 +254,15 @@ if (LOOK2D) {
     if (UI.drag && UI.drag.on && B.me && UI.drag.from === u.cell && !u.ghost) return;
     const U = P2D.units[u.k], x = u.dx, y = u.dy, ps = unitPose(u), flip = (U.face === 'L') === (u.face > 0);
     shadowEll(lg, x, y + 1, 12, 3.5, 0.3);
+    const casting = u.castT > 0 && !u.ghost; if (casting) powerBack(u, x, y);
     if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 19, 4, x, y - 19, 26); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 19, 26, 0, TAU); lg.fill(); }
-    const A = atkSheet(u.k);
-    if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) drawFrame(A, u, x, y, flip);   // drawn frames (Codex sheet)
+    const A = atkSheet(u.k), pop = casting ? 1 + 0.12 * Math.sin(Math.min(1, (1 - u.castT / (u.castD || 0.5)) * 2) * Math.PI) : 1;
+    if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) { drawFrame(A, u, x, y, flip, pop); if (casting && u.castT > (u.castD || 0.5) - 0.12) { lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.6; drawFrame(A, u, x, y, flip, pop); lg.restore(); } }   // drawn frames (Codex sheet); a skill = pop + a bright flash
     else { const img = u.ghost ? IMG['ug2_' + u.k] : u.stun > 0 ? IMG['ud2_' + u.k] : IMG['u2_' + u.k];
       drawPic(img, U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, u.ghost ? 0.78 + 0.12 * Math.sin(VT * 8) : null); }
     if (u.sp > 0) drawPic(IMG['uw2_' + u.k], U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, Math.min(1, u.sp / 0.3));
     if (u.ghost) return;
+    if (casting) powerFront(u, x, y);
     if (u.stun > 0) drawFx({ fx: 'pvfx:status/stun-stars', x, y: y - U.h * U.sc - 2, t: VT, loopFx: 1 });
     if (u.k === 'bear' && u.bf.dm > 1.2) drawFx({ fx: 'pvfx:status/burning-aura', x, y: y + 2, t: VT, loopFx: 1, alpha: 0.7 });
     const bar = (yy, k, c1, c2) => { lg.fillStyle = 'rgba(8,10,22,.85)'; RR(lg, x - 9, yy, 18, 4, 2); lg.fill(); if (k > 0) { lg.fillStyle = c1; RR(lg, x - 8, yy + 1, 16 * k, 2, 1); lg.fill(); lg.fillStyle = c2; RR(lg, x - 8, yy + 1, 16 * k, 1, 0.5); lg.fill(); } };
