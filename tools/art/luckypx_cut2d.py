@@ -23,6 +23,12 @@ al = np.where((r > 170) & (b > 170) & (g < 110) & (np.abs(r - b) < 70), 0, al)  
 # pull the magenta spill out of the kept edge pixels
 spill = (al > 0) & (al < 255)
 rgb = im.copy(); rgb[spill] = np.minimum(rgb[spill], np.stack([g[spill] + 90, g[spill] + 255, g[spill] + 90], -1))
+if name.startswith('skill_'):   # Gemini leaves a magenta cast on the outline: in a 3 px band along the cut-out, take the magenta out
+    hole = al < 100; band = np.zeros_like(hole)
+    for dy in range(-3, 4):
+        for dx in range(-3, 4): band |= np.roll(np.roll(hole, dy, 0), dx, 1)
+    band &= ~hole; m = np.clip(np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1] - 12, 0, 255)
+    for c_ in (0, 2): rgb[..., c_] = np.where(band, rgb[..., c_] - m * 0.9, rgb[..., c_])
 rgba = np.dstack([rgb, al]).astype(np.uint8)
 frames, info = [], []
 for i in range(16):
@@ -39,6 +45,12 @@ if name.startswith('skill_'):
     ALN = []
     for part in (sys.argv[3] if len(sys.argv) > 3 else '').split(','):
         if part: lo_, _, hi_ = part.partition('-'); ALN += list(range(int(lo_), int(hi_ or lo_) + 1))
+    FLIP = []   # 4th argument: frames the AI drew facing the wrong way (e.g. Gemini's boar 7-8,11-13): mirrored, the drawing itself kept
+    for part in (sys.argv[4] if len(sys.argv) > 4 else '').split(','):
+        if part: lo_, _, hi_ = part.partition('-'); FLIP += list(range(int(lo_), int(hi_ or lo_) + 1))
+    for n in FLIP:
+        d = info[n - 1]; frames[n - 1] = frames[n - 1][:, ::-1].copy()
+        if not d.get('empty'): ww_ = frames[n - 1].shape[1]; d['l'], d['r'] = ww_ - 1 - d['r'], ww_ - 1 - d['l']
     for n in ALN:
         d = info[n - 1]
         if d.get('empty'): continue
