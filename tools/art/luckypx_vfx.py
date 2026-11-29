@@ -1,5 +1,6 @@
 # Skill effect (VFX) -> transparent pixel frames + preview GIF, for the lucky pixel game. Free.
-#   python tools/art/luckypx_vfx.py <sheet.png | clip.gif> <out_dir> [size 96] [ms 70]
+#   python tools/art/luckypx_vfx.py <sheet.png | clip.gif> <out_dir> [size 96] [ms 70] [deep]
+# deep (owner 2026-11-29 "สีไม่เข้มเลย"): saturation x1.5, mid tones darker (gamma 1.45), a dark cartoon edge; use it for Gemini GIFs.
 # A PNG = a GPT sheet of 4 x 4 frames on flat magenta / green / black (the corner colour is the key).
 # A GIF = an animated clip (e.g. Gemini, black background): every frame is used, cropped to the box that holds the
 # effect in ALL frames (so it does not jump), black turned to transparency by brightness (glow stays soft-edged
@@ -8,7 +9,7 @@
 # (frame count, whether anything touched the frame edge = clipped by the source).
 import sys, os, json, subprocess, numpy as np
 from PIL import Image, ImageSequence
-src, out = sys.argv[1], sys.argv[2]; SZ = int(sys.argv[3]) if len(sys.argv) > 3 else 96; MS = int(sys.argv[4]) if len(sys.argv) > 4 else 70
+src, out = sys.argv[1], sys.argv[2]; SZ = int(sys.argv[3]) if len(sys.argv) > 3 else 96; MS = int(sys.argv[4]) if len(sys.argv) > 4 else 70; DEEP = len(sys.argv) > 5 and sys.argv[5] == 'deep'
 os.makedirs(out, exist_ok=True)
 def key_rgba(a, kc):
     a = a.astype(int)
@@ -51,6 +52,15 @@ for f in frames:
 strip = np.concatenate(small, 1); sp = os.path.join(out, 'strip_raw.png'); Image.fromarray(strip).save(sp)
 pp = os.path.join(out, 'strip.png')
 subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'pixel_punch.py'), sp, pp, '0.7', '20'], check=True)
+if DEEP:
+    a = np.asarray(Image.open(sp).convert('RGBA')).astype(float); al = a[..., 3] > 0; rgb = a[..., :3] / 255
+    mx, mn = rgb.max(2), rgb.min(2); v = mx; sa = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    k = np.where(sa > 1e-6, np.clip(sa * 1.5, 0, 1) / np.maximum(sa, 1e-6), 1)[..., None]
+    v2 = np.where(v < 0.92, v ** 1.45, v)
+    o = np.clip((v[..., None] - (v[..., None] - rgb) * k) * (v2 / np.maximum(v, 1e-6))[..., None], 0, 1) * 255
+    edge = al & ~(np.roll(al, 1, 0) & np.roll(al, -1, 0) & np.roll(al, 1, 1) & np.roll(al, -1, 1))
+    o = np.where(edge[..., None], o * 0.35 + np.array([30, 6, 10]) * 0.65, o)
+    a[..., :3] = o; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(pp)
 P = Image.open(pp); S = 3; gif = []
 for i in range(len(small)):
     t = P.crop((i * SZ, 0, (i + 1) * SZ, SZ)).resize((SZ * S, SZ * S), Image.NEAREST)
