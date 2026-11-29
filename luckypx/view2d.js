@@ -12,6 +12,7 @@ async function boot2d(pack) {
   for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; jobs.push(loadImg(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); })); }
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadImg('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadImg('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
+  for (const k in (P2D.fx || {})) jobs.push(loadImg(P2D.fx[k].img + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fx2_' + k] = i; }));
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadImg('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
   // snow versions of the textures for map 2 (recoloured by brightness, free)
@@ -93,7 +94,16 @@ if (LOOK2D) {
     lg.restore();
   };
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
-  drawFx = function (f) { if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true; };
+  drawFx = function (f) {
+    if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);                 // cartoon skill effect (Google Flow)
+    if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
+  };
+  function flowFx(f) {   // 24 frames over 1.2 s (stretched to f.dur when a skill lasts longer), 74 design px, centred a little above the spot
+    if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
+    const i = Math.min(F.n - 1, Math.floor(f.t / T * F.n)), s = 74 * (f.sks || 1);
+    lg.save(); if (f.flip) { lg.translate(f.x, 0); lg.scale(-1, 1); lg.translate(-f.x, 0); }
+    lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, f.x - s / 2, f.y - s * 0.62 - (f.sky || 0), s, s); lg.restore();
+  }
 
   // ---------- scene ----------
   const pat = (X, img, sc, ox = 0, oy = 0) => { const p = X.createPattern(img, 'repeat'); p.setTransform(new DOMMatrix([sc, 0, 0, sc, ox, oy])); return p; };

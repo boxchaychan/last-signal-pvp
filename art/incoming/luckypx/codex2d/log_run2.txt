@@ -870,3 +870,2751 @@ PNG เธเธเธฒเธ” 1024 ร— 1024 เธเธดเธ�
 เธ—เธฑเนเธเธชเธญเธเธเธธเธ”เธขเธถเธ”เนเธเธงเน€เธ—เนเธฒเธ—เธตเน y=236 เนเธฅเธฐเน€เธเธฃเธก 16 เธ•เธฃเธเธเธฑเธเน€เธเธฃเธก 1 เธ—เธธเธเธเธดเธเน€เธเธฅ
 เธ•เธฃเธงเธเนเธฅเนเธงเธงเนเธฒเธ เธฒเธเนเธฅเธฐเน€เธญเธเน€เธเธเธ•เนเธญเธขเธนเนเนเธเธเนเธญเธ เน€เธงเนเธเธเธญเธเธ—เธธเธเธ”เนเธฒเธเธญเธขเนเธฒเธเธเนเธญเธข 10 เธเธดเธเน€เธเธฅ
 
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "if (-not (Test-Path -LiteralPath .six-attack-work)) { New-Item -ItemType Directory -Path .six-attack-work -ErrorAction Stop | Out-Null }
+Copy-Item -LiteralPath 'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609\\exec-648cd326-b9ce-443e-8040-0dc62175d21c.png' -Destination .\\.six-attack-work\\fox.png
+Add-Type -AssemblyName System.Drawing
+"'$source=[Drawing.Bitmap]::new((Resolve-Path .'"\\.six-attack-work\\fox.png).Path)
+\"size "'$($source.Width) x $($source.Height)"
+$preview=[Drawing.Bitmap]::new($source,640,640)
+$preview.Save((Join-Path (Get-Location) '"'.six-attack-work/fox-preview.png'))
+"'$preview.Dispose()
+$source.Dispose()' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1664ms:
+size 1254 x 1254
+
+codex
+ตอนนี้ได้ภาพชุดแรกแล้วครับ ผมจะจัดกรอบให้เท้าอยู่แนวเดียวกัน และตรวจว่าอาวุธกับเอฟเฟกต์อยู่ครบในแต่ละช่องครับ
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\pack.cjs
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c5479d8f6c45086eaf2b5955ad862e3fb968fbd
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,335 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++const empty = (width, height) => Buffer.from([255,0,255]).repeat ? null : magenta(width, height);
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap(g => g.cluster);
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const scale = Math.min(Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale)),
++    234 / (bounds.r - bounds.l + 1), 225 / (ground - bounds.t + 1), 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const offsetY = 236.3 - ground * scale;
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = (y - offsetY) / scale;
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '
+$p='"'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609'
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-19632d80-e29b-4140-8f2a-4866819d16f1.png') -Destination .\\.six-attack-work\\deer.png
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-87486767-2cee-45ba-a7cc-32dc7f43ce03.png') -Destination .\\.six-attack-work\\hedgehog.png
+node .six-attack-work/pack.cjs inspect" in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1883ms:
+fox 1254 1254 [ 238, 15, 239 ]
+1 [[36259,{"l":56,"t":27,"r":272,"b":293}]]
+2 [[35980,{"l":57,"t":21,"r":269,"b":293}]]
+3 [[36052,{"l":56,"t":27,"r":272,"b":293}]]
+4 [[36031,{"l":61,"t":28,"r":277,"b":293}]]
+5 [[37001,{"l":62,"t":25,"r":291,"b":292}]]
+6 [[37002,{"l":60,"t":27,"r":296,"b":292}]]
+7 [[37502,{"l":59,"t":27,"r":296,"b":292}]]
+8 [[37263,{"l":59,"t":30,"r":306,"b":292}]]
+9 [[35623,{"l":3,"t":34,"r":312,"b":287}]]
+10 [[35149,{"l":0,"t":36,"r":310,"b":287}]]
+11 [[34706,{"l":53,"t":37,"r":303,"b":287}]]
+12 [[33913,{"l":45,"t":30,"r":286,"b":287}]]
+13 [[34410,{"l":52,"t":27,"r":276,"b":289}]]
+14 [[35270,{"l":54,"t":27,"r":272,"b":291}]]
+15 [[35296,{"l":53,"t":27,"r":271,"b":291}]]
+16 [[35845,{"l":54,"t":26,"r":270,"b":291}]]
+hedgehog 1254 1254 [ 239, 13, 240 ]
+1 [[40049,{"l":36,"t":36,"r":277,"b":287}]]
+2 [[39290,{"l":35,"t":33,"r":277,"b":287}]]
+3 [[39552,{"l":36,"t":36,"r":278,"b":287}]]
+4 [[37573,{"l":45,"t":36,"r":276,"b":285}]]
+5 [[37361,{"l":63,"t":37,"r":276,"b":285}]]
+6 [[37895,{"l":65,"t":39,"r":303,"b":285}]]
+7 [[39191,{"l":60,"t":40,"r":309,"b":285}]]
+8 [[39111,{"l":48,"t":43,"r":303,"b":285}]]
+9 [[36529,{"l":26,"t":46,"r":294,"b":284}],[806,{"l":1,"t":156,"r":53,"b":213}]]
+10 [[36288,{"l":12,"t":44,"r":293,"b":284}],[227,{"l":0,"t":192,"r":45,"b":214}],[213,{"l":0,"t":155,"r":45,"b":175}]]
+11 [[36326,{"l":8,"t":40,"r":275,"b":284}]]
+12 [[36302,{"l":6,"t":39,"r":269,"b":284}]]
+13 [[36654,{"l":20,"t":38,"r":272,"b":285}]]
+14 [[37924,{"l":28,"t":37,"r":276,"b":286}]]
+15 [[39311,{"l":36,"t":36,"r":278,"b":286}]]
+16 [[39766,{"l":35,"t":36,"r":276,"b":286}]]
+deer 1254 1254 [ 238, 13, 239 ]
+1 [[33628,{"l":57,"t":21,"r":267,"b":296}]]
+2 [[33739,{"l":58,"t":18,"r":270,"b":296}]]
+3 [[33499,{"l":58,"t":22,"r":269,"b":296}]]
+4 [[33400,{"l":67,"t":20,"r":288,"b":296}]]
+5 [[33998,{"l":69,"t":19,"r":296,"b":295}]]
+6 [[34307,{"l":66,"t":17,"r":301,"b":296}]]
+7 [[35274,{"l":65,"t":13,"r":304,"b":296}]]
+8 [[36060,{"l":67,"t":6,"r":310,"b":296}]]
+9 [[33488,{"l":8,"t":25,"r":305,"b":279}]]
+10 [[31686,{"l":65,"t":20,"r":305,"b":279}],[3144,{"l":0,"t":115,"r":75,"b":176}]]
+11 [[32801,{"l":16,"t":18,"r":307,"b":279}]]
+12 [[32367,{"l":44,"t":16,"r":298,"b":279}]]
+13 [[33457,{"l":47,"t":18,"r":287,"b":289}]]
+14 [[32788,{"l":50,"t":19,"r":273,"b":289}]]
+15 [[33273,{"l":52,"t":21,"r":264,"b":293}]]
+16 [[33127,{"l":56,"t":21,"r":265,"b":293}]]
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Add-Type -AssemblyName System.Drawing
+foreach($name in '"'hedgehog','deer') {
+ "'$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/$name.png").Path)
+ $p=[Drawing.Bitmap]::new($src,640,640)
+ $p.Save((Join-Path (Get-Location) ".six-attack-work/$name-preview.png"),[Drawing.Imaging.ImageFormat]::Png)
+ $p.Dispose(); $src.Dispose()
+}
+node .six-attack-work/pack.cjs preview' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 2628ms:
+fox 50/31/217/236 53/31/213/236 50/31/217/236 54/31/221/236 55/31/231/236 53/31/236/236 52/31/236/236 51/31/244/236 11/45/244/236 11/48/244/236 39/31/244/236 39/31/231/236 46/31/221/236 48/31/218/236 47/31/217/236 50/31/217/236
+hedgehog 29/31/226/236 30/31/225/236 29/31/227/236 36/31/226/236 50/31/226/236 46/31/244/236 36/31/244/236 28/31/244/236 11/47/244/236 11/45/244/236 11/31/235/236 11/31/231/236 14/31/224/236 22/31/226/236 29/31/227/236 29/31/226/236
+deer 53/31/210/236 55/31/212/236 54/31/212/236 62/31/226/236 63/31/231/236 62/31/234/236 61/32/234/236 65/31/236/236 11/37/244/236 11/38/244/236 16/31/244/236 40/31/238/236 45/31/226/236 47/31/216/236 49/31/209/236 53/31/210/236
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609'
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-e6776b39-2f3b-4397-8f95-d6867141cd68.png') -Destination .\\.six-attack-work\\otter.png
+Add-Type -AssemblyName System.Drawing
+"'$src=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/otter.png').Path)
+"'$preview=[Drawing.Bitmap]::new($src,640,640)
+$preview.Save((Join-Path (Get-Location) '"'.six-attack-work/otter-preview.png'),[Drawing.Imaging.ImageFormat]::Png)
+"'$preview.Dispose(); $src.Dispose()
+node .six-attack-work/pack.cjs inspect otter' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1939ms:
+otter 1254 1254 [ 238, 12, 240 ]
+1 [[42050,{"l":34,"t":30,"r":264,"b":292}]]
+2 [[42187,{"l":33,"t":28,"r":261,"b":293}]]
+3 [[41570,{"l":34,"t":34,"r":261,"b":293}]]
+4 [[40971,{"l":40,"t":38,"r":265,"b":293}]]
+5 [[42097,{"l":51,"t":35,"r":269,"b":292}]]
+6 [[42942,{"l":44,"t":34,"r":274,"b":292}]]
+7 [[43861,{"l":40,"t":33,"r":283,"b":292}]]
+8 [[44873,{"l":33,"t":39,"r":288,"b":293}]]
+9 [[38944,{"l":44,"t":45,"r":305,"b":282}],[1140,{"l":8,"t":134,"r":45,"b":171}],[109,{"l":53,"t":94,"r":66,"b":112}],[105,{"l":40,"t":178,"r":58,"b":192}],[94,{"l":41,"t":105,"r":58,"b":118}],[69,{"l":53,"t":189,"r":64,"b":201}]]
+10 [[39334,{"l":50,"t":43,"r":305,"b":280}],[1490,{"l":4,"t":128,"r":47,"b":170}],[213,{"l":35,"t":171,"r":56,"b":186}],[191,{"l":33,"t":113,"r":54,"b":128}]]
+11 [[39294,{"l":40,"t":39,"r":295,"b":279}]]
+12 [[39187,{"l":36,"t":35,"r":272,"b":279}]]
+13 [[41031,{"l":34,"t":37,"r":266,"b":292}]]
+14 [[41294,{"l":33,"t":34,"r":264,"b":293}]]
+15 [[42162,{"l":34,"t":30,"r":264,"b":292}]]
+16 [[41993,{"l":33,"t":30,"r":262,"b":292}]]
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609'
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-53bd6bc7-3753-4533-8789-9979115a9661.png') -Destination .\\.six-attack-work\\raccoon.png
+Add-Type -AssemblyName System.Drawing
+"'$src=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/raccoon.png').Path)
+"'$preview=[Drawing.Bitmap]::new($src,640,640)
+$preview.Save((Join-Path (Get-Location) '"'.six-attack-work/raccoon-preview.png'),[Drawing.Imaging.ImageFormat]::Png)
+"'$preview.Dispose(); $src.Dispose()
+node .six-attack-work/pack.cjs inspect raccoon' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1873ms:
+raccoon 1254 1254 [ 237, 11, 240 ]
+1 [[41568,{"l":51,"t":29,"r":278,"b":298}]]
+2 [[41669,{"l":49,"t":28,"r":274,"b":297}]]
+3 [[42496,{"l":48,"t":29,"r":282,"b":298}]]
+4 [[40439,{"l":63,"t":31,"r":289,"b":297}]]
+5 [[39005,{"l":58,"t":31,"r":287,"b":298}]]
+6 [[41228,{"l":51,"t":27,"r":280,"b":297}]]
+7 [[41938,{"l":44,"t":27,"r":275,"b":299}]]
+8 [[43773,{"l":40,"t":26,"r":283,"b":299}]]
+9 [[39586,{"l":63,"t":26,"r":296,"b":298}],[1916,{"l":7,"t":196,"r":80,"b":236}],[320,{"l":35,"t":177,"r":59,"b":194}],[243,{"l":15,"t":178,"r":33,"b":194}],[48,{"l":311,"t":215,"r":313,"b":233}]]
+10 [[40364,{"l":51,"t":28,"r":296,"b":298}],[1388,{"l":0,"t":188,"r":49,"b":238}],[248,{"l":14,"t":175,"r":32,"b":191}],[206,{"l":37,"t":221,"r":52,"b":236}]]
+11 [[40425,{"l":42,"t":26,"r":290,"b":298}]]
+12 [[39367,{"l":44,"t":27,"r":282,"b":297}]]
+13 [[39572,{"l":52,"t":29,"r":286,"b":296}]]
+14 [[40611,{"l":50,"t":29,"r":281,"b":296}]]
+15 [[40999,{"l":51,"t":29,"r":281,"b":296}]]
+16 [[41387,{"l":50,"t":29,"r":276,"b":297}]]
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Add-Type -AssemblyName System.Drawing
+foreach($name in '"'fox','deer','raccoon','hedgehog') {
+ "'$p=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/$name.png").Path)
+ $bbox=[Drawing.Rectangle]::new(0,740,645,128)
+ $band=$p.Clone($bbox,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+ $band.Save((Join-Path (Get-Location) ".six-attack-work/$name-band.png"),[Drawing.Imaging.ImageFormat]::Png)
+ $band.Dispose(); $p.Dispose()
+}' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1741ms:
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\adjustments.json
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\pack.cjs
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..d22ea287884663f970daa947bb9133f98e99b349
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+@@ -0,0 +1,6 @@
++{
++  "fox": { "frames": { "9": { "x1": 313 }, "10": { "x0": 311 } } },
++  "deer": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } },
++  "raccoon": { "frames": { "9": { "x1": 309 }, "10": { "x0": 307 } } },
++  "hedgehog": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } }
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2315e27b4a7395a570de6bc16e0367985a506974
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,334 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap(g => g.cluster);
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const scale = Math.min(Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale)),
++    234 / (bounds.r - bounds.l + 1), 225 / (ground - bounds.t + 1), 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const offsetY = 236.3 - ground * scale;
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = (y - offsetY) / scale;
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609'
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-2d53d7ae-4896-42ca-81d9-546557793911.png') -Destination .\\.six-attack-work\\boar.png
+Add-Type -AssemblyName System.Drawing
+"'$src=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/boar.png').Path)
+"'$preview=[Drawing.Bitmap]::new($src,640,640)
+$preview.Save((Join-Path (Get-Location) '"'.six-attack-work/boar-preview.png'),[Drawing.Imaging.ImageFormat]::Png)
+"'$preview.Dispose(); $src.Dispose()
+node .six-attack-work/pack.cjs inspect boar' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1894ms:
+boar 1254 1254 [ 236, 12, 237 ]
+1 [[44008,{"l":22,"t":29,"r":280,"b":292}]]
+2 [[43888,{"l":24,"t":27,"r":276,"b":292}]]
+3 [[43218,{"l":32,"t":29,"r":277,"b":291}]]
+4 [[44372,{"l":33,"t":23,"r":284,"b":291}]]
+5 [[44667,{"l":35,"t":22,"r":291,"b":291}]]
+6 [[44267,{"l":40,"t":19,"r":288,"b":291}]]
+7 [[45638,{"l":33,"t":18,"r":287,"b":292}]]
+8 [[47070,{"l":37,"t":18,"r":304,"b":293}]]
+9 [[44757,{"l":14,"t":22,"r":300,"b":290}]]
+10 [[42504,{"l":11,"t":33,"r":302,"b":297}]]
+11 [[42118,{"l":16,"t":33,"r":299,"b":288}]]
+12 [[42106,{"l":9,"t":29,"r":297,"b":287}]]
+13 [[43093,{"l":17,"t":28,"r":292,"b":290}]]
+14 [[43061,{"l":24,"t":29,"r":286,"b":291}]]
+15 [[43004,{"l":28,"t":28,"r":278,"b":291}]]
+16 [[44029,{"l":21,"t":28,"r":279,"b":291}]]
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .six-attack-work/pack.cjs final otter deer raccoon
+Add-Type -AssemblyName System.Drawing
+foreach($name in '"'otter','deer','raccoon') {
+ "'$source=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/$name-final.png").Path)
+ $preview=[Drawing.Bitmap]::new($source,640,640)
+ $preview.Save((Join-Path (Get-Location) ".six-attack-work/$name-qa.png"),[Drawing.Imaging.ImageFormat]::Png)
+ $preview.Dispose(); $source.Dispose()
+ $gif=[Drawing.Image]::FromFile((Resolve-Path ".six-attack-work/$name-final.gif").Path)
+ try {
+   $dim=[Drawing.Imaging.FrameDimension]::Time
+   $delays=$gif.GetPropertyItem(20736).Value
+   if($gif.Width -ne 256 -or $gif.Height -ne 256 -or $gif.GetFrameCount($dim) -ne 16 -or $delays.Length -ne 64){throw "Invalid GIF dimensions or frame count $name"}
+   for($i=0;$i -lt 16;$i++) {
+     if([BitConverter]::ToInt32($delays,$i*4) -ne 8){throw "Invalid GIF delay $name"}
+     [void]$gif.SelectActiveFrame($dim,$i)
+     if($gif.GetPixel(0,0).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()){throw "Invalid GIF background $name"}
+   }
+   "$name GIF decoded successfully"
+ } finally {$gif.Dispose()}
+}' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 3647ms:
+otter 32/31/212/236 32/31/209/236 31/31/210/236 34/31/215/236 43/31/217/236 39/31/221/236 35/31/228/236 28/31/234/236 11/50/244/236 11/53/244/236 27/32/244/236 27/31/225/236 29/31/216/236 30/31/213/236 32/31/212/236 32/31/212/236
+raccoon 47/31/220/236 46/31/218/236 45/31/223/236 56/31/230/236 52/31/228/236 48/31/222/236 43/31/217/236 41/31/223/236 17/31/235/236 11/31/238/236 41/31/228/236 43/31/223/236 47/31/227/236 46/31/224/236 47/31/223/236 47/31/220/236
+deer 53/31/210/236 55/31/212/236 54/31/212/236 62/31/226/236 63/31/231/236 62/31/234/236 61/32/234/236 65/31/236/236 11/37/244/236 11/38/244/236 16/31/244/236 40/31/238/236 45/31/226/236 47/31/216/236 49/31/209/236 53/31/210/236
+otter GIF decoded successfully
+deer GIF decoded successfully
+raccoon GIF decoded successfully
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$p='"'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609'
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-2b032144-c114-4889-9b2c-b28dd5c86e74.png') -Destination .\\.six-attack-work\\hedgehog-alt.png
+Copy-Item -LiteralPath (Join-Path "'$p '"'exec-34ffd8c2-870a-4070-900f-2886c73f0685.png') -Destination .\\.six-attack-work\\fox-alt.png
+Add-Type -AssemblyName System.Drawing
+foreach("'$name in '"'fox-alt','hedgehog-alt'){
+ "'$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/$name.png").Path)
+ "$name $($src.Width)x$($src.Height)"
+ $preview=[Drawing.Bitmap]::new($src,640,640)
+ $preview.Save((Join-Path (Get-Location) ".six-attack-work/$name-preview.png"),[Drawing.Imaging.ImageFormat]::Png)
+ $preview.Dispose(); $src.Dispose()
+}
+$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/boar.png").Path)
+$band=$src.Clone([Drawing.Rectangle]::new(0,775,636,166),[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+$band.Save((Join-Path (Get-Location) ".six-attack-work/boar-band.png"),[Drawing.Imaging.ImageFormat]::Png)
+$band.Dispose(); $src.Dispose()' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1791ms:
+fox-alt 1254x1254
+hedgehog-alt 1254x1254
+
+codex
+ตรวจท่าของนาก แร็กคูน และกวางแล้วครับ ผมกำลังเก็บรายละเอียดลูกดอกของจิ้งจอก ปลายหอกของเม่น และขวานของหมูป่าก่อนส่งไฟล์ครับ
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\adjustments.json
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3324aa1c9f55d08af0dbdb5f702137dafac9ab5
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+@@ -0,0 +1,6 @@
++{
++  "fox": { "frames": { "10": { "x1": 662 }, "11": { "x0": 662 } } },
++  "deer": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } },
++  "raccoon": { "frames": { "9": { "x1": 309 }, "10": { "x0": 307 } } },
++  "boar": { "frames": { "10": { "ground": 284 } } }
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2315e27b4a7395a570de6bc16e0367985a506974
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,334 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap(g => g.cluster);
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const scale = Math.min(Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale)),
++    234 / (bounds.r - bounds.l + 1), 225 / (ground - bounds.t + 1), 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const offsetY = 236.3 - ground * scale;
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = (y - offsetY) / scale;
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Move-Item -LiteralPath .six-attack-work/fox.png -Destination .six-attack-work/fox-first.png
+Move-Item -LiteralPath .six-attack-work/hedgehog.png -Destination .six-attack-work/hedgehog-first.png
+Copy-Item -LiteralPath .six-attack-work/fox-alt.png -Destination .six-attack-work/fox.png
+Copy-Item -LiteralPath .six-attack-work/hedgehog-alt.png -Destination .six-attack-work/hedgehog.png
+node .six-attack-work/pack.cjs inspect fox hedgehog
+node .six-attack-work/pack.cjs final fox hedgehog' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 2857ms:
+fox 1254 1254 [ 239, 19, 237 ]
+1 [[34156,{"l":71,"t":21,"r":267,"b":286}]]
+2 [[33785,{"l":70,"t":20,"r":267,"b":286}]]
+3 [[33544,{"l":70,"t":23,"r":266,"b":286}]]
+4 [[34265,{"l":64,"t":20,"r":274,"b":286}]]
+5 [[34630,{"l":62,"t":15,"r":274,"b":283}]]
+6 [[35696,{"l":61,"t":14,"r":285,"b":283}]]
+7 [[35896,{"l":63,"t":16,"r":304,"b":283}]]
+8 [[35411,{"l":52,"t":20,"r":304,"b":283}]]
+9 [[33578,{"l":72,"t":26,"r":304,"b":282}],[660,{"l":14,"t":154,"r":67,"b":173}]]
+10 [[33957,{"l":75,"t":26,"r":333,"b":282}],[631,{"l":3,"t":153,"r":56,"b":172}]]
+11 [[33078,{"l":37,"t":25,"r":278,"b":281}]]
+12 [[31605,{"l":73,"t":21,"r":297,"b":281}],[46,{"l":0,"t":190,"r":2,"b":212}]]
+13 [[32319,{"l":74,"t":22,"r":285,"b":284}]]
+14 [[32824,{"l":71,"t":20,"r":270,"b":284}]]
+15 [[32858,{"l":71,"t":20,"r":265,"b":284}]]
+16 [[33496,{"l":69,"t":19,"r":265,"b":284}]]
+hedgehog 1254 1254 [ 237, 13, 239 ]
+1 [[32794,{"l":52,"t":37,"r":279,"b":266}]]
+2 [[32250,{"l":53,"t":37,"r":279,"b":266}]]
+3 [[32044,{"l":50,"t":41,"r":283,"b":266}]]
+4 [[31806,{"l":38,"t":41,"r":280,"b":265}]]
+5 [[32010,{"l":37,"t":41,"r":283,"b":265}]]
+6 [[31055,{"l":35,"t":46,"r":278,"b":265}]]
+7 [[30233,{"l":30,"t":51,"r":273,"b":264}]]
+8 [[31025,{"l":17,"t":54,"r":282,"b":264}]]
+9 [[29085,{"l":23,"t":53,"r":292,"b":258}],[699,{"l":26,"t":128,"r":82,"b":161}]]
+10 [[29599,{"l":15,"t":53,"r":293,"b":258}],[698,{"l":23,"t":129,"r":79,"b":161}]]
+11 [[29540,{"l":23,"t":47,"r":285,"b":257}]]
+12 [[29197,{"l":38,"t":45,"r":282,"b":257}]]
+13 [[29894,{"l":45,"t":43,"r":284,"b":262}]]
+14 [[31994,{"l":43,"t":38,"r":279,"b":264}]]
+15 [[32367,{"l":47,"t":37,"r":280,"b":265}]]
+16 [[32515,{"l":50,"t":36,"r":277,"b":265}]]
+fox 61/31/213/236 61/31/213/236 60/31/213/236 57/31/219/236 55/31/218/236 55/31/226/236 56/31/241/236 47/31/243/236 12/31/244/236 11/55/244/236 46/31/239/236 62/31/239/236 63/31/228/236 62/31/216/236 61/31/212/236 61/31/213/236
+hedgehog 34/31/237/236 35/31/238/236 30/31/243/236 19/31/241/236 18/31/243/236 14/31/242/236 10/32/244/236 11/52/244/236 11/59/244/236 11/64/244/236 11/50/244/236 11/34/245/236 21/31/245/236 25/31/239/236 29/31/239/236 34/31/237/236
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\adjustments.json
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\pack.cjs
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..231060240c067495a6e6044c5d330103132a1d4d
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+@@ -0,0 +1,8 @@
++{
++  "fox": { "frames": { "10": { "x1": 662, "componentShifts": { "1": 13 }, "stretch": 1.09 }, "11": { "x0": 662 } } },
++  "otter": { "frames": { "9": { "stretch": 1.09 }, "10": { "stretch": 1.10 } } },
++  "hedgehog": { "frames": { "8": { "stretch": 1.08 }, "9": { "stretch": 1.11 }, "10": { "stretch": 1.11 }, "11": { "stretch": 1.08 } } },
++  "deer": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } },
++  "raccoon": { "frames": { "9": { "x1": 309 }, "10": { "x0": 307 } } },
++  "boar": { "frames": { "10": { "ground": 287 } } }
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f826fbb8427e612c4e8525958253d4dd9ac94a6e
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,347 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap((g, i) => {
++    const shift = adjustment.componentShifts?.[i] ?? 0;
++    if (!shift) return g.cluster;
++    const shifted = [];
++    const original = Buffer.from(cell);
++    for (const p of g.cluster) {
++      assert(p % width + shift >= 0 && p % width + shift < width);
++      original.copy(cell, (p + shift) * 3, p * 3, p * 3 + 3);
++      shifted.push(p + shift);
++    }
++    return shifted;
++  });
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const naturalScale = Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale));
++  const scale = Math.min(naturalScale, 234 / (bounds.r - bounds.l + 1));
++  const scaleY = Math.min(naturalScale, scale * (adjustment.stretch ?? 1),
++    225 / (ground - bounds.t + 1), 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const offsetY = 236.3 - ground * scaleY;
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = (y - offsetY) / scaleY;
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Copy-Item -LiteralPath 'C:\\Users\\User\\.codex\\generated_images\\01a226d7-da5e-71c0-8e52-bfd3799a2609\\exec-fa7c5ec7-43d8-47e4-8e63-01b9f6252cf6.png' -Destination .\\.six-attack-work\\boar-alt.png
+Add-Type -AssemblyName System.Drawing
+"'$src=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/boar-alt.png').Path)
+\""'$($src.Width)x$($src.Height)"
+$preview=[Drawing.Bitmap]::new($src,640,640)
+$preview.Save((Join-Path (Get-Location) '"'.six-attack-work/boar-alt-preview.png'),[Drawing.Imaging.ImageFormat]::Png)
+"'$preview.Dispose(); $src.Dispose()' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1646ms:
+1254x1254
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Move-Item -LiteralPath .six-attack-work/boar.png -Destination .six-attack-work/boar-first.png
+Copy-Item -LiteralPath .six-attack-work/boar-alt.png -Destination .six-attack-work/boar.png
+node .six-attack-work/pack.cjs inspect boar
+Add-Type -AssemblyName System.Drawing
+$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/boar.png").Path)
+$band=$src.Clone([Drawing.Rectangle]::new(0,770,636,164),[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+$band.Save((Join-Path (Get-Location) ".six-attack-work/boar-alt-band.png"),[Drawing.Imaging.ImageFormat]::Png)
+$band.Dispose(); $src.Dispose()' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1834ms:
+boar 1254 1254 [ 238, 16, 239 ]
+1 [[43054,{"l":31,"t":23,"r":284,"b":282}]]
+2 [[43194,{"l":30,"t":22,"r":283,"b":282}]]
+3 [[43206,{"l":29,"t":21,"r":285,"b":282}]]
+4 [[44256,{"l":30,"t":17,"r":283,"b":282}]]
+5 [[44584,{"l":35,"t":16,"r":289,"b":281}]]
+6 [[43571,{"l":37,"t":16,"r":287,"b":281}]]
+7 [[41786,{"l":66,"t":17,"r":292,"b":281}]]
+8 [[38887,{"l":68,"t":2,"r":288,"b":281}]]
+9 [[40282,{"l":29,"t":41,"r":307,"b":285}],[969,{"l":12,"t":191,"r":71,"b":286}]]
+10 [[40955,{"l":27,"t":39,"r":306,"b":290}],[858,{"l":9,"t":209,"r":66,"b":291}]]
+11 [[41452,{"l":26,"t":31,"r":304,"b":277}]]
+12 [[41270,{"l":22,"t":24,"r":299,"b":277}]]
+13 [[42272,{"l":28,"t":20,"r":287,"b":283}]]
+14 [[42775,{"l":30,"t":23,"r":285,"b":283}],[22,{"l":83,"t":140,"r":88,"b":144}]]
+15 [[42929,{"l":30,"t":23,"r":284,"b":283}]]
+16 [[43140,{"l":29,"t":23,"r":282,"b":283}]]
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Add-Type -AssemblyName System.Drawing
+$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/boar.png").Path)
+foreach($frame in 9,10) {
+ $base=($frame-9)*314
+ $max=0
+ for($y=878;$y -le 921;$y++) {
+   for($x=($base+226);$x -le ($base+284);$x++) {
+     $c=$src.GetPixel($x,$y)
+     if($c.R -lt 120 -and $c.B -lt 120) { $max=$y }
+   }
+ }
+ "$frame foot source y=$max local=$($max-627)"
+}
+$src.Dispose()' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1658ms:
+9 foot source y=903 local=276
+10 foot source y=903 local=276
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\adjustments.json
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\pack.cjs
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ccb0fec1a4cdd5ae08e2a94be6374bbde6e214eb
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+@@ -0,0 +1,8 @@
++{
++  "fox": { "frames": { "10": { "x1": 662, "componentShifts": { "1": 13 }, "stretch": 1.09 }, "11": { "x0": 662 } } },
++  "otter": { "frames": { "9": { "stretch": 1.09 }, "10": { "stretch": 1.10 } } },
++  "hedgehog": { "frames": { "8": { "stretch": 1.08 }, "9": { "stretch": 1.11 }, "10": { "stretch": 1.11 }, "11": { "stretch": 1.08 } } },
++  "deer": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } },
++  "raccoon": { "frames": { "9": { "x1": 309 }, "10": { "x0": 307 } } },
++  "boar": { "frames": { "9": { "ground": 276, "stretch": 1.10 }, "10": { "ground": 276, "stretch": 1.10 } } }
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f16bceede7c11e8e8b81eced7407eccf244fef54
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,347 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap((g, i) => {
++    const shift = adjustment.componentShifts?.[i] ?? 0;
++    if (!shift) return g.cluster;
++    const shifted = [];
++    const original = Buffer.from(cell);
++    for (const p of g.cluster) {
++      assert(p % width + shift >= 0 && p % width + shift < width);
++      original.copy(cell, (p + shift) * 3, p * 3, p * 3 + 3);
++      shifted.push(p + shift);
++    }
++    return shifted;
++  });
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const naturalScale = Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale));
++  const scale = Math.min(naturalScale, 234 / (bounds.r - bounds.l + 1));
++  const scaleY = Math.min(naturalScale, scale * (adjustment.stretch ?? 1),
++    225 / (ground - bounds.t + 1));
++  const scaleBelowFloor = Math.min(scaleY, 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = ground + (y - 236.3) / (y < 236.3 ? scaleY : scaleBelowFloor);
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .six-attack-work/pack.cjs final
+if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+Add-Type -AssemblyName System.Drawing
+foreach($name in '"'fox','otter','hedgehog','raccoon','deer','boar'){
+ "'$src=[Drawing.Bitmap]::new((Resolve-Path ".six-attack-work/$name-final.png").Path)
+ $preview=[Drawing.Bitmap]::new($src,640,640)
+ $preview.Save((Join-Path (Get-Location) ".six-attack-work/$name-qa.png"),[Drawing.Imaging.ImageFormat]::Png)
+ $preview.Dispose(); $src.Dispose()
+}' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 8483ms:
+fox 61/31/213/236 61/31/213/236 60/31/213/236 57/31/219/236 55/31/218/236 55/31/226/236 56/31/241/236 47/31/243/236 12/31/244/236 11/31/244/236 46/31/239/236 62/31/239/236 63/31/228/236 62/31/216/236 61/31/212/236 61/31/213/236
+otter 32/31/212/236 32/31/209/236 31/31/210/236 34/31/215/236 43/31/217/236 39/31/221/236 35/31/228/236 28/31/234/236 11/34/244/236 11/34/244/236 27/32/244/236 27/31/225/236 29/31/216/236 30/31/213/236 32/31/212/236 32/31/212/236
+hedgehog 34/31/237/236 35/31/238/236 30/31/243/236 19/31/241/236 18/31/243/236 14/31/242/236 10/32/244/236 11/37/244/236 11/39/244/236 11/45/244/236 11/35/244/236 11/34/245/236 21/31/245/236 25/31/239/236 29/31/239/236 34/31/237/236
+raccoon 47/31/220/236 46/31/218/236 45/31/223/236 56/31/230/236 52/31/228/236 48/31/222/236 43/31/217/236 41/31/223/236 17/31/235/236 11/31/238/236 41/31/228/236 43/31/223/236 47/31/227/236 46/31/224/236 47/31/223/236 47/31/220/236
+deer 53/31/210/236 55/31/212/236 54/31/212/236 62/31/226/236 63/31/231/236 62/31/234/236 61/32/234/236 65/31/236/236 11/37/244/236 11/38/244/236 16/31/244/236 40/31/238/236 45/31/226/236 47/31/216/236 49/31/209/236 53/31/210/236
+boar 28/31/229/236 28/31/228/236 27/31/229/236 30/31/226/236 34/31/230/236 36/31/229/236 57/31/233/236 63/31/225/236 11/38/244/244 11/36/244/244 13/31/244/236 19/31/244/236 27/31/229/236 28/31/229/236 28/31/228/236 28/31/229/236
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference='"'Stop'
+Add-Type -AssemblyName System.Drawing
+foreach("'$name in '"'fox','otter','hedgehog','raccoon','deer','boar') {
+  "'$pngPath=(Resolve-Path ".six-attack-work/$name-final.png").Path
+  $gifPath=(Resolve-Path ".six-attack-work/$name-final.gif").Path
+  $png=[Drawing.Bitmap]::new($pngPath)
+  $gif=[Drawing.Image]::FromFile($gifPath)
+  try {
+    $dimension=[Drawing.Imaging.FrameDimension]::Time
+    $delays=$gif.GetPropertyItem(20736).Value
+    $data=[IO.File]::ReadAllBytes($gifPath)
+    $loop=[Text.Encoding]::ASCII.GetString($data,784,11)
+    if($png.Width -ne 1024 -or $png.Height -ne 1024){throw "Invalid PNG $name"}
+    if($gif.Width -ne 256 -or $gif.Height -ne 256 -or $gif.GetFrameCount($dimension) -ne 16 -or $delays.Length -ne 64){throw "Invalid GIF counts $name"}
+    if($loop -ne '"'NETSCAPE2.0' -or "'$data[797] -ne 0 -or $data[798] -ne 0){throw "Invalid GIF loop $name"}
+    for($i=0;$i -lt 16;$i++){
+      $cellX=256*($i%4)
+      $cellY=256*[int][Math]::Floor($i/4)
+      if([BitConverter]::ToInt32($delays,$i*4) -ne 8){throw "Invalid GIF delay $name"}
+      [void]$gif.SelectActiveFrame($dimension,$i)
+      if($gif.GetPixel(0,0).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()){throw "Invalid GIF background $name"}
+      $floor=0
+      for($y=234;$y -le 238;$y++){
+        $firstX=if($name -eq '"'boar' -and "'$i -in 8,9) {150} else {10}
+        for($x=$firstX;$x -lt 246;$x++){
+          if($png.GetPixel($cellX+$x,$cellY+$y).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()){$floor=$y;break}
+        }
+      }
+      if($floor -ne 236){throw "Unexpected bottom of foot at $floor for $name frame $($i+1)"}
+    }
+    "$name verified PNG and GIF"
+  } finally {$gif.Dispose(); $png.Dispose()}
+}
+Get-FileHash -LiteralPath .'"\\REPORT_TH.txt -Algorithm SHA256 | Select-Object -ExpandProperty Hash" in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ exited 1 in 2057ms:
+fox verified PNG and GIF
+otter verified PNG and GIF
+hedgehog verified PNG and GIF
+raccoon verified PNG and GIF
+deer verified PNG and GIF
+Unexpected bottom of foot at 237 for boar frame 9
+At line:30 char:26
++ ... or -ne 236){throw "Unexpected bottom of foot at $floor for $name fram ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Unexpected bott...or boar frame 9:String) [], RuntimeException
+    + FullyQualifiedErrorId : Unexpected bottom of foot at 237 for boar frame 9
+ 
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Add-Type -AssemblyName System.Drawing
+$p=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/boar-final.png').Path)
+foreach("'$f in 8,9){
+  foreach($y in 235..241){
+    $activeX=@(150..245 | Where-Object {$p.GetPixel((($f%4)*256+$_),(512+$y)).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()})
+    if($activeX.Count){"$($f+1) y$y x$($activeX[0])-$($activeX[-1])"}
+  }
+}
+$p.Dispose()
+Get-FileHash -LiteralPath .'"\\REPORT_TH.txt -Algorithm SHA256 | Select-Object -ExpandProperty Hash" in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 1755ms:
+9 y235 x192-220
+9 y236 x193-219
+9 y237 x201-213
+10 y235 x190-218
+10 y236 x191-217
+10 y237 x197-212
+09C7279758B2D239D99E9C7061AA83B6438A151A7DC023248C7153CB51C23248
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\adjustments.json
+C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d\.six-attack-work\report.txt
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b26f86c2493fd9e65ff9d66deab162641e1ca7f
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/adjustments.json
+@@ -0,0 +1,8 @@
++{
++  "fox": { "frames": { "10": { "x1": 662, "componentShifts": { "1": 13 }, "stretch": 1.09 }, "11": { "x0": 662 } } },
++  "otter": { "frames": { "9": { "stretch": 1.09 }, "10": { "stretch": 1.10 } } },
++  "hedgehog": { "frames": { "8": { "stretch": 1.08 }, "9": { "stretch": 1.11 }, "10": { "stretch": 1.11 }, "11": { "stretch": 1.08 } } },
++  "deer": { "frames": { "9": { "x1": 311 }, "10": { "x0": 309 } } },
++  "raccoon": { "frames": { "9": { "x1": 309 }, "10": { "x0": 307 } } },
++  "boar": { "frames": { "9": { "ground": 277, "stretch": 1.10 }, "10": { "ground": 277, "stretch": 1.10 } } }
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..f16bceede7c11e8e8b81eced7407eccf244fef54
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/pack.cjs
+@@ -0,0 +1,347 @@
++const fs = require('node:fs');
++const path = require('node:path');
++const zlib = require('node:zlib');
++const crypto = require('node:crypto');
++const assert = require('node:assert/strict');
++
++const cellSize = 256;
++const sheetSize = 1024;
++const names = ['fox', 'otter', 'hedgehog', 'raccoon', 'deer', 'boar'];
++const adjustmentsPath = path.join(__dirname, 'adjustments.json');
++const adjustments = fs.existsSync(adjustmentsPath) ? JSON.parse(fs.readFileSync(adjustmentsPath, 'utf8')) : {};
++
++function readPng(filename) {
++  const file = fs.readFileSync(filename);
++  const width = file.readUInt32BE(16), height = file.readUInt32BE(20);
++  const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[file[25]];
++  assert(file[24] === 8 && file[28] === 0 && channels, `Unsupported PNG ${filename}`);
++  const parts = [];
++  for (let p = 8; p < file.length;) {
++    const size = file.readUInt32BE(p);
++    if (file.toString('ascii', p + 4, p + 8) === 'IDAT') parts.push(file.subarray(p + 8, p + 8 + size));
++    p += size + 12;
++  }
++  const filtered = zlib.inflateSync(Buffer.concat(parts));
++  const stride = width * channels;
++  const pixels = Buffer.alloc(width * height * channels);
++  for (let y = 0, source = 0; y < height; y++) {
++    const filter = filtered[source++];
++    for (let x = 0; x < stride; x++) {
++      const target = y * stride + x;
++      const left = x >= channels ? pixels[target - channels] : 0;
++      const above = y ? pixels[target - stride] : 0;
++      const diagonal = y && x >= channels ? pixels[target - stride - channels] : 0;
++      let delta = 0;
++      if (filter === 1) delta = left;
++      if (filter === 2) delta = above;
++      if (filter === 3) delta = (left + above) >> 1;
++      if (filter === 4) {
++        const p = left + above - diagonal;
++        const a = Math.abs(p - left), b = Math.abs(p - above), c = Math.abs(p - diagonal);
++        delta = a <= b && a <= c ? left : b <= c ? above : diagonal;
++      }
++      pixels[target] = filtered[source++] + delta;
++    }
++  }
++  const rgb = Buffer.alloc(width * height * 3);
++  for (let i = 0; i < width * height; i++) {
++    rgb[i * 3] = pixels[i * channels];
++    rgb[i * 3 + 1] = pixels[i * channels + (channels > 2 ? 1 : 0)];
++    rgb[i * 3 + 2] = pixels[i * channels + (channels > 2 ? 2 : 0)];
++  }
++  return { width, height, rgb };
++}
++
++function pngChunk(name, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(name, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = -1;
++  for (const byte of chunk.subarray(4, -4)) {
++    crc ^= byte;
++    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
++  }
++  chunk.writeUInt32BE((~crc) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(filename, width, height, rgb) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const stripe = width * 3;
++  const pixels = Buffer.alloc((stripe + 1) * height);
++  for (let y = 0; y < height; y++) {
++    const start = y * (stripe + 1);
++    pixels[start] = 1;
++    for (let x = 0; x < stripe; x++) {
++      const index = y * stripe + x;
++      pixels[start + x + 1] = rgb[index] - (x >= 3 ? rgb[index - 3] : 0);
++    }
++  }
++  fs.writeFileSync(filename, Buffer.concat([
++    Buffer.from([137,80,78,71,13,10,26,10]), pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(pixels, { level: 8 })), pngChunk('IEND', Buffer.alloc(0))
++  ]));
++}
++
++function magenta(width, height) {
++  const rgb = Buffer.alloc(width * height * 3);
++  return rgb.fill(Buffer.from([255,0,255]));
++}
++
++function boundsOf(indices, width) {
++  const bounds = { l: width, t: Infinity, r: -1, b: -1 };
++  for (const pixel of indices) {
++    const x = pixel % width, y = Math.floor(pixel / width);
++    bounds.l = Math.min(bounds.l, x);
++    bounds.t = Math.min(bounds.t, y);
++    bounds.r = Math.max(bounds.r, x);
++    bounds.b = Math.max(bounds.b, y);
++  }
++  return bounds;
++}
++
++function spriteInSlot(source, x0, y0, x1, y1, adjustment = {}) {
++  const width = x1 - x0, height = y1 - y0;
++  const cell = Buffer.alloc(width * height * 3);
++  for (let y = 0; y < height; y++) {
++    const start = ((y + y0) * source.width + x0) * 3;
++    source.rgb.copy(cell, y * width * 3, start, start + 3 * width);
++  }
++  const mask = new Uint8Array(width * height);
++  for (let i = 0; i < mask.length; i++) {
++    const r = cell[i * 3], g = cell[i * 3 + 1], b = cell[i * 3 + 2];
++    const key = r > 212 && b > 192 && g < 70 && r - g > 165 && b - g > 155;
++    mask[i] = key ? 0 : 1;
++  }
++  const groups = [];
++  for (let i = 0; i < mask.length; i++) {
++    if (mask[i] !== 1) continue;
++    const cluster = [i];
++    mask[i] = 2;
++    for (let j = 0; j < cluster.length; j++) {
++      const p = cluster[j], x = p % width;
++      const neighbors = [p - width, p + width];
++      if (x) neighbors.push(p - 1);
++      if (x + 1 < width) neighbors.push(p + 1);
++      for (const neighbor of neighbors) {
++        if (mask[neighbor] !== 1) continue;
++        mask[neighbor] = 2;
++        cluster.push(neighbor);
++      }
++    }
++    if (cluster.length >= 22) groups.push({ cluster, bounds: boundsOf(cluster, width) });
++  }
++  groups.sort((a,b) => b.cluster.length - a.cluster.length);
++  assert(groups[0]?.cluster.length > 5000, `Missing sprite at source ${x0},${y0}`);
++  const kept = adjustment.keep ? adjustment.keep.map(i => groups[i]) : groups.filter((g, i) => i === 0 || g.cluster.length >= 70);
++  const foreground = kept.flatMap((g, i) => {
++    const shift = adjustment.componentShifts?.[i] ?? 0;
++    if (!shift) return g.cluster;
++    const shifted = [];
++    const original = Buffer.from(cell);
++    for (const p of g.cluster) {
++      assert(p % width + shift >= 0 && p % width + shift < width);
++      original.copy(cell, (p + shift) * 3, p * 3, p * 3 + 3);
++      shifted.push(p + shift);
++    }
++    return shifted;
++  });
++  const bounds = boundsOf(foreground, width);
++  mask.fill(0);
++  for (const p of foreground) mask[p] = 1;
++  // Recover small colored interior islands omitted by the color key while retaining enclosed background.
++  for (let y = 2; y < height - 2; y++) {
++    for (let x = 2; x < width - 2; x++) {
++      const p = y * width + x;
++      if (mask[p] || mask[p - 1] + mask[p + 1] + mask[p - width] + mask[p + width] < 4) continue;
++      const [r,g,b] = cell.subarray(p * 3, p * 3 + 3);
++      if (g > 28 || r < 233 || b < 212) mask[p] = 1;
++    }
++  }
++  return { width, height, cell, mask, bounds, groups: groups.map(g => [g.cluster.length, g.bounds]),
++    ground: adjustment.ground ?? groups[0].bounds.b, top: adjustment.top ?? groups[0].bounds.t, adjustment };
++}
++
++function renderFrame(sprite, sharedScale) {
++  const { cell, mask, width, height, bounds, ground, top, adjustment } = sprite;
++  const desiredScale = 205 / (ground - top);
++  const naturalScale = Math.max(sharedScale * 0.93, Math.min(sharedScale * 1.07, desiredScale));
++  const scale = Math.min(naturalScale, 234 / (bounds.r - bounds.l + 1));
++  const scaleY = Math.min(naturalScale, scale * (adjustment.stretch ?? 1),
++    225 / (ground - bounds.t + 1));
++  const scaleBelowFloor = Math.min(scaleY, 8 / Math.max(1, bounds.b - ground));
++  const desiredOrigin = 128 - width * scale / 2 + (adjustment.shift ?? 0);
++  const offsetX = Math.max(10.6 - scale * bounds.l, Math.min(244.4 - scale * bounds.r, desiredOrigin));
++  const rgb = magenta(cellSize, cellSize);
++  for (let y = 10; y <= 245; y++) {
++    for (let x = 10; x <= 245; x++) {
++      const sx = (x - offsetX) / scale, sy = ground + (y - 236.3) / (y < 236.3 ? scaleY : scaleBelowFloor);
++      const x0 = Math.floor(sx), y0 = Math.floor(sy);
++      if (x0 < 0 || x0 >= width - 1 || y0 < 0 || y0 >= height - 1) {
++        const nx = Math.round(sx), ny = Math.round(sy);
++        if (nx < 0 || nx >= width || ny < 0 || ny >= height || !mask[ny * width + nx]) continue;
++        cell.copy(rgb, (y * cellSize + x) * 3, (ny * width + nx) * 3, (ny * width + nx) * 3 + 3);
++        continue;
++      }
++      const fx = sx - x0, fy = sy - y0;
++      const i = y0 * width + x0;
++      const samples = [i, i + 1, i + width, i + width + 1];
++      const weights = [(1-fx)*(1-fy), fx*(1-fy), (1-fx)*fy, fx*fy];
++      let alpha = 0, red = 0, green = 0, blue = 0;
++      for (let k = 0; k < 4; k++) {
++        const pixel = samples[k];
++        if (!mask[pixel]) continue;
++        const weight = weights[k];
++        alpha += weight;
++        red += cell[pixel * 3] * weight;
++        green += cell[pixel * 3 + 1] * weight;
++        blue += cell[pixel * 3 + 2] * weight;
++      }
++      if (alpha < 0.33) continue;
++      const p = (y * cellSize + x) * 3;
++      rgb[p] = Math.round(red / alpha);
++      rgb[p + 1] = Math.round(green / alpha);
++      rgb[p + 2] = Math.round(blue / alpha);
++    }
++  }
++  return rgb;
++}
++
++function isMagenta(rgb, i) {
++  return rgb[i] === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 255;
++}
++
++function paletteFor(frames) {
++  const histogram = new Map();
++  for (const frame of frames) {
++    for (let i = 0; i < frame.length; i += 3) {
++      if (isMagenta(frame,i)) continue;
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
++      let bucket = histogram.get(bin);
++      if (!bucket) histogram.set(bin, bucket = [0,0,0,0]);
++      bucket[0] += r; bucket[1] += g; bucket[2] += b; bucket[3]++;
++    }
++  }
++  const bins = [...histogram.values()].map(([r,g,b,count]) => [r/count,g/count,b/count,count]);
++  function describe(points) {
++    const lows = [255,255,255], highs = [0,0,0];
++    let count = 0;
++    for (const point of points) {
++      count += point[3];
++      for (let i = 0; i < 3; i++) {
++        lows[i] = Math.min(lows[i], point[i]);
++        highs[i] = Math.max(highs[i], point[i]);
++      }
++    }
++    const extents = highs.map((max, i) => (max - lows[i]) * [1,1.2,0.85][i]);
++    const longest = Math.max(...extents);
++    return { points, count, axis: extents.indexOf(longest), score: points.length > 1 ? longest * Math.sqrt(count) : 0 };
++  }
++  const boxes = [describe(bins)];
++  while (boxes.length < 255) {
++    boxes.sort((a,b) => b.score - a.score);
++    const { points, axis, count, score } = boxes[0];
++    if (!score) break;
++    boxes.shift();
++    points.sort((a,b) => a[axis] - b[axis]);
++    let middle = 0, sum = 0;
++    while (middle < points.length - 1 && sum < count / 2) sum += points[middle++][3];
++    boxes.push(describe(points.slice(0, middle)), describe(points.slice(middle)));
++  }
++  return [[255,0,255], ...boxes.map(({ points, count }) => [0,1,2].map(i => Math.round(points.reduce((sum, p) => sum + p[i] * p[3], 0) / count)))];
++}
++
++function writeGif(filename, frames) {
++  const little = n => [n & 255, n >> 8];
++  const palette = paletteFor(frames);
++  const table = Buffer.alloc(768);
++  Buffer.from(palette.flat()).copy(table);
++  const parts = [Buffer.from('GIF89a'), Buffer.from([...little(256), ...little(256), 0xf7, 0, 0]), table,
++    Buffer.from([33,255,11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3,1,0,0,0])];
++  const indexByColor = new Map();
++  for (const frame of frames) {
++    const codes = [256];
++    for (let i = 0, n = 0; i < frame.length; i += 3, n++) {
++      if (n && n % 250 === 0) codes.push(256);
++      if (isMagenta(frame,i)) { codes.push(0); continue; }
++      const r = frame[i], g = frame[i + 1], b = frame[i + 2];
++      const color = (r << 16) | (g << 8) | b;
++      let best = indexByColor.get(color);
++      if (best === undefined) {
++        let error = Infinity;
++        for (let p = 1; p < palette.length; p++) {
++          const [pr,pg,pb] = palette[p];
++          const d = (r-pr)**2 + 1.4*(g-pg)**2 + .75*(b-pb)**2;
++          if (d < error) { best = p; error = d; }
++        }
++        indexByColor.set(color,best);
++      }
++      codes.push(best);
++    }
++    codes.push(257);
++    const lzw = Buffer.alloc(Math.ceil(codes.length * 9 / 8));
++    for (let i = 0; i < codes.length; i++) {
++      const bit = i * 9, byte = bit >> 3, shift = bit % 8;
++      lzw[byte] |= codes[i] << shift;
++      lzw[byte + 1] |= codes[i] >>> (8 - shift);
++    }
++    parts.push(Buffer.from([33,249,4,4,8,0,0,0,44,0,0,0,0,...little(256),...little(256),0,8]));
++    for (let i = 0; i < lzw.length; i += 255) {
++      const block = lzw.subarray(i, i + 255);
++      parts.push(Buffer.from([block.length]), block);
++    }
++    parts.push(Buffer.from([0]));
++  }
++  parts.push(Buffer.from([59]));
++  fs.writeFileSync(filename, Buffer.concat(parts));
++}
++
++function atlas(frames) {
++  const sheet = magenta(sheetSize, sheetSize);
++  frames.forEach((rgb, index) => {
++    const x = index % 4 * cellSize, y = Math.floor(index / 4) * cellSize;
++    for (let j = 0; j < cellSize; j++) rgb.copy(sheet, ((y + j) * sheetSize + x) * 3, j * cellSize * 3, (j + 1) * cellSize * 3);
++  });
++  return sheet;
++}
++
++function frameBounds(rgb) {
++  const points = [];
++  for (let p = 0; p < rgb.length; p += 3) if (!isMagenta(rgb,p)) points.push(p / 3);
++  assert(points.length > 6500);
++  return boundsOf(points, cellSize);
++}
++
++for (const name of names.filter(name => !process.argv[3] || process.argv.slice(3).includes(name))) {
++  const filename = path.join(__dirname, `${name}.png`);
++  if (!fs.existsSync(filename)) continue;
++  const source = readPng(filename);
++  const config = adjustments[name] ?? {};
++  const sprites = Array.from({ length: 16 }, (_, i) => {
++    const x = i % 4, y = Math.floor(i / 4), a = config.frames?.[i + 1] ?? {};
++    const xCuts = config.xCuts?.[y] ?? config.xCuts?.default ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.width / 4));
++    const yCuts = config.yCuts ?? Array.from({ length: 5 }, (_, j) => Math.round(j * source.height / 4));
++    return spriteInSlot(source, a.x0 ?? xCuts[x], a.y0 ?? yCuts[y], a.x1 ?? xCuts[x + 1], a.y1 ?? yCuts[y + 1], a);
++  });
++  if (process.argv[2] === 'inspect') {
++    console.log(name, source.width, source.height, [...source.rgb.subarray(0,3)]);
++    sprites.forEach((sprite, i) => console.log(i + 1, JSON.stringify(sprite.groups)));
++    continue;
++  }
++  const heights = sprites.map(s => s.ground - s.top).sort((a,b) => a-b);
++  const scale = 205 / ((heights[7] + heights[8]) / 2);
++  const frames = sprites.slice(0,15).map(sprite => renderFrame(sprite, scale));
++  frames.push(frames[0]);
++  const bounds = frames.map(frameBounds);
++  assert(bounds.every(b => b.l >= 10 && b.t >= 10 && b.r <= 245 && b.b <= 245));
++  assert.equal(new Set(frames.map(frame => crypto.hash('sha256',frame))).size, 15);
++  writePng(path.join(__dirname, `${name}-final.png`), sheetSize, sheetSize, atlas(frames));
++  if (process.argv[2] === 'final') writeGif(path.join(__dirname, `${name}-final.gif`), frames);
++  console.log(name, bounds.map(b => `${b.l}/${b.t}/${b.r}/${b.b}`).join(' '));
++}
+diff --git a/art/incoming/luckypx/codex2d/.six-attack-work/report.txt b/art/incoming/luckypx/codex2d/.six-attack-work/report.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7926745b4cb2d145a8e439708247db8da6983aad
+--- /dev/null
++++ b/art/incoming/luckypx/codex2d/.six-attack-work/report.txt
+@@ -0,0 +1,13 @@
++ชุดท่าโจมตี จิ้งจอก นาก เม่น แร็กคูน กวาง และหมูป่า
++
++- fox_attack.png / fox_attack.gif — จิ้งจอกเล็งหน้าไม้แล้วยิงลูกดอกทองไปทางซ้าย
++- otter_attack.png / otter_attack.gif — นากยิงปืนใหญ่ มีลูกกระสุนและควันสั้น ๆ
++- hedgehog_attack.png / hedgehog_attack.gif — เม่นก้าวแทงหอกไปทางซ้าย
++- raccoon_attack.png / raccoon_attack.gif — แร็กคูนขว้างขวดยาม่วงจนกระเซ็น
++- deer_attack.png / deer_attack.gif — กวางยกคทาแล้วยิงใบไม้สีเขียว
++- boar_attack.png / boar_attack.gif — หมูป่ายกขวานเหนือไหล่แล้วจามลงด้านหน้า
++
++PNG ทุกชุดขนาด 1024 × 1024 พิกเซล เรียง 4 × 4 ช่อง ช่องละ 256 × 256 พิกเซล พื้นหลัง #FF00FF เว้นขอบอย่างน้อย 10 พิกเซล เท้าอยู่ที่ y=236 เอฟเฟกต์อยู่ในเฟรม 9–10 และเฟรม 16 ตรงกับเฟรม 1 ทุกพิกเซล
++GIF ทุกชุดขนาด 256 × 256 พิกเซล มี 16 เฟรม เฟรมละ 80 มิลลิวินาที เล่นวนต่อเนื่อง
++
++ใช้ ImageGen วาดตามภาพอ้างอิง โดยกำหนดให้คงหน้าตา ชุด สี และอาวุธของแต่ละตัว หันซ้ายสามส่วนสี่ ย่อเตรียม โจมตี แล้วคืนท่า ท่าเตรียมของจิ้งจอกกับเม่นเคลื่อนไหวน้อยกว่าที่ระบุไว้ รายละเอียดลายเส้นและรูปทรงอาวุธบางเฟรมคลาดจากต้นฉบับเล็กน้อย
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .six-attack-work/pack.cjs final boar
+if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+Add-Type -AssemblyName System.Drawing
+$p=[Drawing.Bitmap]::new((Resolve-Path '"'.six-attack-work/boar-final.png').Path)
+try{
+ for("'$f=0;$f -lt 16;$f++){
+  $cellX=256*($f%4)
+  $cellY=256*[int][Math]::Floor($f/4)
+  $floor=0
+  for($y=234;$y -le 238;$y++){
+   $start=if($f -in 8,9){150}else{10}
+   for($x=$start;$x -le 245;$x++){
+    if($p.GetPixel($cellX+$x,$cellY+$y).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()){$floor=$y;break}
+   }
+  }
+  if($floor -ne 236){throw "Unexpected boar floor $floor frame $($f+1)"}
+ }
+ "Boar foot alignment verified"
+} finally {$p.Dispose()}' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 2468ms:
+boar 28/31/229/236 28/31/228/236 27/31/229/236 30/31/226/236 34/31/230/236 36/31/229/236 57/31/233/236 63/31/225/236 11/37/244/244 11/35/244/244 13/31/244/236 19/31/244/236 27/31/229/236 28/31/229/236 28/31/228/236 28/31/229/236
+Boar foot alignment verified
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference='"'Stop'
+"'$names=@('"'fox','otter','hedgehog','raccoon','deer','boar')
+"'$root=(Get-Location).Path
+$work=(Resolve-Path -LiteralPath .six-attack-work).Path
+$report=Join-Path $root '"'REPORT_TH.txt'
+"'$oldReport=[IO.File]::ReadAllBytes($report)
+$append=[IO.File]::ReadAllText((Join-Path $work '"'report.txt')).TrimEnd()
+"'$protected=@{}
+Get-ChildItem -LiteralPath $root -File | Where-Object {$_.Name -ne '"'REPORT_TH.txt'} | ForEach-Object{
+  try{"'$protected[$_.FullName]=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash}catch{}
+}
+Add-Type -AssemblyName System.Drawing
+foreach($name in $names){
+  $gifPath=Join-Path $work "$name-final.gif"
+  $gif=[Drawing.Image]::FromFile($gifPath)
+  try{
+    $dimension=[Drawing.Imaging.FrameDimension]::Time
+    $delays=$gif.GetPropertyItem(20736).Value
+    $data=[IO.File]::ReadAllBytes($gifPath)
+    if($gif.Width -ne 256 -or $gif.Height -ne 256 -or $gif.GetFrameCount($dimension) -ne 16 -or $delays.Length -ne 64){throw "Invalid GIF size or frame count $name"}
+    if([Text.Encoding]::ASCII.GetString($data,784,11) -ne '"'NETSCAPE2.0' -or "'$data[797] -ne 0 -or $data[798] -ne 0){throw "Invalid GIF loop $name"}
+    for($i=0;$i -lt 16;$i++){
+      if([BitConverter]::ToInt32($delays,$i*4) -ne 8){throw "Invalid GIF delay $name"}
+      [void]$gif.SelectActiveFrame($dimension,$i)
+      if($gif.GetPixel(0,0).ToArgb() -ne [Drawing.Color]::Magenta.ToArgb()){throw "Invalid GIF background $name"}
+    }
+  }finally{$gif.Dispose()}
+  foreach($extension in '"'png','gif'){
+    "'$from=Join-Path $work "$name-final.$extension"
+    $to=Join-Path $root "$($name)_attack.$extension"
+    if(-not [IO.File]::Exists($from) -or [IO.File]::Exists($to)){throw "Cannot publish $to"}
+  }
+}
+foreach($name in $names){
+  foreach($extension in '"'png','gif'){
+    "'$from=Join-Path $work "$name-final.$extension"
+    $to=Join-Path $root "$($name)_attack.$extension"
+    [IO.File]::Copy($from,$to,$false)
+    if((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash){throw "Copy check failed $to"}
+    Get-Item -LiteralPath $to | Select-Object Name,Length
+  }
+}
+$currentReport=[IO.File]::ReadAllBytes($report)
+if([Convert]::ToBase64String($currentReport) -ne [Convert]::ToBase64String($oldReport)){throw "The report was edited concurrently"}
+[IO.File]::AppendAllText($report,([Environment]::NewLine*2)+$append+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+$reportAfter=[IO.File]::ReadAllBytes($report)
+if([Convert]::ToBase64String($reportAfter,0,$oldReport.Length) -ne [Convert]::ToBase64String($oldReport)){throw "Existing report contents changed"}
+foreach($file in $protected.Keys){
+  if((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $protected[$file]){throw "An existing file changed $file"}
+}
+"Verified 12 outputs; previous report text and all accessible original files preserved."' in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 2243ms:
+
+Name                 Length
+----                 ------
+fox_attack.png       816832
+fox_attack.gif      1190177
+otter_attack.png     988588
+otter_attack.gif    1190177
+hedgehog_attack.png 1012271
+hedgehog_attack.gif 1190177
+raccoon_attack.png   933414
+raccoon_attack.gif  1190177
+deer_attack.png      821927
+deer_attack.gif     1190177
+boar_attack.png      994223
+boar_attack.gif     1190177
+Verified 12 outputs; previous report text and all accessible original files preserved.
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference='"'Stop'
+"'$expected=[IO.Path]::GetFullPath((Join-Path (Get-Location).Path '"'.six-attack-work'))
+"'$actual=(Resolve-Path -LiteralPath .six-attack-work).Path
+if($actual -ne $expected){throw '"'Unexpected scratch path'}
+if((Get-Item -LiteralPath "'$actual).Attributes -band [IO.FileAttributes]::ReparsePoint){throw '"'Unexpected scratch link'}
+"'$contents=@(Get-ChildItem -LiteralPath $actual -Force)
+if($contents | Where-Object {$_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)}){throw '"'Unexpected scratch contents'}
+foreach("'$file in $contents){Remove-Item -LiteralPath $file.FullName}
+Remove-Item -LiteralPath $actual
+if(Test-Path -LiteralPath $actual){throw '"'Scratch cleanup failed'}
+Get-Content -LiteralPath .\\REPORT_TH.txt -Encoding UTF8 | Select-Object -Last 13" in C:\last-signal-pvp\.claude\worktrees\eloquent-dhawan-6d8fc6\art\incoming\luckypx\codex2d
+ succeeded in 2214ms:
+ชุดท่าโจมตี จิ้งจอก นาก เม่น แร็กคูน กวาง และหมูป่า
+
+- fox_attack.png / fox_attack.gif — จิ้งจอกเล็งหน้าไม้แล้วยิงลูกดอกทองไปทางซ้าย
+- otter_attack.png / otter_attack.gif — นากยิงปืนใหญ่ มีลูกกระสุนและควันสั้น ๆ
+- hedgehog_attack.png / hedgehog_attack.gif — เม่นก้าวแทงหอกไปทางซ้าย
+- raccoon_attack.png / raccoon_attack.gif — แร็กคูนขว้างขวดยาม่วงจนกระเซ็น
+- deer_attack.png / deer_attack.gif — กวางยกคทาแล้วยิงใบไม้สีเขียว
+- boar_attack.png / boar_attack.gif — หมูป่ายกขวานเหนือไหล่แล้วจามลงด้านหน้า
+
+PNG ทุกชุดขนาด 1024 × 1024 พิกเซล เรียง 4 × 4 ช่อง ช่องละ 256 × 256 พิกเซล พื้นหลัง #FF00FF เว้นขอบอย่างน้อย 10 พิกเซล เท้าอยู่ที่ y=236 เอฟเฟกต์อยู่ในเฟรม 9–10 และเฟรม 16 ตรงกับเฟรม 1 ทุกพิกเซล
+GIF ทุกชุดขนาด 256 × 256 พิกเซล มี 16 เฟรม เฟรมละ 80 มิลลิวินาที เล่นวนต่อเนื่อง
+
+ใช้ ImageGen วาดตามภาพอ้างอิง โดยกำหนดให้คงหน้าตา ชุด สี และอาวุธของแต่ละตัว หันซ้ายสามส่วนสี่ ย่อเตรียม โจมตี แล้วคืนท่า ท่าเตรียมของจิ้งจอกกับเม่นเคลื่อนไหวน้อยกว่าที่ระบุไว้ รายละเอียดลายเส้นและรูปทรงอาวุธบางเฟรมคลาดจากต้นฉบับเล็กน้อย
+
+codex
+ทำท่าโจมตีครบ 6 ตัวแล้วครับ จิ้งจอก นาก เม่น แร็กคูน กวาง และหมูป่า แต่ละตัวมี PNG 16 เฟรมและ GIF เล่นวน 80 มิลลิวินาทีต่อเฟรม อยู่ในโฟลเดอร์เดิมครับ
+
+ท่าเตรียมของจิ้งจอกกับเม่นขยับน้อยกว่าที่ระบุไว้ และรูปทรงอาวุธบางเฟรมต่างจากต้นฉบับเล็กน้อย ดูรายชื่อไฟล์ได้ใน [REPORT_TH.txt](C:/last-signal-pvp/.claude/worktrees/eloquent-dhawan-6d8fc6/art/incoming/luckypx/codex2d/REPORT_TH.txt)
+tokens used
+166,963
+ทำท่าโจมตีครบ 6 ตัวแล้วครับ จิ้งจอก นาก เม่น แร็กคูน กวาง และหมูป่า แต่ละตัวมี PNG 16 เฟรมและ GIF เล่นวน 80 มิลลิวินาทีต่อเฟรม อยู่ในโฟลเดอร์เดิมครับ
+
+ท่าเตรียมของจิ้งจอกกับเม่นขยับน้อยกว่าที่ระบุไว้ และรูปทรงอาวุธบางเฟรมต่างจากต้นฉบับเล็กน้อย ดูรายชื่อไฟล์ได้ใน [REPORT_TH.txt](C:/last-signal-pvp/.claude/worktrees/eloquent-dhawan-6d8fc6/art/incoming/luckypx/codex2d/REPORT_TH.txt)

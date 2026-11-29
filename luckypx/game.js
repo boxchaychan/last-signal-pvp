@@ -466,19 +466,20 @@ function shotLand(B, s) {
     if (best) B.shots.push({ x: m.x, y: m.y - 10, m: best, tx: best.x, ty: best.y - 10, pj: s.pj, u, spd: 220, bounce: s.bounce - 1, hit: s.hit, mul: s.mul * 0.8, t: 0 });
   }
 }
+const SKD = 1.2;   // a skill effect drawn by Google Flow (2D look) plays 24 frames of 50 ms
 const PJCOL = { bolt: '#fff3b0', leaf: '#9dff7a', page: '#e9f2ff', dart: '#b6ff5a', ice: '#bff4ff', ring: '#ffe27a', fire: '#ffb347', foxfire: '#8fd8ff', bead: '#ffe066', crow: '#b88cff' };
 function lobLand(B, s) {
   const u = s.u, x = s.tx, y = s.ty + 4, dm = unitDmg(B, u);
   if (u.k === 'otter') {
     const r = s.big ? 36 : u.d.r;
     for (const m of near(B, x, y, r)) { const q = roll(B, u, m); hurt(B, m, q.d * (s.big ? 2 : 1), u, { crit: q.crit, num: s.big || q.crit }); if (s.big) knock(m, 25); }
-    B.fx.push({ fx: s.big ? 'pvfx:explosions/big-explosion' : 'pvfx:explosions/small-explosion', x, y: y + 2, t: 0 });
+    B.fx.push(s.big ? { fx: 'pvfx:explosions/big-explosion', x, y: y + 2, t: 0, sk: 'otter_bang', dur: SKD } : { fx: 'pvfx:explosions/small-explosion', x, y: y + 2, t: 0 });
   } else if (u.k === 'raccoon') {
     for (const m of near(B, x, y, u.d.r)) { const q = roll(B, u, m); hurt(B, m, q.d, u, { crit: q.crit }); }
-    pool(B, { kind: 'acid', x, y, r: 20, T: 3, dps: dm * 0.4, u }); B.fx.push({ fx: 'pvfx:nature/acid-splash', x, y: y + 2, t: 0 });
+    pool(B, { kind: 'acid', x, y, r: 20, T: 3, dps: dm * 0.4, u }); B.fx.push({ fx: 'pvfx:nature/acid-splash', x, y: y + 2, t: 0, sk: 'raccoon_puddle', sks: 0.7, dur: SKD });
   } else if (u.k === 'panda') {
     for (const m of near(B, x, y, u.d.r)) { const q = roll(B, u, m); hurt(B, m, q.d * s.mul, u, { crit: q.crit, num: s.mul > 1 }); }
-    pool(B, { kind: 'cloud', x, y, r: 26, T: 3, dps: 0, u }); B.fx.push({ fx: s.mul > 1 ? 'pvfx:water/bubble-burst' : 'pvfx:smoke/smoke-bomb', x, y: y + 2, t: 0 });
+    pool(B, { kind: 'cloud', x, y, r: 26, T: 3, dps: 0, u }); B.fx.push(s.mul > 1 ? { fx: 'pvfx:water/bubble-burst', x, y: y + 2, t: 0, sk: 'panda_cloud', dur: SKD } : { fx: 'pvfx:smoke/smoke-bomb', x, y: y + 2, t: 0 });
   }
 }
 function poolStep(B, dt) {
@@ -502,7 +503,7 @@ function warnStep(B, dt) {
 function timers(B, u, dt) {
   const d = u.d;
   u.t1 -= dt;
-  if (u.k === 'hedgehog' && u.t1 <= 0) { u.t1 = 6; const ms = inRange(B, u, 56); if (ms.length) { for (const m of ms) { hurt(B, m, unitDmg(B, u) * 1.5, u, { num: 1, col: '#ffe2a0' }); m.shredT = 3; m.shredV = Math.max(m.shredV, 0.1); } B.fx.push({ fx: 'pvfx:nature/earth-spike', x: u.x, y: u.y + 4, t: 0 }); } else u.t1 = 0.5; }
+  if (u.k === 'hedgehog' && u.t1 <= 0) { u.t1 = 6; const ms = inRange(B, u, 56); if (ms.length) { for (const m of ms) { hurt(B, m, unitDmg(B, u) * 1.5, u, { num: 1, col: '#ffe2a0' }); m.shredT = 3; m.shredV = Math.max(m.shredV, 0.1); } B.fx.push({ fx: 'pvfx:nature/earth-spike', x: u.x, y: u.y + 4, t: 0, sk: 'hedgehog_spikes', dur: SKD }); } else u.t1 = 0.5; }
   if (u.k === 'mantis' && u.t1 <= 0) { const t = pickTarget(B, u); if (t) { u.t1 = 7; for (let i = 0; i < 6; i++) later(B, i * 0.09, () => { if (!t.dead) { hurt(B, t, unitDmg(B, u) * 0.8, u, { num: 1, col: '#e6ff9a' }); slashFx(B, u, t, i % 2); } }); B.fx.push({ fx: 'pvfx:wind/wind-blade', x: u.x + u.face * 6, y: u.y - 16, t: 0, flip: u.face < 0 }); } else u.t1 = 0.4; }
   if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
@@ -515,27 +516,27 @@ function castM(B, u) {
   const big = { num: 1, big: 1 };
   ev('skill', B, { u, n: d.sk.find(s => s.t === 'M').n }); if (B.me) G.stats.skills = (G.stats.skills || 0) + 1;
   switch (u.k) {
-    case 'deer': for (const a of units(B)) if (d2(a, u) < d.rg * d.rg) { a.haste = 4; B.parts.push({ code: 'leafup', x: a.x, y: a.y - 8, vx: 0, vy: -18, t: 0, T: 0.6 }); } B.fx.push({ fx: 'pvfx:nature/bloom-heal', x: u.x, y: u.y + 2, t: 0 }); break;
-    case 'boar': for (const m of near(B, t.x, t.y, 40)) { hurt(B, m, dm * 2, u, big); knock(m, 100); } B.fx.push({ fx: 'pvfx:smoke/dash-dust', x: t.x, y: t.y + 2, t: 0, flip: t.face > 0 }); break;
-    case 'owl': { const s = densest(inRange(B, u, d.rg)) || t; pool(B, { kind: 'storm', x: s.x, y: s.y, r: 34, T: 3, dps: dm * 0.5, u }); B.fx.push({ fx: 'pvfx:arcane/magic-circle', x: s.x, y: s.y + 6, t: 0, dur: 3, loopFx: 1 }); break; }
-    case 'gecko': for (const m of near(B, t.x, t.y, 50)) { hurt(B, m, dm, u, big); poison(B, m, 3, u); } B.fx.push({ fx: 'pvfx:nature/acid-splash', x: t.x, y: t.y + 2, t: 0 }); break;
-    case 'crow': { const ms = inRange(B, u, d.rg * 1.5); for (let i = 0; i < 5 && ms.length; i++) { const m = pick(ms); B.shots.push({ x: u.x + (R() - 0.5) * 20, y: u.y - 30 - R() * 10, m, tx: m.x, ty: m.y - 10, pj: 'crow', u, spd: 200 + R() * 60, crow: 1, dmg: dm * 1.5, t: 0 }); } break; }
-    case 'eagle': { const s = densest(inRange(B, u, d.rg)) || t; for (const m of near(B, s.x, s.y, 36)) { hurt(B, m, dm * 2, u, big); cc(B, m, m.boss ? 0.5 : 1.5, 'freeze', true); } B.fx.push({ fx: 'pvfx:ice/blizzard', x: s.x, y: s.y + 4, t: 0, dur: 1.4, loopFx: 1 }); break; }
-    case 'snowleopard': { const s = strongest(B, u) || t; for (let i = 0; i < 6; i++) later(B, i * 0.1, () => { if (!s.dead) { const r = roll(B, u, s); hurt(B, s, r.d * 1.5, u, { num: 1, crit: r.crit, col: '#bff0ff' }); slashFx(B, u, s, i % 2); } }); B.fx.push({ fx: 'pvfx:ice/ice-spike', x: s.x, y: s.y + 4, t: 0 }); break; }
-    case 'crab': { const s = strongest(B, u) || t; cc(B, s, 1, 'root', true); s.crack = 0.4; hurt(B, s, dm * 3, u, big); B.fx.push({ fx: 'pvfx:water/water-splash', x: s.x, y: s.y + 4, t: 0 }); break; }
-    case 'mantis': u.mir = 10; B.fx.push({ fx: 'pvfx:melee/sword-combo', x: u.x + u.face * 10, y: u.y - 18, t: 0, flip: u.face < 0 }); break;
+    case 'deer': for (const a of units(B)) if (d2(a, u) < d.rg * d.rg) { a.haste = 4; B.parts.push({ code: 'leafup', x: a.x, y: a.y - 8, vx: 0, vy: -18, t: 0, T: 0.6 }); } B.fx.push({ fx: 'pvfx:nature/bloom-heal', x: u.x, y: u.y + 2, t: 0, sk: 'deer_grove', dur: SKD }); break;
+    case 'boar': for (const m of near(B, t.x, t.y, 40)) { hurt(B, m, dm * 2, u, big); knock(m, 100); } B.fx.push({ fx: 'pvfx:smoke/dash-dust', x: t.x, y: t.y + 2, t: 0, flip: t.face > 0, sk: 'boar_charge', dur: SKD }); break;
+    case 'owl': { const s = densest(inRange(B, u, d.rg)) || t; pool(B, { kind: 'storm', x: s.x, y: s.y, r: 34, T: 3, dps: dm * 0.5, u }); B.fx.push({ fx: 'pvfx:arcane/magic-circle', x: s.x, y: s.y + 6, t: 0, dur: 3, loopFx: 1, sk: 'owl_storm' }); break; }
+    case 'gecko': for (const m of near(B, t.x, t.y, 50)) { hurt(B, m, dm, u, big); poison(B, m, 3, u); } B.fx.push({ fx: 'pvfx:nature/acid-splash', x: t.x, y: t.y + 2, t: 0, sk: 'gecko_spray', dur: SKD }); break;
+    case 'crow': { const ms = inRange(B, u, d.rg * 1.5); B.fx.push({ code: 'none', x: t.x, y: t.y + 2, t: 0, sk: 'crow_murder', dur: SKD }); for (let i = 0; i < 5 && ms.length; i++) { const m = pick(ms); B.shots.push({ x: u.x + (R() - 0.5) * 20, y: u.y - 30 - R() * 10, m, tx: m.x, ty: m.y - 10, pj: 'crow', u, spd: 200 + R() * 60, crow: 1, dmg: dm * 1.5, t: 0 }); } break; }
+    case 'eagle': { const s = densest(inRange(B, u, d.rg)) || t; for (const m of near(B, s.x, s.y, 36)) { hurt(B, m, dm * 2, u, big); cc(B, m, m.boss ? 0.5 : 1.5, 'freeze', true); } B.fx.push({ fx: 'pvfx:ice/blizzard', x: s.x, y: s.y + 4, t: 0, dur: 1.4, loopFx: 1, sk: 'eagle_blizzard' }); break; }
+    case 'snowleopard': { const s = strongest(B, u) || t; for (let i = 0; i < 6; i++) later(B, i * 0.1, () => { if (!s.dead) { const r = roll(B, u, s); hurt(B, s, r.d * 1.5, u, { num: 1, crit: r.crit, col: '#bff0ff' }); slashFx(B, u, s, i % 2); } }); B.fx.push({ fx: 'pvfx:ice/ice-spike', x: s.x, y: s.y + 4, t: 0, sk: 'snowleopard_pounce', dur: SKD }); break; }
+    case 'crab': { const s = strongest(B, u) || t; cc(B, s, 1, 'root', true); s.crack = 0.4; hurt(B, s, dm * 3, u, big); B.fx.push({ fx: 'pvfx:water/water-splash', x: s.x, y: s.y + 4, t: 0, sk: 'crab_pinch', dur: SKD }); break; }
+    case 'mantis': u.mir = 10; B.fx.push({ fx: 'pvfx:melee/sword-combo', x: u.x + u.face * 10, y: u.y - 18, t: 0, flip: u.face < 0, sk: 'mantis_mirage', sky: 14, dur: SKD }); break;
     case 'panda': { const ms = inRange(B, u, d.rg); for (let i = 0; i < 3 && ms.length; i++) { const m = pick(ms); B.shots.push({ x: u.x, y: u.y - 24, sx: u.x, sy: u.y - 24, m, tx: m.x, ty: m.y - 4, pj: 'gourd', u, lob: true, T: 0.4 + i * 0.08, t: 0, mul: 1.5 }); } break; }
-    case 'shark': { const ms = inRange(B, u, d.rg); for (const m of ms) { hurt(B, m, dm * 2, u, big); knock(m, 60); } for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:water/tidal-wave', x: m.x, y: m.y + 4, t: 0, flip: m.face > 0 }); break; }
-    case 'bear': for (const m of near(B, t.x, t.y, 60)) { hurt(B, m, dm * 2.5, u, big); cc(B, m, 1.2, 'stun'); } B.fx.push({ fx: 'pvfx:impacts/ground-slam', x: t.x, y: t.y + 4, t: 0 }); G.shake = 0.2; break;
-    case 'rhino': for (const m of near(B, t.x, t.y, 50)) { hurt(B, m, dm * 2, u, big); knock(m, 50); m.shredT = 4; m.shredV = Math.max(m.shredV, 0.3); } B.fx.push({ fx: 'pvfx:impacts/shockwave-ring', x: t.x, y: t.y, t: 0 }); break;
-    case 'whitetiger': for (const m of inRange(B, u, d.rg)) hitOne(B, u, m, false), hurt(B, m, dm * 2, u, big); B.fx.push({ fx: 'pvfx:melee/axe-smear', x: u.x + u.face * 16, y: u.y - 16, t: 0, flip: u.face < 0 }); break;
-    case 'fennec': { const ms = inRange(B, u, d.rg); for (const m of ms) { knock(m, 50); m.confT = Math.max(m.confT, m.boss ? 0.3 : 0.8); } for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:wind/whirlwind', x: m.x, y: m.y + 2, t: 0 }); break; }
-    case 'dragon': u.chan = 3; u.chanT = 0; break;
-    case 'phoenix': { const ms = inRange(B, u, d.rg); for (const m of ms) { hurt(B, m, dm * 3, u, big); burn(m, dm * 0.5, 3, u); } B.fx.push({ fx: 'pvfx:explosions/fire-nova', x: u.x, y: u.y, t: 0 }); for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:fire/fire-tornado', x: m.x, y: m.y + 2, t: 0, dur: 1.1, loopFx: 1 }); break; }
-    case 'monkey': for (const dx of [-1, 1]) cloneAt(B, u, u.x + dx * B.cw * 0.9, u.y + 2, 6, 0.6); break;
-    case 'elephant': for (const m of inRange(B, u, d.rg)) { hurt(B, m, dm * 2, u, big); cc(B, m, 1.5, 'stun'); } B.fx.push({ fx: 'pvfx:impacts/ground-slam', x: u.x, y: u.y + 4, t: 0 }); G.shake = 0.25; break;
-    case 'kitsune': { const ms = inRange(B, u, d.rg * 1.4); for (let i = 0; i < 9 && ms.length; i++) { const m = ms[i % ms.length]; B.shots.push({ x: u.x + Math.cos(i * 0.7) * 16, y: u.y - 26 + Math.sin(i * 0.7) * 10, m, tx: m.x, ty: m.y - 10, pj: 'foxfire', u, spd: 150 + i * 8, flame: 1, dmg: dm * 1.2, t: 0 }); } break; }
-    case 'turtle': for (const m of inRange(B, u, d.rg)) slow(m, 0.4, 3); B.relief.push({ n: 1, t: 30 }); B.fx.push({ fx: 'pvfx:holy/holy-heal', x: u.x, y: u.y + 2, t: 0 }); break;
+    case 'shark': { const ms = inRange(B, u, d.rg); for (const m of ms) { hurt(B, m, dm * 2, u, big); knock(m, 60); } for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:water/tidal-wave', x: m.x, y: m.y + 4, t: 0, flip: m.face > 0, sk: 'shark_wave', sks: 0.8, dur: SKD }); break; }
+    case 'bear': for (const m of near(B, t.x, t.y, 60)) { hurt(B, m, dm * 2.5, u, big); cc(B, m, 1.2, 'stun'); } B.fx.push({ fx: 'pvfx:impacts/ground-slam', x: t.x, y: t.y + 4, t: 0, sk: 'bear_quake', dur: SKD }); G.shake = 0.2; break;
+    case 'rhino': for (const m of near(B, t.x, t.y, 50)) { hurt(B, m, dm * 2, u, big); knock(m, 50); m.shredT = 4; m.shredV = Math.max(m.shredV, 0.3); } B.fx.push({ fx: 'pvfx:impacts/shockwave-ring', x: t.x, y: t.y, t: 0, sk: 'rhino_charge', dur: SKD }); break;
+    case 'whitetiger': for (const m of inRange(B, u, d.rg)) hitOne(B, u, m, false), hurt(B, m, dm * 2, u, big); B.fx.push({ fx: 'pvfx:melee/axe-smear', x: u.x + u.face * 16, y: u.y - 16, t: 0, flip: u.face < 0, sk: 'whitetiger_moon', sky: 12, dur: SKD }); break;
+    case 'fennec': { const ms = inRange(B, u, d.rg); for (const m of ms) { knock(m, 50); m.confT = Math.max(m.confT, m.boss ? 0.3 : 0.8); } for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:wind/whirlwind', x: m.x, y: m.y + 2, t: 0, sk: 'fennec_mirage', sks: 0.8, dur: SKD }); break; }
+    case 'dragon': u.chan = 3; u.chanT = 0; B.fx.push({ code: 'none', x: t.x, y: t.y + 2, t: 0, sk: 'dragon_fire', dur: SKD }); break;
+    case 'phoenix': { const ms = inRange(B, u, d.rg); for (const m of ms) { hurt(B, m, dm * 3, u, big); burn(m, dm * 0.5, 3, u); } B.fx.push({ fx: 'pvfx:explosions/fire-nova', x: u.x, y: u.y, t: 0, sk: 'phoenix_wings', sks: 1.2, dur: SKD }); for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:fire/fire-tornado', x: m.x, y: m.y + 2, t: 0, dur: 1.1, loopFx: 1 }); break; }
+    case 'monkey': for (const dx of [-1, 1]) { cloneAt(B, u, u.x + dx * B.cw * 0.9, u.y + 2, 6, 0.6); B.fx.push({ code: 'none', x: u.x + dx * B.cw * 0.9, y: u.y + 2, t: 0, sk: 'monkey_clone', sks: 0.8, dur: SKD }); } break;
+    case 'elephant': for (const m of inRange(B, u, d.rg)) { hurt(B, m, dm * 2, u, big); cc(B, m, 1.5, 'stun'); } B.fx.push({ fx: 'pvfx:impacts/ground-slam', x: u.x, y: u.y + 4, t: 0, sk: 'elephant_stomp', sks: 1.2, dur: SKD }); G.shake = 0.25; break;
+    case 'kitsune': { const ms = inRange(B, u, d.rg * 1.4); B.fx.push({ code: 'none', x: u.x, y: u.y + 2, t: 0, sk: 'kitsune_flames', dur: SKD }); for (let i = 0; i < 9 && ms.length; i++) { const m = ms[i % ms.length]; B.shots.push({ x: u.x + Math.cos(i * 0.7) * 16, y: u.y - 26 + Math.sin(i * 0.7) * 10, m, tx: m.x, ty: m.y - 10, pj: 'foxfire', u, spd: 150 + i * 8, flame: 1, dmg: dm * 1.2, t: 0 }); } break; }
+    case 'turtle': for (const m of inRange(B, u, d.rg)) slow(m, 0.4, 3); B.relief.push({ n: 1, t: 30 }); B.fx.push({ fx: 'pvfx:holy/holy-heal', x: u.x, y: u.y + 2, t: 0, sk: 'turtle_light', dur: SKD }); break;
   }
 }
 function channel(B, u, dt) {

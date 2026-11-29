@@ -73,5 +73,11 @@ for k, target in MOBS.items():
     body = max(1, min(bot, v['fy']) - top)
     pack['mobs'][k] = {'img': v['f'], 'w': v['w'], 'h': v['h'], 'fx': v['fx'], 'fy': v['fy'], 'n': v['n'], 'sc': round(target / body, 4), 'hgt': target,
                        'fly': v['fly'], 'th': v['name']}
+# skill effects drawn by Google Flow (tools/art/luckypx_flow_fx.py): a 128 px strip each, played over 1.2 s in the 2D look
+import glob, shutil
+pack['fx'] = {}
+for d in sorted(glob.glob('art/incoming/luckypx/vfx/flow_*/strip.png')):
+    n = os.path.basename(os.path.dirname(d))[5:]; im = Image.open(d)
+    shutil.copy(d, '%s/fx_%s.png' % (OUT, n)); pack['fx'][n] = {'img': '%s/fx_%s.png' % (OUT, n), 'sz': im.height, 'n': im.width // im.height}
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))
