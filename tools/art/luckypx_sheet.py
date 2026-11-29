@@ -1,11 +1,15 @@
 # GPT move sheet (4 x 4 cells of 64 px on flat green) -> transparent sheet, punched sheet, preview GIF.
-#   python tools/art/luckypx_sheet.py <sheet.png> <out_dir> [cell 64] [ms 90]
+#   python tools/art/luckypx_sheet.py <sheet.png> <out_dir> [cell 64] [ms 90] [cells per side 4]
+# A big raw GPT picture (e.g. 1254 x 1254) is shrunk to cells x 64 first.
 # Free. Green off by colour key, green spill on the edges pulled back to grey, then pixel_punch (original kept).
 import sys, os, subprocess, numpy as np
 from PIL import Image
 src, out = sys.argv[1], sys.argv[2]; C = int(sys.argv[3]) if len(sys.argv) > 3 else 64; MS = int(sys.argv[4]) if len(sys.argv) > 4 else 90
 os.makedirs(out, exist_ok=True)
-a = np.asarray(Image.open(src).convert('RGB')).astype(int)
+im = Image.open(src).convert('RGB')
+GR = int(sys.argv[5]) if len(sys.argv) > 5 else 4   # cells per side
+if im.width != GR * C: im = im.resize((GR * C, GR * C), Image.BOX)   # raw image-gen picture (e.g. 1254 px) -> true 64 px cells
+a = np.asarray(im).astype(int)
 mx = np.maximum(a[..., 0], a[..., 2])
 key = (a[..., 1] > 150) & (a[..., 1] - mx > 70)
 spill = ~key & (a[..., 1] - mx > 25)
@@ -21,4 +25,5 @@ for i in range(R * K):
     t = Image.fromarray(P[r * C:(r + 1) * C, c * C:(c + 1) * C]).resize((C * S, C * S), Image.NEAREST); fr.paste(t, (0, 0), t)
     frames.append(fr)
 frames[0].save(os.path.join(out, 'preview.gif'), save_all=True, append_images=frames[1:], duration=MS, loop=0)
-print('ok', R * K, 'frames')
+feet = [int(np.where(rgba[r*C:(r+1)*C, c*C:(c+1)*C, 3].any(1))[0].max()) for r in range(R) for c in range(K)]
+print('ok', R * K, 'frames, feet y', feet)

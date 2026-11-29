@@ -3919,3 +3919,36 @@ Owner: "แยกพาทฟรีเหมือนกันนิ", "ฟร�
 - Moves: GPT cannot output a GIF; it draws a frame sheet and we cut + join it into a GIF / strip (free). First test = fox crossbow shot, 6 frames on green (`art/incoming/luckypx/PROMPT_gpt_attack.txt`), in the normal ChatGPT chat (its limits were separate from Codex on 2026-11-22, may change in December). Check that one sheet before ordering the rest.
 - 2026-11-29 FIRST MOVE TEST PASSED: the owner pasted the fox prompt into their ChatGPT chat (the same chat where they had already made a croc slash sheet, so GPT keeps the style): 16 frames of 64 px in a 4 x 4 sheet on flat green, feet at y 59 in every frame, body size steady. GPT also wrote its own 64 px GIF. Raw in `art/incoming/luckypx/gpt/fox/`; `python tools/art/luckypx_sheet.py <sheet> <out_dir>` keys the green, pulls green spill off the edges, punches the colours and writes `preview.gif` (free). Next units are ordered in that same chat, one sheet per message, same wording (format: 64 px, 4 x 4, frames 1-3 idle, 4-8 wind up, 9-10 hit, 11-16 back to ready).
 - Driving the ChatGPT desktop app by computer use fails while the TFT / Riot client is running (Vanguard: "blocked by UIPI"); the owner has to close the game fully first.
+- 2026-11-29 later: the owner said use Codex too ("ใช้ด้วยทั้งคู่"), and asked whether new chats in parallel are faster (yes). Now running at once: Codex (`art/incoming/luckypx/codex1/BRIEF.md`, 10 epic / legendary units) + up to 3 ChatGPT chats. A new chat gets ONE pasted picture from `art/incoming/luckypx/chatref/<name>.png` (character left, the accepted fox sheet right as the format), put on the clipboard by PowerShell `[System.Windows.Forms.Clipboard]::SetImage(...)` and pasted with ctrl+V. Results: right-click the picture -> "คัดลอกรูปภาพ" -> PowerShell `Clipboard::GetImage().Save(...)` (1254 x 1254 raw picture; `luckypx_sheet.py` shrinks it to 256). Done: fox, rabbit, otter (feet steady in all 16 frames).
+- VFX: the owner says Gemini can make effect GIFs ("vfx ทำ gif gemini ได้"): use it for the skill effects below once the units are in.
+
+### LUCKY PIXEL skills (owner 2026-11-29 "ออกแบบสกิลให้แตกต่างด้วย"): one basic attack + one signature skill each, no two skills alike
+| tier | unit | attack | signature skill |
+|---|---|---|---|
+| common | rabbit | sword, single | Twin Cut: 20 % chance to hit twice |
+| common | fox | crossbow, single, long range | Piercing Bolt: every 4th bolt goes through the whole line |
+| common | otter | cannon, small splash | Big Bang: every 5th shell = big splash + short knock-back |
+| common | hedgehog | spear, single | Spike Ring: every 6 s spikes round itself, armour -10 % for 3 s |
+| common | penguin | sword, single | Chill Edge: hits slow 20 % for 1.5 s |
+| rare | wolf | sword, single | Howl: allies in range +15 % attack speed (aura); hits make bleed |
+| rare | raccoon | potion, splash | Poison Puddle: the potion leaves a pool, damage over 3 s |
+| rare | deer | nature bolt | Root: 10 % chance to hold a monster still 1 s (bosses 0.3 s) |
+| rare | boar | axe, single | Gore: 12 % chance to stun 0.6 s |
+| rare | owl | magic page | Page Bounce: the page jumps to 3 more monsters, -20 % each jump |
+| epic | eagle | ice shard | Deep Freeze: every 8th shard freezes the target 1 s |
+| epic | snowleopard | claws, very fast | Frost Fang: 30 % crit for x2.5 |
+| epic | crab | claw smash | Shell Crack: each hit -4 % armour on the target, stacks to -40 % |
+| epic | bull | heavy axe | Boss Breaker: +100 % damage to bosses and elites |
+| epic | gecko | poison dart | Venom Stack: poison stacks to 10; a poisoned monster that dies spreads it to 2 near it |
+| epic | croc (owner's GPT sheet) | big blade | Death Roll: every 10 s grabs the front monster, 3 s of heavy damage |
+| legendary | lion | sword | King's Roar: allies +25 % damage (aura); every 20 s stuns all in range 1 s |
+| legendary | whitetiger | scythe, cone | Reaper: hits everything in front; kills any non-boss under 10 % life |
+| legendary | shark | trident thrust, line | Tidal Push: every 15 s a wave pushes the monsters in a line back along the road |
+| legendary | bear | punch, splash | Quake: every 12 s ground slam, stun 1.2 s in an area |
+| legendary | kitsune | fox fire, homing | Nine Flames: every 9 s 3 homing flames that burn |
+| mythic | dragon | fire breath, line | Meteor: every 18 s a meteor (ground warning circle) + burning ground |
+| mythic | phoenix | fire bolt | Rebirth Flame: a fire ring round the board that burns all who walk through; +1 life each boss killed |
+| mythic | monkey | staff spin, area | Clone Army: every 20 s two clones fight beside it for 6 s |
+| mythic | elephant | stomp | Stampede: every 25 s all monsters on the field stunned 1.5 s, bosses slowed 40 % |
+| mythic | turtle | holy bead, single | Golden Beads: +1 coin a kill in range; every 30 s a shield that ignores the next boss leak |
+| mythic | naga | lightning + poison | Serpent Curse: a boss in range loses 1 % of its max life a second |
