@@ -71,16 +71,18 @@ MOBS = {
     'frost_wolf': (34, 'n'), 'krahang': (36, 'n'), 'tengu': (35, 'n'), 'terracotta_archer': (35, 'n'),
     # elites
     'boar_guard': (46, 'e'), 'sand_scorpion': (40, 'e'), 'toad_demon': (46, 'e'), 'oni': (48, 'e'), 'golem': (46, 'e'),
-    'troll': (50, 'e'),
     # bosses
     'boss_treant': (80, 'b'), 'boss_nian': (78, 'b'), 'boss_jotun': (84, 'b'), 'boss_sphinx': (76, 'b'),
+    # map 2 (snow valley): name -> (height, role, source sheet when it differs)
+    'rokurokubi': (35, 'n'), 'troll': (50, 'e'), 'ice_golem': (48, 'e'), 'ice_golem_boss': (78, 'b', 'ice_golem'), 'boss_orochi': (84, 'b'),
 }
 MI = json.load(open('art/action/mobs/index.json', encoding='utf-8'))
 tmp = OUT + '/_tmp_mob.png'
-for k, (target, role) in MOBS.items():
-    v = MI[k]
+for k, spec in MOBS.items():
+    target, role = spec[0], spec[1]; src = spec[2] if len(spec) > 2 else k
+    v = MI[src]
     s = target / v['size']
-    im = Image.open('art/action/mobs/%s.png' % k).convert('RGBA')
+    im = Image.open('art/action/mobs/%s.png' % src).convert('RGBA')
     w, h = v['w'], v['h']
     nw, nh = max(1, round(w * s)), max(1, round(h * s))
     rows = [v['rows']['walk'], v['rows']['death']]

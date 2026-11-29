@@ -102,25 +102,36 @@ const ENH = [
 ];
 
 const WAVES = 30, WAVE_T = 20, BOSS_T = 60, PREP_T = 6, LIMIT = 100;
-const ZONES = [
-  ['shroom', 'scarab', 'kappa', 'paper_doll', 'kasa_obake', 'khamot', 'monkey', 'wisp'],
-  ['skeleton', 'wolf', 'goblin_archer', 'mummy', 'jiangshi', 'nekomata', 'ice_wraith', 'dwarf_berserker'],
-  ['fox_spirit', 'cobra_priest', 'jackal_warrior', 'draugr', 'frost_wolf', 'krahang', 'tengu', 'terracotta_archer'],
+// maps: map 1 = the flower meadow (normal), map 2 = the snow valley (harder: monsters +25 % life, winter / yokai monsters, own bosses)
+const MAPS = [
+  { id: 'meadow', th: 'ทุ่งดอกไม้', sub: 'ปกติ', hp: 1,
+    zones: [['shroom', 'scarab', 'kappa', 'paper_doll', 'kasa_obake', 'khamot', 'monkey', 'wisp'],
+      ['skeleton', 'wolf', 'goblin_archer', 'mummy', 'jiangshi', 'nekomata', 'ice_wraith', 'dwarf_berserker'],
+      ['fox_spirit', 'cobra_priest', 'jackal_warrior', 'draugr', 'frost_wolf', 'krahang', 'tengu', 'terracotta_archer']],
+    elites: { 5: 'boar_guard', 15: 'sand_scorpion', 25: 'oni' },
+    bosses: { 10: { k: 'boss_treant', th: 'ราชาพฤกษาคลั่ง' }, 20: { k: 'boss_nian', th: 'สิงโตเพลิงเหนียน' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } } },
+  { id: 'snow', th: 'หุบเขาหิมะ', sub: 'ยาก · มอนเลือด +25%', hp: 1.25,
+    zones: [['ice_wraith', 'wolf', 'kasa_obake', 'kappa', 'paper_doll', 'wisp', 'nekomata', 'shroom'],
+      ['frost_wolf', 'draugr', 'jiangshi', 'tengu', 'skeleton', 'rokurokubi', 'ice_wraith', 'dwarf_berserker'],
+      ['draugr', 'frost_wolf', 'krahang', 'rokurokubi', 'tengu', 'fox_spirit', 'jackal_warrior', 'terracotta_archer']],
+    elites: { 5: 'troll', 15: 'ice_golem', 25: 'oni' },
+    bosses: { 10: { k: 'ice_golem_boss', th: 'โกเลมน้ำแข็งยักษ์' }, 20: { k: 'boss_orochi', th: 'งูยักษ์แปดเศียร' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } } },
 ];
-const ELITES = { 5: 'boar_guard', 15: 'sand_scorpion', 25: 'oni' };
-const BOSSES = { 10: { k: 'boss_treant', th: 'ราชาพฤกษาคลั่ง' }, 20: { k: 'boss_nian', th: 'สิงโตเพลิงเหนียน' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } };
+let MAP = MAPS[0];
+const BOSSES = new Proxy({}, { get: (o, w) => MAP.bosses[w] });   // the current map's bosses / elites
+const ELITES = new Proxy({}, { get: (o, w) => MAP.elites[w] });
 const MOB_TH = { shroom: 'เห็ดพิษ', scarab: 'ด้วงทอง', kappa: 'กัปปะ', paper_doll: 'ตุ๊กตากระดาษ', kasa_obake: 'ร่มผี', khamot: 'ผีกระสือ', monkey: 'ลิงป่า', wisp: 'ผีไฟ',
   skeleton: 'โครงกระดูก', wolf: 'หมาป่าดำ', goblin_archer: 'ก็อบลินพลธนู', mummy: 'มัมมี่', jiangshi: 'ผีกระโดด', nekomata: 'แมวสองหาง', ice_wraith: 'วิญญาณน้ำแข็ง', dwarf_berserker: 'คนแคระคลั่ง',
   fox_spirit: 'วิญญาณจิ้งจอก', cobra_priest: 'นักบวชงูเห่า', jackal_warrior: 'นักรบหมาใน', draugr: 'ทหารผีเหนือ', frost_wolf: 'หมาป่าหิมะ', krahang: 'ผีกระหัง', tengu: 'เทงงู', terracotta_archer: 'ทหารดินเผา',
-  boar_guard: 'องครักษ์หมูป่า', sand_scorpion: 'แมงป่องทราย', oni: 'ยักษ์โอนิ' };
+  rokurokubi: 'ผีคอยาว', boar_guard: 'องครักษ์หมูป่า', sand_scorpion: 'แมงป่องทราย', oni: 'ยักษ์โอนิ', troll: 'โทรลล์ภูเขา', ice_golem: 'โกเลมน้ำแข็ง' };
 // monster numbers by wave
 function waveSpec(w) {
   const boss = BOSSES[w], elite = ELITES[w];
-  const hp = Math.round(48 * Math.pow(1.185, w - 1) * (1 + w * 0.01));
+  const hp = Math.round(48 * Math.pow(1.185, w - 1) * (1 + w * 0.01) * MAP.hp);
   const n = boss ? 0 : 18 + Math.floor(w * 0.9);
   return {
     w, boss, elite, n, hp, spd: 30 + Math.min(10, w * 0.35), armor: Math.min(0.25, w * 0.008),
-    zone: ZONES[Math.min(2, Math.floor((w - 1) / 10))],
+    zone: MAP.zones[Math.min(2, Math.floor((w - 1) / 10))],
     bossHp: boss ? Math.round(hp * [0, 18, 21, 25][w / 10]) : 0,
     eliteHp: elite ? hp * 14 : 0,
   };

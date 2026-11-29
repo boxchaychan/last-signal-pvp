@@ -7,7 +7,7 @@ const cv = document.getElementById('cv'), g = cv.getContext('2d');
 let N = 1, W = 390, H = 844, DPR = 1, LY = null, lo = null, lg = null, bgc = null, VT = 0;
 const IMG = {}, TQ = [], HIT = [];
 let MUTE = Q.get('mute') === '1' || localStorage.getItem('lpx_mute') === '1';
-const UI = { scr: 'load', panel: null, sel: null, selB: 0, drag: null, press: null, feed: null, banners: [], cut: null, gam: null, speed: +(Q.get('speed') || 1), paused: false, overT: 0, help: false, tip: 1, shakeX: 0, shakeY: 0, ptr: null };
+const UI = { map: clamp((+(Q.get('map') || 0) - 1) >= 0 ? +Q.get('map') - 1 : +(localStorage.getItem('lpx_map') || 0), 0, 1), scr: 'load', panel: null, sel: null, selB: 0, drag: null, press: null, feed: null, banners: [], cut: null, gam: null, speed: +(Q.get('speed') || 1), paused: false, overT: 0, help: false, tip: 1, shakeX: 0, shakeY: 0, ptr: null };
 const FONT = 'Kanit, "Leelawadee UI", Tahoma, sans-serif';
 
 // ---------- loading ----------
@@ -118,47 +118,97 @@ function hit(id, x, y, w, h, fn, en = true) { HIT.push({ id, x, y, w, h, fn, en 
 function btn(id, x, y, w, h, style, fn, en = true, lip = 3) { const dn = hit(id, x, y, w, h, fn, en); return pbox(x, y, w, h, en ? BS[style] : BS.grey, lip, dn); }
 
 // ---------- background painted in code ----------
-function paintBG() {
-  bgc = mkCanvas(W, H); const X = bgc.getContext('2d'); const r = rnd(7);
-  const img = X.createImageData(W, H), px = img.data;
-  const GR = [[47, 110, 46], [58, 128, 52], [70, 145, 58], [86, 162, 66], [104, 180, 76]];
-  const grid = (sx, sy, gs, seed) => { const gx = Math.floor(sx / gs), gy = Math.floor(sy / gs), fx = sx / gs - gx, fy = sy / gs - gy; const h = (a, b) => { let n = (a * 374761393 + b * 668265263 + seed * 982451653) | 0; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }; const s = t => t * t * (3 - 2 * t); const a = h(gx, gy), b = h(gx + 1, gy), c = h(gx, gy + 1), d = h(gx + 1, gy + 1); return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); };
-  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const n = grid(x, y, 26, 1) * 0.65 + grid(x, y, 9, 2) * 0.35;
-    let s = Math.floor(n * 4.6 + (BY[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.9 + 0.2); s = clamp(s, 0, 4);
-    const c = GR[s], o = (y * W + x) * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+const NOISE = (sx, sy, gs, seed) => { const gx = Math.floor(sx / gs), gy = Math.floor(sy / gs), fx = sx / gs - gx, fy = sy / gs - gy; const h = (a, b) => { let n = (a * 374761393 + b * 668265263 + seed * 982451653) | 0; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }; const s = t => t * t * (3 - 2 * t); const a = h(gx, gy), b = h(gx + 1, gy), c = h(gx, gy + 1), d = h(gx + 1, gy + 1); return a + (b - a) * s(fx) + (c - a) * s(fy) + (a - b - c + d) * s(fx) * s(fy); };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function noiseGround(X, PAL, w, h) { // dithered two-scale noise in a 5-colour ramp
+  const img = X.createImageData(w, h), px = img.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const n = NOISE(x, y, 26, 1) * 0.65 + NOISE(x, y, 9, 2) * 0.35;
+    const s = clamp(Math.floor(n * 4.6 + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 0.9 + 0.2), 0, 4);
+    const c = PAL[s], o = (y * w + x) * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
   }
   X.putImageData(img, 0, 0);
+}
+const SHADOW = () => MAP.id === 'snow' ? 'rgba(40,62,112,.32)' : 'rgba(10,20,30,.38)';
+function paintBG() { const c = MAP.id === 'snow' ? paintSnow() : paintMeadow(); bgc = c; return c; }
+function riverBand() { const A = G.boards[0], B2 = G.boards[1]; if (!A || !B2) return null; const ry0 = B2.y0 + B2.bh + 7, ry1 = A.y0 - 7; return ry1 - ry0 >= 16 ? [ry0, ry1] : null; }
+function paintMeadow() {
+  const c = mkCanvas(W, H), X = c.getContext('2d'), r = rnd(7);
+  noiseGround(X, [[47, 110, 46], [58, 128, 52], [70, 145, 58], [86, 162, 66], [104, 180, 76]], W, H);
   // tufts, flowers, pebbles
   for (let i = 0; i < W * H / 260; i++) { const x = r() * W | 0, y = r() * H | 0; const c = r() < 0.5 ? '#8fd162' : '#a8e070'; P(x, y, 1, 2, c, X); P(x - 1, y + 1, 1, 1, c, X); P(x + 1, y + 1, 1, 1, c, X); P(x, y + 2, 1, 1, '#3a7e34', X); }
   const FL = [['#ff8fb8', '#ffe066'], ['#ffffff', '#ffd24a'], ['#ffd84a', '#ff8a3a'], ['#9fc8ff', '#ffffff']];
   for (let i = 0; i < W * H / 1400; i++) { const x = r() * W | 0, y = r() * H | 0, f = FL[r() * 4 | 0]; P(x, y - 1, 1, 1, f[0], X); P(x - 1, y, 1, 1, f[0], X); P(x + 1, y, 1, 1, f[0], X); P(x, y + 1, 1, 1, f[0], X); P(x, y, 1, 1, f[1], X); P(x, y + 2, 1, 1, '#2f6e2c', X); }
   for (let i = 0; i < W * H / 3000; i++) { const x = r() * W | 0, y = r() * H | 0; P(x, y, 3, 2, '#9aa39a', X); P(x, y, 2, 1, '#c8cfc6', X); P(x, y + 2, 3, 1, '#2c5e2a', X); }
   // river between the boards
-  const A = G.boards[0], B2 = G.boards[1];
-  if (A && B2) {
-    const ry0 = B2.y0 + B2.bh + 7, ry1 = A.y0 - 7;
-    if (ry1 - ry0 >= 16) {
-      P(0, ry0 - 2, W, ry1 - ry0 + 4, '#e2c78f', X); P(0, ry0 - 3, W, 1, '#2f6b2a', X); P(0, ry1 + 2, W, 1, '#9a7c4c', X);
-      for (let y = ry0; y < ry1; y++) { const t = (y - ry0) / (ry1 - ry0); P(0, y, W, 1, t < 0.15 ? '#5cb5ea' : t > 0.8 ? '#2b72b6' : '#3a8fd2', X); }
-      P(0, ry0, W, 1, '#dff4ff', X); P(0, ry1 - 1, W, 1, '#24619e', X);
-      for (let i = 0; i < W / 9; i++) { const x = r() * W | 0, y = ry0 + 3 + r() * (ry1 - ry0 - 6) | 0; P(x, y, 3 + (r() * 4 | 0), 1, '#7cc8f2', X); }
-      for (let i = 0; i < W / 40; i++) { const x = 10 + r() * (W - 20), y = ry0 + 6 + r() * Math.max(1, ry1 - ry0 - 12); const rr = 3 + (r() * 3 | 0); disc(X, x, y + 1, rr, '#1f5a2e', 0.6); disc(X, x, y, rr, '#3fa343', 0.6); disc(X, x - 1, y - 1, Math.max(1, rr - 2), '#66c75a', 0.6); P(x + 1, y - 1, rr, 1, '#2b72b6', X); if (r() < 0.45) { P(x - 1, y - 3, 3, 2, '#ff9ac2', X); P(x, y - 4, 1, 1, '#ffd0e4', X); P(x, y - 2, 1, 1, '#ffe066', X); } }
-    }
+  const rb = riverBand();
+  if (rb) {
+    const [ry0, ry1] = rb;
+    P(0, ry0 - 2, W, ry1 - ry0 + 4, '#e2c78f', X); P(0, ry0 - 3, W, 1, '#2f6b2a', X); P(0, ry1 + 2, W, 1, '#9a7c4c', X);
+    for (let y = ry0; y < ry1; y++) { const t = (y - ry0) / (ry1 - ry0); P(0, y, W, 1, t < 0.15 ? '#5cb5ea' : t > 0.8 ? '#2b72b6' : '#3a8fd2', X); }
+    P(0, ry0, W, 1, '#dff4ff', X); P(0, ry1 - 1, W, 1, '#24619e', X);
+    for (let i = 0; i < W / 9; i++) { const x = r() * W | 0, y = ry0 + 3 + r() * (ry1 - ry0 - 6) | 0; P(x, y, 3 + (r() * 4 | 0), 1, '#7cc8f2', X); }
+    for (let i = 0; i < W / 40; i++) { const x = 10 + r() * (W - 20), y = ry0 + 6 + r() * Math.max(1, ry1 - ry0 - 12); const rr = 3 + (r() * 3 | 0); disc(X, x, y + 1, rr, '#1f5a2e', 0.6); disc(X, x, y, rr, '#3fa343', 0.6); disc(X, x - 1, y - 1, Math.max(1, rr - 2), '#66c75a', 0.6); P(x + 1, y - 1, rr, 1, '#2b72b6', X); if (r() < 0.45) { P(x - 1, y - 3, 3, 2, '#ff9ac2', X); P(x, y - 4, 1, 1, '#ffd0e4', X); P(x, y - 2, 1, 1, '#ffe066', X); } }
   }
-  for (const B of G.boards) { paintBoard(X, B, r); if (!B.me) { X.fillStyle = 'rgba(16,24,48,.16)'; X.fillRect(B.x0, B.y0, B.bw, B.bh); } }
+  const B2 = G.boards[1];
+  for (const B of G.boards) { paintBoard(X, B, r, ROAD.meadow); plazaStone(X, B, r); lanterns(X, B, false); if (!B.me) { X.fillStyle = 'rgba(16,24,48,.16)'; X.fillRect(B.x0, B.y0, B.bw, B.bh); } }
   // bushes + trees where there is grass to spare
-  const zones = [];
-  if (B2) zones.push([0, LY.TB, W, B2.y0 - LY.TB - 2]);
-  for (const [zx, zy, zw, zh] of zones) {
-    if (zh < 8) continue;
-    for (let i = 0; i < zw / 38; i++) { const x = zx + 8 + r() * (zw - 16), y = zy + zh * (0.35 + r() * 0.5); bush(X, x, y, 5 + r() * 4 | 0, r); }
-  }
+  if (B2) { const zy = LY.TB, zh = B2.y0 - LY.TB - 2; if (zh >= 8) for (let i = 0; i < W / 38; i++) bush(X, 8 + r() * (W - 16), zy + zh * (0.35 + r() * 0.5), 5 + r() * 4 | 0, r); }
   tree(X, -6, LY.TB + 4, 20, r); tree(X, W + 6, LY.TB + 8, 22, r);
   const sideL = (W - LY.bw) / 2;
   if (sideL >= 14) for (const B of G.boards) { for (let y = B.y0 + 20; y < B.y0 + B.bh - 10; y += 34) { bush(X, sideL / 2, y, Math.min(8, sideL / 2 - 1), r); bush(X, W - sideL / 2, y + 12, Math.min(8, sideL / 2 - 1), r); } }
+  return c;
 }
+function paintSnow() {
+  const c = mkCanvas(W, H), X = c.getContext('2d'), r = rnd(23);
+  noiseGround(X, [[166, 186, 216], [186, 204, 230], [206, 220, 239], [225, 235, 247], [242, 247, 252]], W, H);
+  // drifts with a blue underside, sparkles, dry grass poking through, rocks with snow caps, a trail of paw prints
+  for (let i = 0; i < W * H / 2600; i++) { const x = r() * W, y = r() * H, rx = 6 + r() * 12 | 0; ell(X, x, y + 1, rx, 2, '#a9bddc'); ell(X, x, y, rx, 2, '#f6f9fd'); P(x - rx * 0.4, y - 1, rx * 0.6 | 0, 1, '#ffffff', X); }
+  for (let i = 0; i < W * H / 420; i++) { const x = r() * W | 0, y = r() * H | 0; P(x, y, 1, 1, '#ffffff', X); if (r() < 0.5) P(x + 1, y, 1, 1, '#cfeeff', X); }
+  for (let i = 0; i < W * H / 1500; i++) { const x = r() * W | 0, y = r() * H | 0; P(x, y, 1, 2, '#a88f62', X); P(x + 2, y + 1, 1, 2, '#bea676', X); P(x, y - 1, 1, 1, '#d8c79a', X); P(x - 1, y + 2, 5, 1, '#b4c6e0', X); }
+  for (let i = 0; i < W * H / 3200; i++) { const x = r() * W | 0, y = r() * H | 0, w = 4 + (r() * 4 | 0); P(x, y + 1, w, 3, '#5d6678', X); P(x + 1, y + 1, w - 2, 1, '#848ea2', X); P(x, y + 4, w, 1, '#8fa2c2', X); P(x - 1, y, w + 1, 2, '#ffffff', X); P(x, y - 1, w - 1, 1, '#f2f7fd', X); }
+  for (let k = 0, x = 8, y = LY.TB + 14; k < 18; k++) { x += 11 + r() * 4; y += Math.sin(k * 0.8) * 2; P(x, y + (k % 2) * 3, 2, 2, '#9fb2d2', X); P(x + 1, y + (k % 2) * 3 - 1, 1, 1, '#b8c8e2', X); }
+  // frozen lake between the boards
+  const rb = riverBand();
+  if (rb) {
+    const [ry0, ry1] = rb;
+    for (let y = ry0; y < ry1; y++) { const t = (y - ry0) / (ry1 - ry0); P(0, y, W, 1, t < 0.2 ? '#d6f0fb' : t > 0.78 ? '#9ccfe8' : '#b8e1f3', X); }
+    for (let i = 0; i < W / 30; i++) { let x = r() * W, y = ry0 + 3 + r() * (ry1 - ry0 - 6); for (let k = 0; k < 4; k++) { const nx = x + 3 + r() * 7, ny = clamp(y + (r() - 0.5) * 6, ry0 + 2, ry1 - 2); pline(X, x, y, nx, ny, '#7fb8d8'); pline(X, x, y - 1, nx, ny - 1, '#effaff'); x = nx; y = ny; } }
+    for (let i = 0; i < W / 16; i++) { const x = r() * W | 0, y = ry0 + 4 + r() * (ry1 - ry0 - 8) | 0; pline(X, x, y, x + 4, y - 4, '#f4fcff'); }
+    for (let i = 0; i < W / 120; i++) { const x = 20 + r() * (W - 40), y = ry0 + (ry1 - ry0) * (0.35 + r() * 0.3), rx = 7 + r() * 6 | 0; ell(X, x, y, rx + 1, 4, '#eefaff'); ell(X, x, y, rx, 3, '#2f6c9c'); P(x - rx + 2, y - 1, rx, 1, '#4f8cbc', X); }
+    for (let x = 0; x < W; x++) { const a = 2 + Math.round(Math.sin(x * 0.17) * 1.2 + NOISE(x, 0, 7, 5) * 2); P(x, ry0 - 3, 1, a + 1, '#ffffff', X); P(x, ry0 - 3 + a + 1, 1, 1, '#a6c0de', X); const b = 2 + Math.round(Math.cos(x * 0.13) * 1.2 + NOISE(x, 9, 7, 6) * 2); P(x, ry1 - b + 2, 1, b + 1, '#f6f9fd', X); P(x, ry1 - b + 1, 1, 1, '#ffffff', X); }
+  }
+  const B2 = G.boards[1];
+  for (const B of G.boards) { paintBoard(X, B, r, ROAD.snow); plazaWood(X, B, r); lanterns(X, B, true); if (!B.me) { X.fillStyle = 'rgba(30,40,80,.12)'; X.fillRect(B.x0, B.y0, B.bw, B.bh); } }
+  // snowy pines and bushes where there is room
+  if (B2) { const zy = LY.TB, zh = B2.y0 - LY.TB - 2; if (zh >= 8) for (let i = 0; i < W / 34; i++) { const x = 10 + r() * (W - 20), y = zy + zh * (0.3 + r() * 0.55); if (r() < 0.45) pine(X, x, y + 6, 6 + r() * 3 | 0); else snowBush(X, x, y, 4 + r() * 3 | 0, r); } }
+  pine(X, 2, LY.TB + 30, 13); pine(X, W - 3, LY.TB + 34, 14); pine(X, 16, LY.TB + 36, 9); pine(X, W - 18, LY.TB + 38, 8);
+  const sideL = (W - LY.bw) / 2;
+  if (sideL >= 14) for (const B of G.boards) { for (let y = B.y0 + 30; y < B.y0 + B.bh; y += 40) { pine(X, sideL / 2, y, Math.min(9, sideL / 2 - 2)); pine(X, W - sideL / 2, y + 16, Math.min(9, sideL / 2 - 2)); } }
+  return c;
+}
+function pine(X, x, y, s) { // y = ground line under the trunk
+  ell(X, x, y + 1, s + 2, 2, '#9fb3d4');
+  P(x - 1, y - s * 0.6, 3, s * 0.6 + 1, '#4a2e1c', X); P(x - 1, y - s * 0.6, 1, s * 0.6, '#6e4628', X);
+  for (let t = 0; t < 3; t++) {
+    const ty = y - s * 0.55 - t * s * 0.62, hw = s * (1 - t * 0.24), hh = s * 0.85;
+    for (let j = 0; j <= hh; j++) { const w = Math.round(hw * j / hh); P(x - w - 1, ty - hh + j, w * 2 + 3, 1, '#0e2a22', X); }
+    for (let j = 0; j <= hh; j++) { const w = Math.round(hw * j / hh); P(x - w, ty - hh + j, w * 2 + 1, 1, j > hh * 0.6 ? '#1f5640' : '#2c6c50', X); P(x - w, ty - hh + j, Math.max(1, w * 0.6 | 0), 1, '#3e8a63', X); }
+    for (let j = 0; j <= hh * 0.45; j++) { const w = Math.round(hw * j / hh); P(x - w, ty - hh + j, w * 2 + 1, 1, '#ffffff', X); }
+    P(x - hw * 0.7, ty - 1, hw * 1.4 | 0, 1, '#eef5fc', X);
+  }
+}
+function snowBush(X, x, y, s, r) {
+  ell(X, x, y + s * 0.7, s * 1.6, 2, '#9fb3d4');
+  disc(X, x, y, s + 1, '#0e2a22'); disc(X, x - s * 0.8, y + 1, s * 0.7 + 1 | 0, '#0e2a22');
+  disc(X, x, y, s, '#2a6248'); disc(X, x - s * 0.8, y + 1, s * 0.7 | 0, '#245a42');
+  disc(X, x - 1, y - s * 0.45, Math.max(1, s * 0.7 | 0), '#ffffff', 0.55); P(x - s * 0.5, y - s * 0.2, s, 1, '#e2edf8', X);
+  if (r() < 0.6) { P(x + s * 0.3, y + 1, 1, 1, '#e8364f', X); P(x - s * 0.2, y + 2, 1, 1, '#e8364f', X); }
+}
+const ROAD = {
+  meadow: { shadow: '#24521f', edge: '#8c6a42', grout: '#a07c4e', st: ['#e3c28c', '#d9b47c', '#cfa86f', '#e8cb98', '#d2ac74'], hi: '#f3dcae', hi2: '#efd3a0', lo: '#b08a58', spot: '#b8925e', b1: '#5c4226', b2: '#4a341c', under: '#3c5a2a' },
+  snow: { shadow: '#8fa3c4', edge: '#4e5870', grout: '#5f6a7e', st: ['#9aa7bb', '#a7b3c6', '#8e9bb0', '#b3bed0', '#a0acc0'], hi: '#d2dbe7', hi2: '#c3cede', lo: '#717d92', spot: '#7d889c', b1: '#3c4456', b2: '#2e3546', under: '#8196b8', snow: 1 },
+};
 function bush(X, x, y, s, r) {
   const parts = [[0, 0, s], [-s * 0.8, s * 0.25, s * 0.7], [s * 0.8, s * 0.3, s * 0.65]];
   ell(X, x, y + s * 0.8, s * 1.7, s * 0.45, '#2a5a28');
@@ -176,27 +226,34 @@ function tree(X, x, y, s, r) {
   for (const [dx, dy, rr] of parts) disc(X, x + dx - 2, y + dy - 2, Math.round(rr * 0.68), '#3f9440');
   for (const [dx, dy, rr] of parts) disc(X, x + dx - 3, y + dy - 3, Math.round(rr * 0.32), '#66bb55');
 }
-function paintBoard(X, B, r) {
-  const { x0, y0, bw, bh, gx, gy, gw, gh, cw, ch } = B;
-  P(x0 + 2, y0 + 4, bw, bh, '#24521f', X);                                     // drop shadow on the grass
-  P(x0, y0, bw, bh, '#8c6a42', X);
+function paintBoard(X, B, r, S) {
+  const { x0, y0, bw, bh, gx, gy, gw, gh } = B;
+  P(x0 + 2, y0 + 4, bw, bh, S.shadow, X);                                     // drop shadow on the ground
+  P(x0, y0, bw, bh, S.edge, X);
   X.save(); X.beginPath(); X.rect(x0 + 1, y0 + 1, bw - 2, bh - 2); X.rect(gx - 4, gy - 4, gw + 8, gh + 8); X.clip('evenodd');
-  P(x0 + 1, y0 + 1, bw - 2, bh - 2, '#a07c4e', X);                               // grout
-  const ST = ['#e3c28c', '#d9b47c', '#cfa86f', '#e8cb98', '#d2ac74'];
+  P(x0 + 1, y0 + 1, bw - 2, bh - 2, S.grout, X);
   for (let y = y0 + 1, row = 0; y < y0 + bh; y += 7, row++) {
     let x = x0 + 1 - (row % 2 ? 5 : 0);
     while (x < x0 + bw) {
-      const w = 7 + (r() * 4 | 0), c = ST[r() * ST.length | 0];
+      const w = 7 + (r() * 4 | 0), c = S.st[r() * S.st.length | 0];
       P(x + 1, y, w - 2, 6, c, X); P(x, y + 1, w, 4, c, X);
-      P(x + 1, y, w - 2, 1, '#f3dcae', X); P(x, y + 1, 1, 3, '#efd3a0', X);
-      P(x + 1, y + 5, w - 2, 1, '#b08a58', X); if (r() < 0.12) P(x + 2 + (r() * (w - 4) | 0), y + 2, 2, 1, '#b8925e', X);
+      P(x + 1, y, w - 2, 1, S.hi, X); P(x, y + 1, 1, 3, S.hi2, X);
+      P(x + 1, y + 5, w - 2, 1, S.lo, X); if (r() < 0.12) P(x + 2 + (r() * (w - 4) | 0), y + 2, 2, 1, S.spot, X);
+      if (S.snow && r() < 0.28) { P(x + 1, y, w - 2, 1, '#ffffff', X); P(x + 2, y + 1, Math.max(1, w - 5), 1, '#eef4fb', X); }
       x += w + 1;
     }
   }
+  if (S.snow) { // drifts piled along both edges of the road
+    const pile = (x, y, dir) => { const a = 1 + Math.round(NOISE(x * 3 + y, y, 5, 4) * 3); P(x, dir > 0 ? y : y - a + 1, 1, a, '#ffffff', X); P(x, dir > 0 ? y + a : y - a, 1, 1, '#c7d6ea', X); };
+    for (let x = x0 + 1; x < x0 + bw - 1; x++) { pile(x, y0 + 1, 1); pile(x, y0 + bh - 2, -1); if (x >= gx - 4 && x < gx + gw + 4) { pile(x, gy - 5, -1); pile(x, gy + gh + 4, 1); } }
+    for (let y = y0 + 1; y < y0 + bh - 1; y++) { const a = 1 + Math.round(NOISE(y, 3, 5, 8) * 2); P(x0 + 1, y, a, 1, '#ffffff', X); P(x0 + bw - 1 - a, y, a, 1, '#f2f7fd', X); if (y >= gy - 4 && y < gy + gh + 4) { P(gx - 4 - a, y, a, 1, '#ffffff', X); P(gx + gw + 4, y, a, 1, '#f2f7fd', X); } }
+  }
   X.restore();
-  P(x0, y0, bw, 1, '#5c4226', X); P(x0, y0 + bh - 1, bw, 1, '#4a341c', X); P(x0, y0, 1, bh, '#5c4226', X); P(x0 + bw - 1, y0, 1, bh, '#4a341c', X);
-  P(x0 + 1, y0 + bh, bw - 1, 2, '#3c5a2a', X);
-  // raised plaza with the 18 slabs
+  P(x0, y0, bw, 1, S.b1, X); P(x0, y0 + bh - 1, bw, 1, S.b2, X); P(x0, y0, 1, bh, S.b1, X); P(x0 + bw - 1, y0, 1, bh, S.b2, X);
+  P(x0 + 1, y0 + bh, bw - 1, 2, S.under, X);
+}
+function plazaStone(X, B, r) { // raised stone plaza with the 18 slabs (map 1)
+  const { gx, gy, gw, gh, cw, ch } = B;
   P(gx - 4, gy - 4, gw + 8, gh + 8, '#39434f', X);
   P(gx - 3, gy - 3, gw + 6, gh + 5, '#5d6b78', X);
   P(gx - 3, gy - 3, gw + 6, 1, '#93a2ae', X);
@@ -212,10 +269,34 @@ function paintBoard(X, B, r) {
     if (r() < 0.5) { P(x + 1, y + h - 4, 3, 1, '#7d9a63', X); P(x + 1, y + h - 5, 1, 1, '#93b874', X); }
     if (r() < 0.35) { P(x + w - 4, y + 1, 3, 1, '#7d9a63', X); }
   }
-  // corner lanterns
+}
+function plazaWood(X, B, r) { // raised wooden deck with snow in the corners (map 2)
+  const { gx, gy, gw, gh, cw, ch } = B;
+  P(gx - 4, gy - 4, gw + 8, gh + 8, '#2c1a10', X);
+  P(gx - 3, gy - 3, gw + 6, gh + 5, '#5b3a22', X);
+  P(gx - 3, gy - 3, gw + 6, 1, '#8a5c38', X);
+  P(gx - 3, gy + gh + 2, gw + 6, 2, '#24140c', X);
+  for (let i = 0; i < 18; i++) {
+    const c = i % 6, rr = (i / 6) | 0, x = gx + c * cw + 1, y = gy + rr * ch + 1, w = cw - 2, h = ch - 2;
+    P(x, y, w, h, '#3a2416', X);
+    for (let py = y + 1, k = 0; py < y + h - 1; py += 6, k++) {
+      const ph = Math.min(5, y + h - 1 - py), base = ['#a06a40', '#9a643c', '#a87248', '#94603a'][(k + i) % 4];
+      P(x + 1, py, w - 2, ph, base, X); P(x + 1, py, w - 2, 1, '#c08858', X); if (ph >= 4) P(x + 1, py + ph - 1, w - 2, 1, '#7a4a2a', X);
+      if (r() < 0.6) { const kx = x + 3 + r() * (w - 8); P(kx, py + 2, 3, 1, '#83522e', X); }
+      P(x + 3, py + 2, 1, 1, '#4a2a18', X); P(x + w - 4, py + 2, 1, 1, '#4a2a18', X);
+    }
+    P(x + 1, y + h - 3, w - 2, 2, '#6e4428', X);
+    // snow dust: a corner drift and a few flakes
+    const sc = r() < 0.5 ? x + 1 : x + w - 8; P(sc, y + 1, 7, 1, '#ffffff', X); P(sc + 1, y + 2, 5, 1, '#eef4fb', X); P(sc + 2, y + 3, 3, 1, '#d6e2f0', X);
+    for (let k = 0; k < 3; k++) P(x + 3 + r() * (w - 6), y + 3 + r() * (h - 8), 1, 1, '#f4f8fc', X);
+  }
+}
+function lanterns(X, B, snow) {
+  const { x0, y0, bw, bh } = B;
   for (const [lx, ly] of [[x0 + 3, y0 + 3], [x0 + bw - 9, y0 + 3], [x0 + 3, y0 + bh - 13], [x0 + bw - 9, y0 + bh - 13]]) {
     P(lx, ly + 2, 6, 9, '#2a2a34', X); P(lx + 1, ly + 3, 4, 7, '#6f7484', X); P(lx + 1, ly + 3, 4, 1, '#a9aebb', X);
-    P(lx + 2, ly + 5, 2, 3, '#ffd96a', X); P(lx - 1, ly + 1, 8, 2, '#2a2a34', X); P(lx, ly + 1, 6, 1, '#8b90a0', X);
+    P(lx + 2, ly + 5, 2, 3, snow ? '#ffb84a' : '#ffd96a', X); P(lx - 1, ly + 1, 8, 2, '#2a2a34', X); P(lx, ly + 1, 6, 1, '#8b90a0', X);
+    if (snow) { P(lx - 1, ly, 8, 1, '#ffffff', X); P(lx, ly - 1, 6, 1, '#ffffff', X); P(lx + 2, ly + 5, 1, 1, '#fff0b0', X); }
   }
 }
 
@@ -236,13 +317,13 @@ function frame(now) {
 }
 function toTitle() { // a demo battle runs behind the title: the bot plays both boards
   UI.scr = 'title'; UI.paused = false; UI.panel = null; UI.sel = null; UI.banners = []; UI.cut = null;
-  newGame({ L: LY, seed: 11, auto: true }); regeom(LY); paintBG();
+  newGame({ L: LY, seed: 11, auto: true, map: UI.map }); regeom(LY); paintBG();
   for (const B of G.boards) { B.coins = 900; B.stones = 6; for (const k of ['rabbit', 'fox', 'otter', 'owl', 'deer', 'eagle', 'snowleopard', 'bear', 'shark']) addUnit(B, k); }
   addUnit(G.boards[0], 'dragon'); addUnit(G.boards[1], 'phoenix');
   G.waveT = 1; G.demo = true;
 }
 function startGame(opt = {}) {
-  newGame(Object.assign({ L: LY, auto: Q.get('auto') === '1', seed: Q.get('seed') != null ? +Q.get('seed') : undefined }, opt));
+  newGame(Object.assign({ L: LY, auto: Q.get('auto') === '1', seed: Q.get('seed') != null ? +Q.get('seed') : undefined, map: UI.map }, opt));
   regeom(LY); paintBG();
   UI.scr = 'game'; UI.panel = null; UI.sel = null; UI.banners = []; UI.cut = null; UI.feed = null; UI.paused = false; UI.overT = 0; UI.tip = 1;
   banner('เตรียมพร้อม!', 'อัญเชิญสัตว์ก่อนมอนสเตอร์มา', '#ffd96a', 2.2);
@@ -313,15 +394,22 @@ function turnCard() { // phones held sideways: this game is played upright
 }
 function layer() { g.drawImage(lo, 0, 0, W * N, H * N); flushText(); TQ.length = 0; lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, W, H); }
 function ambient() {
-  // drifting petals / fireflies
-  const r = rnd(3);
-  for (let i = 0; i < 18; i++) {
+  const r = rnd(3), snow = MAP.id === 'snow', A = G.boards[0], B2 = G.boards[1];
+  if (snow) {
+    for (let i = 0; i < 70; i++) { // falling snow, two sizes, swaying
+      const sp = 10 + r() * 16, ph = r() * 6.3, x = ((r() * W + Math.sin(VT * 0.9 + ph) * 8 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5, y = (r() * H + VT * sp) % H;
+      if (i % 4 === 0) { P(x, y, 2, 2, '#ffffff'); } else P(x, y, 1, 1, i % 3 ? '#ffffff' : '#dbeeff');
+    }
+    for (const B of G.boards) for (const [lx, ly] of [[B.x0 + 3, B.y0 + 3], [B.x0 + B.bw - 9, B.y0 + 3], [B.x0 + 3, B.y0 + B.bh - 13], [B.x0 + B.bw - 9, B.y0 + B.bh - 13]]) {
+      const f = 0.12 + 0.05 * Math.sin(VT * 7 + lx * 0.3); disc(lg, lx + 3, ly + 6, 8, 'rgba(255,190,90,' + f.toFixed(3) + ')', 0.8); if (Math.sin(VT * 11 + ly) > 0.6) P(lx + 2, ly + 5, 2, 1, '#fff0b0');
+    }
+  } else for (let i = 0; i < 18; i++) { // drifting petals / fireflies
     const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.6 + Math.sin(VT * 1.3 + i) * 6) % H);
     if (i % 3 === 0) { if (((VT * 2 + i) | 0) % 3) P(x, y, 1, 1, '#fff8b0'); } else P(x, y, 2, 1, i % 2 ? '#ffc0d8' : '#ffe6f0');
   }
-  // river glints
-  const A = G.boards[0], B2 = G.boards[1];
-  if (A && B2) { const ry0 = B2.y0 + B2.bh + 7, ry1 = A.y0 - 7; if (ry1 - ry0 >= 16) for (let i = 0; i < 14; i++) { const x = (r() * W + VT * 12 * (i % 2 ? 1 : 0.6)) % W, y = ry0 + 3 + r() * (ry1 - ry0 - 6); if ((VT * 3 + i) % 2 > 0.6) P(x, y, 2 + (i % 3), 1, '#c9ecff'); } }
+  // river / ice glints
+  const rb = riverBand();
+  if (rb) { const [ry0, ry1] = rb; for (let i = 0; i < 14; i++) { const x = (r() * W + VT * (snow ? 3 : 12) * (i % 2 ? 1 : 0.6)) % W, y = ry0 + 3 + r() * (ry1 - ry0 - 6); if ((VT * 3 + i) % 2 > 0.6) { if (snow) { P(x, y, 1, 1, '#ffffff'); P(x - 1, y, 3, 1, 'rgba(255,255,255,.6)'); } else P(x, y, 2 + (i % 3), 1, '#c9ecff'); } } }
 }
 function drawBoard(B) {
   const t = VT;
@@ -379,7 +467,7 @@ function drawUnit(B, u) {
   if (Math.abs(u.x - u.dx) < 0.5) u.dx = u.x; if (Math.abs(u.y - u.dy) < 0.5) u.dy = u.y;
   if (UI.drag && UI.drag.on && B.me && UI.drag.from === u.cell && !u.ghost) return;
   const U = PACK.units[u.k], x = Math.round(u.dx), y = Math.round(u.dy);
-  ell(lg, x, y + 1, 11, 3, 'rgba(10,20,30,.38)');
+  ell(lg, x, y + 1, 11, 3, SHADOW());
   let f;
   if (u.an >= 0) { const af = U.f.filter(n => n >= 4); f = af[Math.min(af.length - 1, Math.floor(u.an / u.anDur * af.length))]; }
   else { const id = U.f.filter(n => n <= 3); const seq = id.length >= 3 ? [id[0], id[1], id[2], id[1]] : id; f = seq[Math.floor(VT * 5 + u.id * 0.7) % seq.length]; }
@@ -404,7 +492,7 @@ function drawMob(B, m) {
   if (m.dead) { row = 1; f = Math.min(S.n - 1, Math.floor(m.dy / 0.6 * S.n)); }
   else f = m.stun > 0 ? 0 : Math.floor(m.at * (m.slowT > 0 ? 5 : 9)) % S.n;
   const sx = f * S.w, sy = row * S.h;
-  if (!m.dead) ell(lg, x, y + 1, Math.max(5, Math.round(S.hgt * 0.32)), Math.max(2, Math.round(S.hgt * 0.09)), 'rgba(10,20,30,.38)');
+  if (!m.dead) ell(lg, x, y + 1, Math.max(5, Math.round(S.hgt * 0.32)), Math.max(2, Math.round(S.hgt * 0.09)), SHADOW());
   if (m.boss && !m.dead) { const a = 0.5 + 0.5 * Math.sin(VT * 5); ring(lg, x, y + 1, 26, a > 0.5 ? '#ff3b4b' : '#a01830', 2, 9); }
   lg.save();
   if (m.dead) lg.globalAlpha = Math.max(0, 1 - Math.max(0, m.dy - 0.35) / 0.25);
@@ -691,16 +779,25 @@ function drawBanners() {
 }
 
 // ---------- title / end screens ----------
+const THUMB = {};
+function thumb(i, w, h) { // a 1:1 crop of that map's painted scene (corner of our board + the lake)
+  const key = i + ':' + W + 'x' + H + ':' + w + 'x' + h; if (THUMB[key]) return THUMB[key];
+  const keep = MAP, keepBg = bgc; MAP = MAPS[i]; const full = paintBG(); MAP = keep; bgc = keepBg;
+  const A = G.boards[0], c = mkCanvas(w, h); c.getContext('2d').drawImage(full, A.x0 - 4, A.y0 - h + 34, w, h, 0, 0, w, h);
+  return (THUMB[key] = c);
+}
 function title() {
   P(0, 0, W, H, 'rgba(8,10,22,.5)');
-  const cy = Math.round(H * 0.2);
-  panel(14, cy - 54, W - 28, 112);
-  T('ศึกสัตว์นำโชค', W / 2, cy - 14, 34, '#ffd84a', 'center', 800, 0.3, '#4a1606');
-  T('อัญเชิญ · รวมร่าง · ผสมสูตรเทพ · ป้องกันฝูงมอนสเตอร์', W / 2, cy + 22, 10, '#ffe9c0', 'center', 600, 0.28);
-  T('LUCKY BEASTS', W / 2, cy + 40, 9, '#9fb0ff', 'center', 800, 0.25);
+  const C = 104 + 74 + 16 + 12 + 108 + 12 + 105 + 14 + 52;            // content height: title, parade, label, maps, rules, play
+  let y = Math.max(LY.TB - 30, Math.round((H - C) * 0.42));
+  panel(14, y, W - 28, 104);
+  T('ศึกสัตว์นำโชค', W / 2, y + 38, 34, '#ffd84a', 'center', 800, 0.3, '#4a1606');
+  T('อัญเชิญ · รวมร่าง · ผสมสูตรเทพ · ป้องกันฝูงมอนสเตอร์', W / 2, y + 72, 10, '#ffe9c0', 'center', 600, 0.28);
+  T('LUCKY BEASTS', W / 2, y + 89, 9, '#9fb0ff', 'center', 800, 0.25);
+  y += 104 + 70;
   // the mythics in a row, playing their moves
-  const ks = MYTHICS, sp = Math.min(62, (W - 20) / ks.length), y = Math.round(H * 0.47);
-  P(0, y - 58, W, 84, 'rgba(255,84,112,.08)');
+  const ks = MYTHICS, sp = Math.min(62, (W - 20) / ks.length);
+  P(0, y - 56, W, 76, 'rgba(255,84,112,.08)');
   ks.forEach((k, i) => {
     const U = PACK.units[k], x = Math.round(W / 2 + (i - (ks.length - 1) / 2) * sp);
     ell(lg, x, y + 3, 20, 5, TIERS[4].dk); ell(lg, x, y + 2, 16, 3, TIERS[4].col);
@@ -709,13 +806,24 @@ function title() {
     const sx = ((f - 1) % 4) * 112, sy2 = ((f - 1) >> 2) * 76;
     lg.drawImage(IMG['u_' + k], sx, sy2, 112, 76, x - U.fx, y - U.fy, 112, 76);
   });
-  T('ยูนิตขั้นเทพ 6 ตัว · ทั้งหมด 26 ตัว 5 ขั้น', W / 2, y + 18, 9, '#ffc1cc', 'center', 600, 0.25);
+  T('ยูนิตขั้นเทพ 6 ตัว · ทั้งหมด 26 ตัว 5 ขั้น', W / 2, y + 16, 9, '#ffc1cc', 'center', 600, 0.25);
+  y += 16 + 12;
+  // map cards
+  const cw = Math.floor((W - 36) / 2);
+  MAPS.forEach((m, i) => {
+    const x = 14 + i * (cw + 8), on = UI.map === i;
+    const b = btn('map' + i, x, y, cw, 108, on ? 'gold' : 'dark', () => { if (UI.map !== i) { UI.map = i; localStorage.setItem('lpx_map', String(i)); sfx('click'); toTitle(); } }, true, 3);
+    const tw = cw - 12, th = 56; P(b.x + 5, b.y + 5, tw + 2, th + 2, '#07080f'); lg.drawImage(thumb(i, tw, th), b.x + 6, b.y + 6);
+    T('แมพ ' + (i + 1) + ' · ' + m.th, b.x + b.w / 2, b.y + th + 19, 13, '#ffffff', 'center', 800, 0.3, on ? '#4a2508' : '#07080f');
+    T(m.sub, b.x + b.w / 2, b.y + th + 36, 9, on ? '#fff3c0' : '#c9d2ff', 'center', 700, 0.25, on ? '#4a2508' : '#07080f');
+    if (on) { disc(lg, b.x + b.w - 8, b.y + 8, 6, '#07080f'); disc(lg, b.x + b.w - 8, b.y + 8, 5, '#45c766'); icon('check', b.x + b.w - 11, b.y + 5); }
+  });
+  y += 108 + 12;
   const lines = ['แตะ อัญเชิญ เพื่อสุ่มเรียกสัตว์มาประจำช่อง', '3 ตัวเหมือนกันในช่องเดียว → รวมร่างเป็นขั้นสูงขึ้น', 'มีครบ 3 ตัวตามสูตร → ผสมเป็นขั้นเทพ มีท่าสุดยอด', 'อย่าให้มอนสเตอร์บนสนามถึง 100 ตัว · บอสทุก 10 คลื่น', 'รอด 30 คลื่น ล้มบอสสุดท้าย = ชนะ'];
-  const hy = Math.round(H * 0.58);
-  panel(14, hy, W - 28, 20 + lines.length * 17);
-  lines.forEach((s, i) => { P(26, hy + 15 + i * 17, 3, 3, '#ffd84a'); T(s, 36, hy + 17 + i * 17, 10, '#ffffff', 'left', 600, 0.25); });
-  const by = Math.min(H - 80, hy + 40 + lines.length * 17);
-  const b = btn('play', W / 2 - 100, by, 200, 52, 'gold', () => { sfx('click'); startGame(); }, true, 5);
+  panel(14, y, W - 28, 20 + lines.length * 17);
+  lines.forEach((s2, i) => { P(26, y + 15 + i * 17, 3, 3, '#ffd84a'); T(s2, 36, y + 17 + i * 17, 10, '#ffffff', 'left', 600, 0.25); });
+  y += 20 + lines.length * 17 + 14;
+  const b = btn('play', W / 2 - 100, Math.min(H - 60, y), 200, 52, 'gold', () => { sfx('click'); startGame(); }, true, 5);
   T('เริ่มเล่น', b.x + b.w / 2, b.y + b.h / 2, 22, '#ffffff', 'center', 800, 0.32, '#4a2508');
   const mb = btn('mute', W - 84, H - 40, 74, 28, 'dark', () => { MUTE = !MUTE; localStorage.setItem('lpx_mute', MUTE ? '1' : '0'); if (!MUTE) audio(); }, true, 2);
   T(MUTE ? 'เสียง: ปิด' : 'เสียง: เปิด', mb.x + mb.w / 2, mb.y + mb.h / 2, 10, '#fff');
@@ -726,6 +834,7 @@ function overScreen() {
   const w = W - 36, h = 330, x = 18, y = Math.round((H - h) / 2);
   panel(x, y, w, h, r.win ? 'ชนะแล้ว!' : 'พ่ายแพ้');
   if (r.win) for (let i = 0; i < 3; i++) drawFx({ fx: 'pvfx:explosions/firework-burst', x: x + w * (0.2 + 0.3 * i), y: y + 60, t: (VT + i * 0.4) % 1.5 });
+  T('แมพ ' + (MAPS.indexOf(MAP) + 1) + ' · ' + MAP.th, x + w / 2, y + 16, 9, '#c9d2ff', 'center', 600, 0.25);
   T(r.win ? 'ปกป้องได้ครบ ' + WAVES + ' คลื่น!' : r.why === 'boss' ? 'ปราบบอสไม่ทันเวลา' : 'มอนสเตอร์ล้นสนาม ' + LIMIT + ' ตัว', x + w / 2, y + 30, 13, r.win ? '#ffe14a' : '#ff9aa8');
   const mm = Math.floor(r.t / 60), ss = Math.floor(r.t % 60);
   const st = [['คลื่น', r.wave + '/' + WAVES], ['เวลา', mm + ':' + String(ss).padStart(2, '0')], ['ล้มมอน', A.kills], ['อัญเชิญ', G.stats.summons], ['เทพ', G.stats.mythics], ['สุดยอดวิชา', G.stats.ults]];
@@ -819,7 +928,7 @@ window.LPX = {
   toCss(x, y) { const r = cv.getBoundingClientRect(); return [r.left + x / W * r.width, r.top + y / H * r.height]; },
   ultNow() { for (const c of G.boards[0].cells) for (const u of c.us) if (u.d.ult) u.ult = 0.01; },
   wave(w) { G.wave = w - 1; G.waveT = 0.01; if (G.phase === 'prep') G.phase = 'wave'; },
-  summary() { const A = G.boards[0]; return { mode: G.mode, scr: UI.scr, wave: G.wave, phase: G.phase, count: count(A), coins: A.coins, stones: A.stones, pop: pop(A), cells: A.cells.map(c => c.k ? c.k + 'x' + c.us.length : ''), result: G.result, mons: A.mons.length, partner: count(G.boards[1]), boss: A.boss ? { hp: Math.round(A.boss.hp), mhp: A.boss.mhp, dead: A.boss.dead } : null }; },
+  summary() { const A = G.boards[0]; return { map: MAP.id, mode: G.mode, scr: UI.scr, wave: G.wave, phase: G.phase, count: count(A), coins: A.coins, stones: A.stones, pop: pop(A), cells: A.cells.map(c => c.k ? c.k + 'x' + c.us.length : ''), result: G.result, mons: A.mons.length, partner: count(G.boards[1]), boss: A.boss ? { k: A.boss.k, hp: Math.round(A.boss.hp), mhp: A.boss.mhp, dead: A.boss.dead } : null }; },
   sim: simRun,
 };
 boot().catch(e => { console.error(e); });

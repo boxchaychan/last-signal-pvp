@@ -1,5 +1,5 @@
 // Headless balance runs of luckypx.html (no browser): the bot plays our board and the partner's.
-//   node tools/qa/luckypx_sim.js [games 8] [seed0 1]
+//   node tools/qa/luckypx_sim.js [games 8] [seed0 1] [map 0 | 1]
 //   node tools/qa/luckypx_sim.js skills      (every unit's mana skill and ultimate fire without errors and do damage)
 // Prints one line a run (win, wave reached, summons, mythics made, top damage units) and the win rate.
 const fs = require('fs'), vm = require('vm'), path = require('path');
@@ -23,11 +23,11 @@ if (process.argv[2] === 'skills') { // every unit: three copies (one mythic) at 
   for (const r of out) { const okk = !r.err && r.dmg > 0 && (!r.needM || r.skills > 0) && (!r.needU || r.ults > 0); if (!okk) bad++; console.log((okk ? 'ok   ' : 'FAIL ') + r.k.padEnd(12) + ' tier ' + r.tier + ' dmg ' + r.dmg + ' skills ' + r.skills + ' ults ' + r.ults + (r.err ? ' ERR ' + r.err : '')); }
   console.log(bad ? 'SKILLS FAIL ' + bad : 'SKILLS OK'); process.exit(bad ? 1 : 0);
 }
-const n = +(process.argv[2] || 8), s0 = +(process.argv[3] || 1);
+const n = +(process.argv[2] || 8), s0 = +(process.argv[3] || 1), map = +(process.argv[4] || 0);
 let wins = 0, waves = 0;
 for (let i = 0; i < n; i++) {
   const t0 = Date.now();
-  const r = vm.runInContext('simRun({ seed: ' + (s0 + i) + ' })', ctx);
+  const r = vm.runInContext('simRun({ seed: ' + (s0 + i) + ', map: ' + map + ' })', ctx);
   wins += r.win ? 1 : 0; waves += r.wave;
   console.log((r.win ? 'WIN ' : 'LOSE') + ' wave ' + r.wave + (r.why ? ' (' + r.why + ')' : '') + ' t ' + r.t + 's summons ' + r.summons + ' legend ' + r.legend + ' mythic ' + r.mythic + ' enh ' + r.enh.join('/') + ' maxCount ' + r.maxC + '@w' + r.maxW + ' partnerDown ' + r.partnerDown + ' | ' + r.top.join(' ') + ' | ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
 }

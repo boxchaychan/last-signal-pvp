@@ -84,6 +84,15 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7);
     await click('pause', 150); await click('pm1', 400); await pg.evaluate(() => { LPX.G.auto = false; let n = 0; while (LPX.G.mode === 'play' && n++ < 200) LPX.fast(3); });
     s = await S(); ok(s.mode === 'over' && s.result && !s.result.win && s.result.why === 'count', 'no units -> lost at 100 (' + JSON.stringify(s.result) + ')');
     await pg.waitForTimeout(1800); await shot('20_lost');
+    // map 2 picked by tapping its card on the title
+    await click('home', 600); ok((await S()).scr === 'title', 'result -> home');
+    await click('map1', 900); await shot('24_title_map2'); ok(await pg.evaluate(() => LPX.UI.map === 1 && MAP.id === 'snow'), 'tap map 2 card -> snow valley chosen');
+    await click('play', 400); s = await S(); ok(s.scr === 'game' && await pg.evaluate(() => MAP.id === 'snow'), 'map 2 game starts');
+    await pg.evaluate(() => { LPX.G.auto = true; LPX.UI.speed = 1; LPX.fast(70); }); await pg.waitForTimeout(1200); await shot('25_map2_fight');
+    await pg.evaluate(() => { while (LPX.G.mode === 'play' && LPX.G.wave < 10) LPX.fast(1); LPX.fast(3); }); await pg.waitForTimeout(600); await shot('26_map2_boss');
+    s = await S(); const bk = await pg.evaluate(() => LPX.G.boards[0].boss && LPX.G.boards[0].boss.k);
+    ok(s.wave === 10 && bk === 'ice_golem_boss', 'map 2 boss 10 = ' + bk);
+    await pg.evaluate(() => { LPX.UI.map = 0; localStorage.setItem('lpx_map', '0'); });
     // other screens: small Android phone, a PC window, a phone held sideways
     for (const [name, vp] of [['21_small_phone', { viewport: { width: 360, height: 740 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }],
       ['22_pc', { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 }], ['23_sideways', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]]) {

@@ -56,7 +56,7 @@ function mkBoard(me) {
     down: false, spawnLeft: 0, spawnCD: 0, spawnInt: 0.5, eliteQ: null, boss: null, botT: 0, made: { mythic: 0, legend: 0 } };
 }
 function newGame(opt = {}) {
-  SEED = opt.seed != null ? opt.seed : (Date.now() & 0xffffff);
+  SEED = opt.seed != null ? opt.seed : (Date.now() & 0xffffff); MAP = MAPS[opt.map | 0] || MAPS[0];
   Object.assign(G, { mode: 'play', t: 0, wave: 0, waveT: PREP_T, waveDur: PREP_T, phase: 'prep', ev: [], q: [], result: null, uid: 1, auto: !!opt.auto, cut: null, flash: 0,
     stats: { summons: 0, merges: 0, mythics: 0, ults: 0, bossKills: 0 } });
   const A = mkBoard(true), B = mkBoard(false);
@@ -615,7 +615,7 @@ function botThink(B) {
 
 // ---------- headless run (balance) ----------
 function simRun(opt = {}) {
-  newGame({ seed: opt.seed || 1, auto: true });
+  newGame({ seed: opt.seed || 1, auto: true, map: opt.map | 0 });
   const dt = 1 / 30; let n = 0;
   let maxC = 0, maxW = 0; while (G.mode === 'play' && n < 30 * 60 * 25) { step(dt); n++; G.ev.length = 0; const c = count(G.boards[0]); if (c > maxC) { maxC = c; maxW = G.wave; } }
   const A = G.boards[0];
