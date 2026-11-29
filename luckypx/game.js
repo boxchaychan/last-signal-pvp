@@ -78,7 +78,7 @@ const ev = (t, B, o = {}) => { if (B.me || o.both) G.ev.push(Object.assign({ t, 
 
 function mkUnit(k) {
   const d = UD[k];
-  return { id: G.uid++, k, d, tier: d.tier, cd: R() * 0.4, an: -1, tgt: null, hitDone: false, mana: 0, ult: d.ult ? d.ult * 0.55 : 0, cnt: 0, stun: 0,
+  return { id: G.uid++, k, d, tier: d.tier, cd: R() * 0.4, an: -1, tgt: null, hitDone: false, mana: 0, ult: d.ult ? d.ult * 0.55 : 0, cnt: 0, stun: 0, vAn: -1,
     haste: 0, mir: 0, frenzy: 0, chan: 0, chanT: 0, t1: R() * 2, face: 1, sp: 0.35, bf: { as: 1, dm: 1, crit: 0, mana: 1 }, dx: null, dy: null };
 }
 function addUnit(B, k, prefer) {
@@ -302,6 +302,7 @@ function unitDmg(B, u) { return BASE_DMG[u.tier] * u.d.dm * enhMul(B, u.tier) * 
 function unitStep(B, u, dt) {
   if (u.sp > 0) u.sp -= dt;
   if (u.castT > 0) u.castT -= dt;
+  if (u.vAn >= 0) { u.vAn += dt; if (u.vAn > 0.5 || u.an >= 0) u.vAn = -1; }
   if (u.haste > 0) u.haste -= dt;
   if (u.stun > 0) { u.stun -= dt; return; }
   const d = u.d; u.cd -= dt;
@@ -366,7 +367,25 @@ function doHit(B, u) {
 function addMana(B, u) {
   if (u.ghost || !u.d.sk.some(s => s.t === 'M')) return;
   u.mana += 10 * u.bf.mana;
-  if (u.mana >= 100) { u.mana = 0; castM(B, u); }
+  if (u.mana >= 100) { u.mana = 0; if (u.tier >= 2) startSkill(B, u); else castM(B, u); }
+}
+// owner 2026-11-29 "อยากให้เห็นมันออกจากตัวละคร": epic and up charge on the character first; skills aimed at a monster fly out of
+// the character as an orb and go off where it lands, skills round the character go off after the charge
+const LAUNCH = new Set(['eagle', 'snowleopard', 'crab', 'shark', 'bear', 'rhino', 'fennec', 'whitetiger']);
+function skillTarget(B, u) {
+  if (u.k === 'eagle') return densest(inRange(B, u, u.d.rg)) || pickTarget(B, u);
+  if (u.k === 'snowleopard' || u.k === 'crab') return strongest(B, u) || pickTarget(B, u);
+  return pickTarget(B, u);
+}
+function startSkill(B, u) {
+  const t = skillTarget(B, u);
+  if (!t && !['deer', 'mantis', 'monkey'].includes(u.k)) { u.mana = 90; return; }
+  powerUp(u, 0.75); u.skHint = t || null;
+  if (LAUNCH.has(u.k) && t) {
+    const ok = d2(u, t) > 18 * 18;
+    if (ok) { B.shots.push({ x: u.x + u.face * 8, y: u.y - 26, m: t, tx: t.x, ty: t.y - 12, pj: 'skillorb', u, spd: 230, skill: 1, t: -0.22, sx0: u.x, sy0: u.y - 26 }); return; }
+  }
+  later(B, 0.3, () => castM(B, u));
 }
 function hitOne(B, u, m, primary) {
   const r = roll(B, u, m);
@@ -444,6 +463,7 @@ function shotStep(B, dt) {
       if (k >= 1) { B.shots.splice(i, 1); lobLand(B, s); }
       continue;
     }
+    if (s.t < 0) continue;                                     // a skill orb charging in the hand
     const dx = s.tx - s.x, dy = s.ty - s.y, l = Math.hypot(dx, dy), mv = s.spd * dt;
     s.ang = Math.atan2(dy, dx);
     if (l <= mv + 2) { B.shots.splice(i, 1); shotLand(B, s); continue; }
@@ -453,6 +473,7 @@ function shotStep(B, dt) {
 }
 function shotLand(B, s) {
   const u = s.u, m = s.m;
+  if (s.skill) { u.skHint = m && !m.dead ? m : u.skHint; castM(B, u); return; }
   if (s.crow) { if (m && !m.dead) { hurt(B, m, s.dmg, u, { num: 1, col: '#d9b3ff' }); B.fx.push({ fx: 'pvfx:impacts/hit-spark', x: m.x, y: m.y - 10, t: 0 }); } return; }
   if (s.flame) { if (m && !m.dead) { hurt(B, m, s.dmg, u, { num: 1, col: '#9fdcff' }); burn(m, unitDmg(B, u) * 0.4, 3, u); if (s.conf) m.confT = Math.max(m.confT, m.boss ? 0.5 : 2); } return; }
   if (!m || m.dead) return;
@@ -509,11 +530,11 @@ function timers(B, u, dt) {
   if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
-  if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; castU(B, u); } else u.ult = 0.5; } }
+  if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
 }
-function powerUp(u, T) { u.castT = Math.max(u.castT || 0, T); u.castD = T; if (u.an < 0 && u.cd > 0.05) { u.an = 0; u.anDur = 0.5; u.hitAt = 0.25; u.hitDone = true; } }   // a skill: the character powers up (drawn by the view)
+function powerUp(u, T) { u.castT = Math.max(u.castT || 0, T); u.castD = T; if (u.an < 0) u.vAn = 0; }   // visual only: the view plays the attack frames, the unit's attacks are not held up   // a skill: the character powers up (drawn by the view)
 function castM(B, u) {
-  const d = u.d, dm = unitDmg(B, u), t = pickTarget(B, u);
+  const d = u.d, dm = unitDmg(B, u), hint = u.skHint && !u.skHint.dead ? u.skHint : null, t = hint || pickTarget(B, u); u.skHint = null;
   if (!t && !['deer', 'mantis'].includes(u.k)) { u.mana = 90; return; }
   const big = { num: 1, big: 1 };
   ev('skill', B, { u, n: d.sk.find(s => s.t === 'M').n }); if (B.me) G.stats.skills = (G.stats.skills || 0) + 1; powerUp(u, 0.7);
@@ -523,9 +544,9 @@ function castM(B, u) {
     case 'owl': { const s = densest(inRange(B, u, d.rg)) || t; pool(B, { kind: 'storm', x: s.x, y: s.y, r: 34, T: 3, dps: dm * 0.5, u }); B.fx.push({ fx: 'pvfx:arcane/magic-circle', x: s.x, y: s.y + 6, t: 0, dur: 3, loopFx: 1, sk: 'owl_storm' }); break; }
     case 'gecko': for (const m of near(B, t.x, t.y, 50)) { hurt(B, m, dm, u, big); poison(B, m, 3, u); } B.fx.push({ fx: 'pvfx:nature/acid-splash', x: t.x, y: t.y + 2, t: 0, sk: 'gecko_spray', dur: SKD }); break;
     case 'crow': { const ms = inRange(B, u, d.rg * 1.5); B.fx.push({ code: 'none', x: t.x, y: t.y + 2, t: 0, sk: 'crow_murder', dur: SKD }); for (let i = 0; i < 5 && ms.length; i++) { const m = pick(ms); B.shots.push({ x: u.x + (R() - 0.5) * 20, y: u.y - 30 - R() * 10, m, tx: m.x, ty: m.y - 10, pj: 'crow', u, spd: 200 + R() * 60, crow: 1, dmg: dm * 1.5, t: 0 }); } break; }
-    case 'eagle': { const s = densest(inRange(B, u, d.rg)) || t; for (const m of near(B, s.x, s.y, 36)) { hurt(B, m, dm * 2, u, big); cc(B, m, m.boss ? 0.5 : 1.5, 'freeze', true); } B.fx.push({ fx: 'pvfx:ice/blizzard', x: s.x, y: s.y + 4, t: 0, dur: 1.4, loopFx: 1, sk: 'eagle_blizzard' }); break; }
-    case 'snowleopard': { const s = strongest(B, u) || t; for (let i = 0; i < 6; i++) later(B, i * 0.1, () => { if (!s.dead) { const r = roll(B, u, s); hurt(B, s, r.d * 1.5, u, { num: 1, crit: r.crit, col: '#bff0ff' }); slashFx(B, u, s, i % 2); } }); B.fx.push({ fx: 'pvfx:ice/ice-spike', x: s.x, y: s.y + 4, t: 0, sk: 'snowleopard_pounce', dur: SKD }); break; }
-    case 'crab': { const s = strongest(B, u) || t; cc(B, s, 1, 'root', true); s.crack = 0.4; hurt(B, s, dm * 3, u, big); B.fx.push({ fx: 'pvfx:water/water-splash', x: s.x, y: s.y + 4, t: 0, sk: 'crab_pinch', dur: SKD }); break; }
+    case 'eagle': { const s = hint || densest(inRange(B, u, d.rg)) || t; for (const m of near(B, s.x, s.y, 36)) { hurt(B, m, dm * 2, u, big); cc(B, m, m.boss ? 0.5 : 1.5, 'freeze', true); } B.fx.push({ fx: 'pvfx:ice/blizzard', x: s.x, y: s.y + 4, t: 0, dur: 1.4, loopFx: 1, sk: 'eagle_blizzard' }); break; }
+    case 'snowleopard': { const s = hint || strongest(B, u) || t; for (let i = 0; i < 6; i++) later(B, i * 0.1, () => { if (!s.dead) { const r = roll(B, u, s); hurt(B, s, r.d * 1.5, u, { num: 1, crit: r.crit, col: '#bff0ff' }); slashFx(B, u, s, i % 2); } }); B.fx.push({ fx: 'pvfx:ice/ice-spike', x: s.x, y: s.y + 4, t: 0, sk: 'snowleopard_pounce', dur: SKD }); break; }
+    case 'crab': { const s = hint || strongest(B, u) || t; cc(B, s, 1, 'root', true); s.crack = 0.4; hurt(B, s, dm * 3, u, big); B.fx.push({ fx: 'pvfx:water/water-splash', x: s.x, y: s.y + 4, t: 0, sk: 'crab_pinch', dur: SKD }); break; }
     case 'mantis': u.mir = 10; B.fx.push({ fx: 'pvfx:melee/sword-combo', x: u.x + u.face * 10, y: u.y - 18, t: 0, flip: u.face < 0, sk: 'mantis_mirage', sky: 14, dur: SKD }); break;
     case 'panda': { const ms = inRange(B, u, d.rg); for (let i = 0; i < 3 && ms.length; i++) { const m = pick(ms); B.shots.push({ x: u.x, y: u.y - 24, sx: u.x, sy: u.y - 24, m, tx: m.x, ty: m.y - 4, pj: 'gourd', u, lob: true, T: 0.4 + i * 0.08, t: 0, mul: 1.5 }); } break; }
     case 'shark': { const ms = inRange(B, u, d.rg); for (const m of ms) { hurt(B, m, dm * 2, u, big); knock(m, 60); } for (const m of ms.slice(0, 3)) B.fx.push({ fx: 'pvfx:water/tidal-wave', x: m.x, y: m.y + 4, t: 0, flip: m.face > 0, sk: 'shark_wave', sks: 0.8, dur: SKD }); break; }

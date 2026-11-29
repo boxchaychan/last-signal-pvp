@@ -71,4 +71,7 @@ st = np.asarray(strip).astype(np.float32)
 for k in range(8):
     j = round(k * (NF - 1) / 7); bg[:, k * SZ:(k + 1) * SZ] = np.clip(bg[:, k * SZ:(k + 1) * SZ] + st[:, j * SZ:(j + 1) * SZ], 0, 255)
 Image.fromarray(bg.astype(np.uint8)).save(out + '/look.png')
-print(name, 'frames %d-%d of %d' % (a, b, len(fr)), '->', NF, 'x', SZ, '| EDGE-TOUCH in source' if edge else '| clean')
+touch = [int(k) for k, i in enumerate(idx) if (lambda q: q[:2].any() or q[-2:].any() or q[:, :2].any() or q[:, -2:].any())(lit[i])]
+spill = np.mean([(lit[i][:max(2, H // 10)].sum() + lit[i][-max(2, H // 10):].sum() + lit[i][:, :max(2, W // 10)].sum() + lit[i][:, -max(2, W // 10):].sum()) / max(1, lit[i].sum()) for i in idx if lit[i].sum() > 50] or [0])
+print(name, 'frames %d-%d of %d' % (a, b, len(fr)), '->', NF, 'x', SZ, '| frames touching the source edge: %d of %d, effect in the outer 10 %%: %.1f %%' % (len(touch), NF, spill * 100),
+      '(faded by the cutter; above ~15 %% redo it with the FRAME LOCK prompt)' if spill > 0.15 else '')

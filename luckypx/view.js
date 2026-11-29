@@ -531,6 +531,7 @@ function drawShot(s) {
     case 'fire': for (let i = 4; i > 0; i--) P(x - cx * i * 2, y - cy * i * 2, 2, 2, i > 2 ? '#c8401a' : '#ff8a2a'); P(x - 2, y - 2, 4, 4, '#ff6a1a'); P(x - 1, y - 1, 2, 2, '#ffe14a'); break;
     case 'foxfire': { const fl = ((VT * 12 + x) | 0) % 2; P(x - 2, y - 1, 4, 4, '#2a5aff'); P(x - 1, y - 3 - fl, 2, 3, '#5ab8ff'); P(x - 1, y, 2, 2, '#bfeaff'); P(x - cx * 4, y - cy * 4, 1, 1, '#8fd8ff'); break; }
     case 'crow': { const fl = ((VT * 14) | 0) % 2; P(x - 1, y - 1, 3, 2, '#120a1e'); P(x - 3, y - 1 - fl, 2, 1, '#2a1a3a'); P(x + 2, y - 1 - fl, 2, 1, '#2a1a3a'); P(x + (cx > 0 ? 2 : -2), y - 1, 1, 1, '#ffd84a'); break; }
+    case 'skillorb': P(x - 3, y - 3, 6, 6, '#ffffff'); P(x - 2, y - 4, 4, 8, '#ffe14a'); P(x - 4, y - 2, 8, 4, '#ffe14a'); break;
     case 'ball': P(x - 2, y - 2, 4, 4, '#1a1a22'); P(x - 1, y - 2, 2, 1, '#6a6a7a'); P(x - 2, y - 1, 1, 1, '#4a4a5a'); break;
     case 'potion': P(x - 1, y - 3, 3, 1, '#d8c8a0'); P(x - 2, y - 2, 5, 4, '#1a4a14'); P(x - 1, y - 2, 3, 3, '#7cff4a'); P(x - 1, y - 2, 1, 1, '#ffffff'); break;
     case 'gourd': P(x - 1, y - 3, 3, 2, '#7a3a14'); P(x - 2, y - 1, 5, 4, '#7a3a14'); P(x - 1, y - 3, 2, 1, '#d8803a'); P(x - 1, y - 1, 3, 3, '#e8963a'); P(x - 1, y - 1, 1, 1, '#ffd8a0'); break;

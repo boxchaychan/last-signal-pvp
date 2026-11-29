@@ -91,5 +91,6 @@ for d in sorted(glob.glob('art/incoming/luckypx/vfx/glow_*/strip.png')):
 pack['fxswap'] = {'whitetiger_moon': 'glow_moon_brutal'}
 for n in list(pack['fx']):
     if n.startswith('glow_') and n[5:] in pack['fx']: pack['fxswap'][n[5:]] = n
+pack['fxswap']['crow_murder'] = 'glow_crow_murder_v2'   # redone with the frame-lock rules: stronger, less spill (rhino v2 was muddier: v1 kept)
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))

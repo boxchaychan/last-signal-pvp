@@ -281,7 +281,7 @@ if (LOOK2D) {
     const idl = A.f.filter(n => n <= 3), seq = idl.length >= 3 ? [idl[0], idl[1], idl[2], idl[1]] : idl; return seq[Math.floor(VT * 5 + id * 0.7) % seq.length];
   }
   function drawFrame(A, u, x, y, flip, scl = 1) {
-    const f = frameOf(A, u.an, u.anDur, u.id), c = A.cell, sc = A.sc * scl, im = ATK[u.k];
+    const va = u.an < 0 && u.vAn >= 0, f = frameOf(A, va ? u.vAn : u.an, va ? 0.5 : u.anDur, u.id), c = A.cell, sc = A.sc * scl, im = ATK[u.k];
     lg.save(); lg.translate(x, y); lg.scale((flip ? -1 : 1) * sc, sc); lg.drawImage(im, ((f - 1) % 4) * c, ((f - 1) >> 2) * c, c, c, -A.fx, -A.fy, c, c); lg.restore();
   }
   dragGhost = function () {
@@ -325,7 +325,18 @@ if (LOOK2D) {
   };
 
   // ---------- shots, swooshes, particles ----------
+  function skillOrb(s) {   // a high-tier skill leaving the character: charges in the hand, then flies with a trail
+    const col = UCOL[s.u.k] || '#ffffff', x = s.x, y = s.y, ch = s.t < 0 ? 1 + s.t / 0.22 : 1, r = 3 + 4 * ch;
+    lg.save(); lg.globalCompositeOperation = 'lighter';
+    if (s.t >= 0) { const dx = x - s.sx0, dy = y - s.sy0, l = Math.hypot(dx, dy) || 1, n = Math.min(10, l / 6);
+      for (let i = 1; i <= n; i++) { const k = i / n; lg.globalAlpha = 0.55 * (1 - k); lg.fillStyle = col; lg.beginPath(); lg.arc(x - dx / l * i * 6, y - dy / l * i * 6, r * (1 - k * 0.6), 0, TAU); lg.fill(); } }
+    const gr = lg.createRadialGradient(x, y, 0, x, y, r * 2.6); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, col); gr.addColorStop(1, col + '00');
+    lg.globalAlpha = 1; lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y, r * 2.6, 0, TAU); lg.fill();
+    for (let i = 0; i < 4; i++) { const a = VT * 9 + i * 1.57; lg.strokeStyle = '#ffffff'; lg.lineWidth = 1; lg.beginPath(); lg.moveTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3); lg.lineTo(x + Math.cos(a) * r * 2.4, y + Math.sin(a) * r * 2.4); lg.stroke(); }
+    lg.restore();
+  }
   drawShot = function (s) {
+    if (s.pj === 'skillorb') return skillOrb(s);
     const x = s.x, y = s.y, a = s.ang || 0, cx = Math.cos(a), cy = Math.sin(a), col = PJCOL[s.pj] || '#ffffff';
     const glow = (r, c) => { const gr = lg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(255,255,255,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y, r, 0, TAU); lg.fill(); };
     switch (s.pj) {
