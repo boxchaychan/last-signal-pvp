@@ -41,7 +41,10 @@ Long chats cost a lot: when the subject changes, suggest a new chat; every decis
 - Per champion: GPT big-pixel 3-view sheet (free) → PixelLab redraw B at body 128 (1 credit; say the cost, the owner's "เทส" / "เจน" is the go-ahead) → for the bag game only the SIDE view is used, so clips are ordered east only: character 4 + idle 1 + attack combo 4 + hurt 1 + death 1 ≈ 12 credits, only on "เจน".
 - `bag.html` = the game being worked on ("ศึกแชมเปี้ยนเผ่า"): full-screen battle, bags along the bottom, generated item icons + arena, PVFX Foundry effects in `art/pvfx/` (CC0) not wired in yet.
 
-## NEWEST (owner 2026-11-29, latest of all): ROBLOX game, first character built (start on "เกม Roblox")
+## NEWEST (owner 2026-11-29, latest of all): `luckypx.html` "ศึกสัตว์นำโชค" = the pixel random-summon merge defence with the owner's 26 animal units (start on "เกมสัตว์นำโชค" / "luckypx")
+- First playable built: portrait phone game, two boards (bot partner above, ours below), summon / merge 3 / 6 mythic recipes / gamble / enhance, all skills v2 with mana bars and mythic ultimates, 30 waves with bosses at 10 / 20 / 30, lost at 100. Code `luckypx/*.js`, art packed by `tools/art/luckypx_pack.py` into `art/luckypx/`, checks `node tools/qa/luckypx_check.js` + `luckypx_sim.js` (balance / `skills`). Notes: the LUCKY PIXEL GAME section at the end of `docs/action-game.md`.
+
+## NEWEST (owner 2026-11-29): ROBLOX game, first character built (start on "เกม Roblox")
 - Roblox Studio is installed on the PC and its built-in MCP server is connected to Claude Code (user-scope server `Roblox_Studio`); Studio must be open with a place. Original characters only (anime-character games get DMCA takedowns). Genre not chosen yet. Notes: the ROBLOX section at the end of `docs/action-game.md`.
 - The player is the TIDE SHARK (StarterCharacter, ~200 Roblox parts on a hand-built R15 rig, golden trident Tool), made by `tools/roblox/shark_builder.luau` (= `ServerStorage.SharkBuilder` in the place). Roblox parts only, no outside meshes.
 - Same day: samurai hero for `hoodfall.html` from Google Flow clips (2 moves per clip, cut by `tools/art/samurai_cut.py`, not in the game yet), and GPT prompts for 4 original animal heroes with weapons (`art/incoming/beastfighter/`). Notes: the samurai lines just before the ROBLOX section.
