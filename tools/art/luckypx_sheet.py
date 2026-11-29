@@ -1,0 +1,24 @@
+# GPT move sheet (4 x 4 cells of 64 px on flat green) -> transparent sheet, punched sheet, preview GIF.
+#   python tools/art/luckypx_sheet.py <sheet.png> <out_dir> [cell 64] [ms 90]
+# Free. Green off by colour key, green spill on the edges pulled back to grey, then pixel_punch (original kept).
+import sys, os, subprocess, numpy as np
+from PIL import Image
+src, out = sys.argv[1], sys.argv[2]; C = int(sys.argv[3]) if len(sys.argv) > 3 else 64; MS = int(sys.argv[4]) if len(sys.argv) > 4 else 90
+os.makedirs(out, exist_ok=True)
+a = np.asarray(Image.open(src).convert('RGB')).astype(int)
+mx = np.maximum(a[..., 0], a[..., 2])
+key = (a[..., 1] > 150) & (a[..., 1] - mx > 70)
+spill = ~key & (a[..., 1] - mx > 25)
+a[..., 1] = np.where(spill, mx, a[..., 1])
+rgba = np.dstack([a, np.where(key, 0, 255)]).astype(np.uint8)
+cut = os.path.join(out, 'sheet_cut.png'); Image.fromarray(rgba).save(cut)
+pun = os.path.join(out, 'sheet_punch.png')
+subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), 'pixel_punch.py'), cut, pun, '1.0', '24'], check=True)
+P = np.asarray(Image.open(pun)); R, K = rgba.shape[0] // C, rgba.shape[1] // C
+S = 4; frames = []
+for i in range(R * K):
+    r, c = divmod(i, K); fr = Image.new('RGB', (C * S, C * S), (34, 40, 52))
+    t = Image.fromarray(P[r * C:(r + 1) * C, c * C:(c + 1) * C]).resize((C * S, C * S), Image.NEAREST); fr.paste(t, (0, 0), t)
+    frames.append(fr)
+frames[0].save(os.path.join(out, 'preview.gif'), save_all=True, append_images=frames[1:], duration=MS, loop=0)
+print('ok', R * K, 'frames')
