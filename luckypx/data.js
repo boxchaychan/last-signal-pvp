@@ -109,13 +109,25 @@ const MAPS = [
       ['skeleton', 'wolf', 'goblin_archer', 'mummy', 'jiangshi', 'nekomata', 'ice_wraith', 'dwarf_berserker'],
       ['fox_spirit', 'cobra_priest', 'jackal_warrior', 'draugr', 'frost_wolf', 'krahang', 'tengu', 'terracotta_archer']],
     elites: { 5: 'boar_guard', 15: 'sand_scorpion', 25: 'oni' },
-    bosses: { 10: { k: 'boss_treant', th: 'ราชาพฤกษาคลั่ง' }, 20: { k: 'boss_nian', th: 'สิงโตเพลิงเหนียน' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } } },
+    bosses: { 10: { k: 'boss_treant', th: 'ราชาพฤกษาคลั่ง' }, 20: { k: 'boss_nian', th: 'สิงโตเพลิงเหนียน' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } },
+    d2: { // the 2D look: painted cute monsters of art/horde/mobs
+      zones: [['mob_meadow_larva', 'mob_meadow_beetle', 'mob_meadow_hopper', 'mob_meadow_fuzzfly', 'mob_vale_bee', 'mob_vale_frog', 'mob_vale_cap', 'mob_forest_bristleback_hedgehog'],
+        ['mob_forest_acorn_squirrel', 'mob_forest_coilfang', 'mob_forest_tusker_boar', 'mob_forest_ringtail', 'mob_forest_gapebloom', 'mob_forest_tusklet', 'mob_forest_mask_goblin', 'mob_forest_mistail_fox'],
+        ['mob_forest_spotted_stalker', 'mob_forest_thornpaw_cat', 'mob_forest_greymane_wolf', 'mob_forest_hornshell_beetle', 'mob_graveyard_shadehound', 'mob_ruins_chestmaw', 'mob_ruins_horned_imp', 'mob_ruins_smogwraith']],
+      elites: { 5: 'mob_forest_tusk_warrior', 15: 'mob_forest_logbound_giant', 25: 'mob_forest_barkmaiden' },
+      bosses: { 10: { k: 'boss_vale_tiger', th: 'พยัคฆ์เพลิงหุบเขา' }, 20: { k: 'boss_forest_tusk_champion', th: 'แม่ทัพหมูป่างาเหล็ก' }, 30: { k: 'boss_forest_blazing_serpent', th: 'อสรพิษเพลิงพงไพร' } } } },
   { id: 'snow', th: 'หุบเขาหิมะ', sub: 'ยาก · มอนเลือด +25%', hp: 1.25,
     zones: [['ice_wraith', 'wolf', 'kasa_obake', 'kappa', 'paper_doll', 'wisp', 'nekomata', 'shroom'],
       ['frost_wolf', 'draugr', 'jiangshi', 'tengu', 'skeleton', 'rokurokubi', 'ice_wraith', 'dwarf_berserker'],
       ['draugr', 'frost_wolf', 'krahang', 'rokurokubi', 'tengu', 'fox_spirit', 'jackal_warrior', 'terracotta_archer']],
     elites: { 5: 'troll', 15: 'ice_golem', 25: 'oni' },
-    bosses: { 10: { k: 'ice_golem_boss', th: 'โกเลมน้ำแข็งยักษ์' }, 20: { k: 'boss_orochi', th: 'งูยักษ์แปดเศียร' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } } },
+    bosses: { 10: { k: 'ice_golem_boss', th: 'โกเลมน้ำแข็งยักษ์' }, 20: { k: 'boss_orochi', th: 'งูยักษ์แปดเศียร' }, 30: { k: 'boss_jotun', th: 'ยักษ์น้ำแข็งโยทุน' } },
+    d2: {
+      zones: [['mob_snow_goldbristle_boar', 'mob_snow_icicle_imp', 'mob_snow_puff', 'mob_snow_frost_pup', 'mob_sky_pebble_puff', 'mob_meadow_hopper', 'mob_meadow_fuzzfly', 'mob_snow_snowseal'],
+        ['mob_snow_snowseal', 'mob_snow_rime_stalker', 'mob_sky_bigbeak', 'mob_sky_needlewing_lancer', 'mob_sky_puffseed', 'mob_graveyard_sheetghost', 'mob_snow_frost_pup', 'mob_snow_icicle_imp'],
+        ['mob_sky_crag_goat', 'mob_graveyard_bone_guard', 'mob_graveyard_rattlebones', 'mob_ruins_lanternhead', 'mob_graveyard_gravegnaw', 'mob_snow_rime_stalker', 'mob_sky_bigbeak', 'mob_graveyard_sheetghost']],
+      elites: { 5: 'mob_snow_snowhulk', 15: 'mob_snow_frost_bear', 25: 'mob_snow_glacier_titan' },
+      bosses: { 10: { k: 'boss_snow_frostfang_alpha', th: 'จ่าฝูงเขี้ยวน้ำแข็ง' }, 20: { k: 'boss_sky_winged_arbiter', th: 'ตุลาการปีกฟ้า' }, 30: { k: 'boss_snow_tri_crown_wyrm', th: 'มังกรสามมงกุฎหิมะ' } } } },
 ];
 let MAP = MAPS[0];
 const BOSSES = new Proxy({}, { get: (o, w) => MAP.bosses[w] });   // the current map's bosses / elites
@@ -123,6 +135,7 @@ const ELITES = new Proxy({}, { get: (o, w) => MAP.elites[w] });
 const MOB_TH = { shroom: 'เห็ดพิษ', scarab: 'ด้วงทอง', kappa: 'กัปปะ', paper_doll: 'ตุ๊กตากระดาษ', kasa_obake: 'ร่มผี', khamot: 'ผีกระสือ', monkey: 'ลิงป่า', wisp: 'ผีไฟ',
   skeleton: 'โครงกระดูก', wolf: 'หมาป่าดำ', goblin_archer: 'ก็อบลินพลธนู', mummy: 'มัมมี่', jiangshi: 'ผีกระโดด', nekomata: 'แมวสองหาง', ice_wraith: 'วิญญาณน้ำแข็ง', dwarf_berserker: 'คนแคระคลั่ง',
   fox_spirit: 'วิญญาณจิ้งจอก', cobra_priest: 'นักบวชงูเห่า', jackal_warrior: 'นักรบหมาใน', draugr: 'ทหารผีเหนือ', frost_wolf: 'หมาป่าหิมะ', krahang: 'ผีกระหัง', tengu: 'เทงงู', terracotta_archer: 'ทหารดินเผา',
+  mob_forest_tusk_warrior: 'นักรบงา', mob_forest_logbound_giant: 'ยักษ์ขอนไม้', mob_forest_barkmaiden: 'นางไม้เปลือกไม้', mob_snow_snowhulk: 'อิกลูยักษ์', mob_snow_frost_bear: 'หมีน้ำแข็ง', mob_snow_glacier_titan: 'ไททันธารน้ำแข็ง',
   rokurokubi: 'ผีคอยาว', boar_guard: 'องครักษ์หมูป่า', sand_scorpion: 'แมงป่องทราย', oni: 'ยักษ์โอนิ', troll: 'โทรลล์ภูเขา', ice_golem: 'โกเลมน้ำแข็ง' };
 // monster numbers by wave
 function waveSpec(w) {

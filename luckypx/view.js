@@ -3,6 +3,8 @@
 // afterwards at full screen resolution so Thai stays sharp. No HTML boxes, no emoji.
 'use strict';
 const Q = new URLSearchParams(location.search);
+const LOOK2D = Q.get('look') !== 'pixel';   // the 2D look (luckypx/view2d.js) is the default; ?look=pixel = the pixel version
+let BASE = 1;                                 // lg's base transform: 1 for the pixel buffer, device px per design px in 2D
 const cv = document.getElementById('cv'), g = cv.getContext('2d');
 let N = 1, W = 390, H = 844, DPR = 1, LY = null, lo = null, lg = null, bgc = null, VT = 0;
 const IMG = {}, TQ = [], HIT = [];
@@ -19,8 +21,9 @@ async function boot() {
   const pack = await (await fetch('art/luckypx/pack.json?v=' + (window.LPX_V || 1))).json();
   initData(pack);
   const jobs = [];
-  for (const k in pack.units) jobs.push(loadImg('art/luckypx/u_' + k + '.png').then(i => { IMG['u_' + k] = i; IMG['uw_' + k] = tint(i, '#ffffff'); IMG['ud_' + k] = tint(i, 'rgba(20,24,60,.55)', 'source-atop'); IMG['ug_' + k] = tint(i, 'rgba(150,215,255,.45)', 'source-atop'); }));
-  for (const k in pack.mobs) jobs.push(loadImg('art/luckypx/m_' + k + '.png').then(i => { IMG['m_' + k] = i; IMG['mw_' + k] = tint(i, '#ffffff'); IMG['mi_' + k] = tint(i, 'rgba(120,210,255,.62)', 'source-atop'); }));
+  if (LOOK2D) jobs.push(boot2d(pack));
+  if (!LOOK2D) for (const k in pack.units) jobs.push(loadImg('art/luckypx/u_' + k + '.png').then(i => { IMG['u_' + k] = i; IMG['uw_' + k] = tint(i, '#ffffff'); IMG['ud_' + k] = tint(i, 'rgba(20,24,60,.55)', 'source-atop'); IMG['ug_' + k] = tint(i, 'rgba(150,215,255,.45)', 'source-atop'); }));
+  if (!LOOK2D) for (const k in pack.mobs) jobs.push(loadImg('art/luckypx/m_' + k + '.png').then(i => { IMG['m_' + k] = i; IMG['mw_' + k] = tint(i, '#ffffff'); IMG['mi_' + k] = tint(i, 'rgba(120,210,255,.62)', 'source-atop'); }));
   const seen = {};
   for (const k in pack.fx) { const f = pack.fx[k]; if (!seen[f.img]) { seen[f.img] = 1; jobs.push(loadImg(f.img).then(i => { IMG[f.img] = i; })); } }
   const fonts = document.fonts ? Promise.all([document.fonts.load('800 20px Kanit', 'ศึกA1'), document.fonts.load('600 20px Kanit', 'ศึกA1')]).catch(() => {}) : Promise.resolve();
@@ -363,10 +366,10 @@ function events(dt) {
 // ---------- render ----------
 function render(dt) {
   TQ.length = 0; HIT.length = 0;
-  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.setTransform(BASE, 0, 0, BASE, 0, 0);
   const sh = G.shake > 0 && UI.scr === 'game' ? Math.round((Math.random() - 0.5) * 4) : 0;
   lg.save(); lg.translate(sh, G.shake > 0 ? Math.round((Math.random() - 0.5) * 3) : 0);
-  if (bgc) lg.drawImage(bgc, 0, 0);
+  if (bgc) lg.drawImage(bgc, 0, 0, W, H);
   ambient();
   if (UI.scr === 'game' || UI.scr === 'over') { for (const B of G.boards) drawBoard(B); dragGhost(); }
   lg.restore();
@@ -392,7 +395,7 @@ function turnCard() { // phones held sideways: this game is played upright
   P(cx - pw / 2 - 2 * k, cy - ph / 2 - 2 * k, pw + 4 * k, ph + 4 * k, '#07080f'); P(cx - pw / 2, cy - ph / 2, pw, ph, '#d9a640'); P(cx - pw / 2 + 2 * k, cy - ph / 2 + 2 * k, pw - 4 * k, ph - 4 * k, '#3d9cff');
   T('หมุนโทรศัพท์เป็นแนวตั้ง', cx, cy + 50 * k, 16 * k, '#ffd84a'); T('เกมนี้เล่นแนวตั้ง เกมหยุดรอไว้ให้แล้ว', cx, cy + 72 * k, 11 * k, '#ffffff', 'center', 600);
 }
-function layer() { g.drawImage(lo, 0, 0, W * N, H * N); flushText(); TQ.length = 0; lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, W, H); }
+function layer() { g.drawImage(lo, 0, 0, W * N, H * N); flushText(); TQ.length = 0; lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, lo.width, lo.height); lg.setTransform(BASE, 0, 0, BASE, 0, 0); }
 function ambient() {
   const r = rnd(3), snow = MAP.id === 'snow', A = G.boards[0], B2 = G.boards[1];
   if (snow) {
@@ -618,7 +621,8 @@ function hud() {
 function bottom() {
   const A = G.boards[0], y0 = LY.bpY, h = LY.BP;
   P(0, y0, W, h, '#151a2a'); P(0, y0, W, 2, '#07080f'); P(0, y0 + 2, W, 1, '#d9a640'); P(0, y0 + 3, W, 1, '#3a4260');
-  for (let y = y0 + 8; y < H; y += 6) for (let x = (y / 6) % 2 ? 0 : 3; x < W; x += 6) P(x, y, 1, 1, '#1b2135');
+  if (LOOK2D) { const bg2 = lg.createLinearGradient(0, y0, 0, H); bg2.addColorStop(0, '#222a44'); bg2.addColorStop(1, '#10131f'); lg.fillStyle = bg2; lg.fillRect(0, y0 + 4, W, h); }
+  else for (let y = y0 + 8; y < H; y += 6) for (let x = (y / 6) % 2 ? 0 : 3; x < W; x += 6) P(x, y, 1, 1, '#1b2135');
   if (UI.sel != null) return card();
   // resources
   const ry = y0 + 9;
@@ -782,8 +786,13 @@ const THUMB = {};
 function thumb(i, w, h) { // a 1:1 crop of that map's painted scene (corner of our board + the lake)
   const key = i + ':' + W + 'x' + H + ':' + w + 'x' + h; if (THUMB[key]) return THUMB[key];
   const keep = MAP, keepBg = bgc; MAP = MAPS[i]; const full = paintBG(); MAP = keep; bgc = keepBg;
-  const A = G.boards[0], c = mkCanvas(w, h); c.getContext('2d').drawImage(full, A.x0 - 4, A.y0 - h + 34, w, h, 0, 0, w, h);
+  const A = G.boards[0], K = full.width / W, c = mkCanvas(Math.round(w * K), Math.round(h * K)); c.getContext('2d').drawImage(full, (A.x0 - 4) * K, (A.y0 - h + 34) * K, w * K, h * K, 0, 0, c.width, c.height);
   return (THUMB[key] = c);
+}
+function paradeUnit(k, x, y, i) { // a mythic on the title playing its move
+  const U = PACK.units[k], cyc = (VT * 1.1 + i * 0.37) % 2.4, af = U.f.filter(n => n >= 4), id = U.f.filter(n => n <= 3);
+  const f = cyc < 0.8 ? af[Math.min(af.length - 1, Math.floor(cyc / 0.8 * af.length))] : id[Math.floor(VT * 5 + i) % id.length];
+  lg.drawImage(IMG['u_' + k], ((f - 1) % 4) * 112, ((f - 1) >> 2) * 76, 112, 76, x - U.fx, y - U.fy, 112, 76);
 }
 function title() {
   P(0, 0, W, H, 'rgba(8,10,22,.5)');
@@ -797,14 +806,7 @@ function title() {
   // the mythics in a row, playing their moves
   const ks = MYTHICS, sp = Math.min(62, (W - 20) / ks.length);
   P(0, y - 56, W, 76, 'rgba(255,84,112,.08)');
-  ks.forEach((k, i) => {
-    const U = PACK.units[k], x = Math.round(W / 2 + (i - (ks.length - 1) / 2) * sp);
-    ell(lg, x, y + 3, 20, 5, TIERS[4].dk); ell(lg, x, y + 2, 16, 3, TIERS[4].col);
-    const cyc = (VT * 1.1 + i * 0.37) % 2.4, af = U.f.filter(n => n >= 4), id = U.f.filter(n => n <= 3);
-    const f = cyc < 0.8 ? af[Math.min(af.length - 1, Math.floor(cyc / 0.8 * af.length))] : id[Math.floor(VT * 5 + i) % id.length];
-    const sx = ((f - 1) % 4) * 112, sy2 = ((f - 1) >> 2) * 76;
-    lg.drawImage(IMG['u_' + k], sx, sy2, 112, 76, x - U.fx, y - U.fy, 112, 76);
-  });
+  ks.forEach((k, i) => { const x = Math.round(W / 2 + (i - (ks.length - 1) / 2) * sp); ell(lg, x, y + 3, 20, 5, TIERS[4].dk); ell(lg, x, y + 2, 16, 3, TIERS[4].col); paradeUnit(k, x, y, i); });
   T('ยูนิตขั้นเทพ 6 ตัว · ทั้งหมด 26 ตัว 5 ขั้น', W / 2, y + 16, 9, '#ffc1cc', 'center', 600, 0.25);
   y += 16 + 12;
   // map cards
@@ -812,7 +814,7 @@ function title() {
   MAPS.forEach((m, i) => {
     const x = 14 + i * (cw + 8), on = UI.map === i;
     const b = btn('map' + i, x, y, cw, 108, on ? 'gold' : 'dark', () => { if (UI.map !== i) { UI.map = i; localStorage.setItem('lpx_map', String(i)); sfx('click'); toTitle(); } }, true, 3);
-    const tw = cw - 12, th = 56; P(b.x + 5, b.y + 5, tw + 2, th + 2, '#07080f'); lg.drawImage(thumb(i, tw, th), b.x + 6, b.y + 6);
+    const tw = cw - 12, th = 56; P(b.x + 5, b.y + 5, tw + 2, th + 2, '#07080f'); lg.drawImage(thumb(i, tw, th), b.x + 6, b.y + 6, tw, th);
     T('แมพ ' + (i + 1) + ' · ' + m.th, b.x + b.w / 2, b.y + th + 19, 13, '#ffffff', 'center', 800, 0.3, on ? '#4a2508' : '#07080f');
     T(m.sub, b.x + b.w / 2, b.y + th + 36, 9, on ? '#fff3c0' : '#c9d2ff', 'center', 700, 0.25, on ? '#4a2508' : '#07080f');
     if (on) { disc(lg, b.x + b.w - 8, b.y + 8, 6, '#07080f'); disc(lg, b.x + b.w - 8, b.y + 8, 5, '#45c766'); icon('check', b.x + b.w - 11, b.y + 5); }
@@ -833,7 +835,7 @@ function overScreen() {
   const w = W - 36, h = 330, x = 18, y = Math.round((H - h) / 2);
   panel(x, y, w, h, r.win ? 'ชนะแล้ว!' : 'พ่ายแพ้');
   if (r.win) for (let i = 0; i < 3; i++) drawFx({ fx: 'pvfx:explosions/firework-burst', x: x + w * (0.2 + 0.3 * i), y: y + 60, t: (VT + i * 0.4) % 1.5 });
-  T('แมพ ' + (MAPS.indexOf(MAP) + 1) + ' · ' + MAP.th, x + w / 2, y + 16, 9, '#c9d2ff', 'center', 600, 0.25);
+  T('แมพ ' + ((MAP.idx | 0) + 1) + ' · ' + MAP.th, x + w / 2, y + 16, 9, '#c9d2ff', 'center', 600, 0.25);
   T(r.win ? 'ปกป้องได้ครบ ' + WAVES + ' คลื่น!' : r.why === 'boss' ? 'ปราบบอสไม่ทันเวลา' : 'มอนสเตอร์ล้นสนาม ' + LIMIT + ' ตัว', x + w / 2, y + 30, 13, r.win ? '#ffe14a' : '#ff9aa8');
   const mm = Math.floor(r.t / 60), ss = Math.floor(r.t % 60);
   const st = [['คลื่น', r.wave + '/' + WAVES], ['เวลา', mm + ':' + String(ss).padStart(2, '0')], ['ล้มมอน', A.kills], ['อัญเชิญ', G.stats.summons], ['เทพ', G.stats.mythics], ['สุดยอดวิชา', G.stats.ults]];
@@ -930,4 +932,3 @@ window.LPX = {
   summary() { const A = G.boards[0]; return { map: MAP.id, mode: G.mode, scr: UI.scr, wave: G.wave, phase: G.phase, count: count(A), coins: A.coins, stones: A.stones, pop: pop(A), cells: A.cells.map(c => c.k ? c.k + 'x' + c.us.length : ''), result: G.result, mons: A.mons.length, partner: count(G.boards[1]), boss: A.boss ? { k: A.boss.k, hp: Math.round(A.boss.hp), mhp: A.boss.mhp, dead: A.boss.dead } : null }; },
   sim: simRun,
 };
-boot().catch(e => { console.error(e); });

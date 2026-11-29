@@ -1,0 +1,61 @@
+# 2D look of luckypx.html (owner 2026-11-29: "เปลี่ยนเป็น 2D ... เหมือน lucky defense", rules our own). Free, no generation:
+#   python tools/art/luckypx_pack2d.py
+# - units = the owner's OWN 26 smooth chibi pictures (art/incoming/luckypx/cut/, cut from the owner's 35-unit sheet), trimmed,
+#   foot point measured, one scale for all so the sizes stay as the owner drew them (a typical unit ~54 design px tall);
+#   most face left in the pictures (FACE lists the ones that do not);
+# - monsters = the painted cute monsters of art/horde/mobs (read in place: walk row, 4 frames, all face left), body height
+#   measured on the walk frames, scaled to a height by role: zone 1 / 2 / 3 = 30 / 34 / 38, elites 52, bosses 90;
+# - writes art/luckypx/2d/u_<name>.png + art/luckypx/pack2d.json (the zones / elites / bosses per map live in luckypx/data.js).
+import json, os
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.chdir(ROOT)
+OUT = 'art/luckypx/2d'; os.makedirs(OUT, exist_ok=True)
+U = json.load(open('art/incoming/luckypx/units.json', encoding='utf-8'))
+FACE = {'shark': 'R'}
+UNIT_H = 54
+pack = {'units': {}, 'mobs': {}}
+hs = {}
+for k in U:
+    if k.startswith('_'): continue
+    im = Image.open('art/incoming/luckypx/cut/%s.png' % k).convert('RGBA')
+    bb = im.getbbox(); im = im.crop((max(0, bb[0] - 2), max(0, bb[1] - 2), min(im.width, bb[2] + 2), min(im.height, bb[3] + 2)))
+    a = im.split()[3].load(); w, h = im.size
+    bot = max(y for y in range(h) for x in range(w) if a[x, y] > 128)
+    cols = [x for y in range(int(bot - h * 0.22), bot + 1) for x in range(w) if a[x, y] > 128]
+    fx = round(sum(cols) / len(cols))
+    im.save('%s/u_%s.png' % (OUT, k), optimize=True)
+    hs[k] = h
+    pack['units'][k] = {'w': w, 'h': h, 'fx': fx, 'fy': bot, 'face': FACE.get(k, 'L')}
+med = sorted(hs.values())[len(hs) // 2]
+for k in pack['units']: pack['units'][k]['sc'] = round(UNIT_H / med, 4)
+
+MOBS = {  # name -> display height
+    # map 1 (meadow / forest)
+    'mob_meadow_larva': 30, 'mob_meadow_beetle': 30, 'mob_meadow_hopper': 30, 'mob_meadow_fuzzfly': 30, 'mob_vale_bee': 30, 'mob_vale_frog': 30,
+    'mob_vale_cap': 30, 'mob_forest_bristleback_hedgehog': 30,
+    'mob_forest_acorn_squirrel': 34, 'mob_forest_coilfang': 34, 'mob_forest_tusker_boar': 34, 'mob_forest_ringtail': 34, 'mob_forest_gapebloom': 34,
+    'mob_forest_tusklet': 34, 'mob_forest_mask_goblin': 34, 'mob_forest_mistail_fox': 34,
+    'mob_forest_spotted_stalker': 38, 'mob_forest_thornpaw_cat': 38, 'mob_forest_greymane_wolf': 38, 'mob_forest_hornshell_beetle': 38,
+    'mob_graveyard_shadehound': 38, 'mob_ruins_chestmaw': 38, 'mob_ruins_horned_imp': 38, 'mob_ruins_smogwraith': 38,
+    'mob_forest_tusk_warrior': 52, 'mob_forest_logbound_giant': 54, 'mob_forest_barkmaiden': 54,
+    'boss_vale_tiger': 86, 'boss_forest_tusk_champion': 92, 'boss_forest_blazing_serpent': 92,
+    # map 2 (snow valley)
+    'mob_snow_goldbristle_boar': 30, 'mob_snow_icicle_imp': 30, 'mob_snow_puff': 30, 'mob_snow_frost_pup': 30, 'mob_sky_pebble_puff': 30,
+    'mob_snow_snowseal': 34, 'mob_snow_rime_stalker': 34, 'mob_sky_bigbeak': 34, 'mob_sky_needlewing_lancer': 34, 'mob_sky_puffseed': 34, 'mob_graveyard_sheetghost': 34,
+    'mob_sky_crag_goat': 38, 'mob_graveyard_bone_guard': 38, 'mob_graveyard_rattlebones': 38, 'mob_ruins_lanternhead': 38, 'mob_graveyard_gravegnaw': 38,
+    'mob_snow_snowhulk': 52, 'mob_snow_frost_bear': 54, 'mob_snow_glacier_titan': 56,
+    'boss_snow_frostfang_alpha': 88, 'boss_sky_winged_arbiter': 92, 'boss_snow_tri_crown_wyrm': 96,
+}
+HI = json.load(open('art/horde/mobs/index.json', encoding='utf-8'))['mobs']
+for k, target in MOBS.items():
+    v = HI[k]; im = Image.open(v['f']).convert('RGBA'); top, bot = 10 ** 6, 0
+    for i in range(v['n']):
+        bb = im.crop((i * v['w'], 0, (i + 1) * v['w'], v['h'])).getbbox()
+        if bb: top = min(top, bb[1]); bot = max(bot, bb[3])
+    body = max(1, min(bot, v['fy']) - top)
+    pack['mobs'][k] = {'img': v['f'], 'w': v['w'], 'h': v['h'], 'fx': v['fx'], 'fy': v['fy'], 'n': v['n'], 'sc': round(target / body, 4), 'hgt': target,
+                       'fly': v['fly'], 'th': v['name']}
+json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))

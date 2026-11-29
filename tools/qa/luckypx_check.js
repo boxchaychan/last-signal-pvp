@@ -1,12 +1,12 @@
 // Plays luckypx.html (ศึกสัตว์นำโชค) on a 390 x 844 phone view: real taps / drags on the canvas for the controls, then the
 // bot plays our board to the end of a whole run (fast-forwarded). The page lists its buttons in LPX.ui() (art pixels).
 //   python -m http.server 8000         (repo root, in another shell; on the PC: preview config "game")
-//   node tools/qa/luckypx_check.js [folder for screenshots] [seed]
+//   node tools/qa/luckypx_check.js [folder for screenshots] [seed] [pixel]   (default = the 2D look; 'pixel' = ?look=pixel)
 // Checks: no console / page errors, title -> game, summon by tap, unit card, merge 3 -> next tier by tap, drag swap, gamble,
 // enhance, mythic recipe by tap, a mana skill and an ultimate fire, the wave-10 boss comes, the run ends (win or lose),
 // the result screen, play again. Prints LUCKYPX OK or LUCKYPX FAIL with the reasons.
 const { chromium } = require('playwright');
-const out = process.argv[2] || '', seed = +(process.argv[3] || 7);
+const out = process.argv[2] || '', seed = +(process.argv[3] || 7), look = process.argv[4] === 'pixel' ? '&look=pixel' : '';
 (async () => {
   const b = await chromium.launch(); const errs = [], log = [], fails = [];
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: false }); const pg = await ctx.newPage();
@@ -20,7 +20,7 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7);
   const click = async (id, wait = 120) => { const [x, y] = await btn(id); await pg.mouse.click(x, y); await pg.waitForTimeout(wait); };
   const cellCss = (i, bi = 0) => pg.evaluate(([i, bi]) => { const [x, y] = LPX.cellXY(i, bi); return LPX.toCss(x, y); }, [i, bi]);
   try {
-    await pg.goto(`http://localhost:8000/luckypx.html?mute=1&seed=${seed}`);
+    await pg.goto(`http://localhost:8000/luckypx.html?mute=1&seed=${seed}${look}`);
     await pg.waitForFunction(() => window.LPX && LPX.UI.scr === 'title', null, { timeout: 20000 }); await pg.waitForTimeout(600);
     const dims = await pg.evaluate(() => ({ N: LPX.N, W: LPX.W, H: LPX.H, L: LPX.LY() }));
     log.push(`screen ${dims.W} x ${dims.H} art px, ${dims.N} device px each; cells ${dims.L.cw} x ${dims.L.ch}`);
@@ -91,14 +91,14 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7);
     await pg.evaluate(() => { LPX.G.auto = true; LPX.UI.speed = 1; LPX.fast(70); }); await pg.waitForTimeout(1200); await shot('25_map2_fight');
     await pg.evaluate(() => { while (LPX.G.mode === 'play' && LPX.G.wave < 10) LPX.fast(1); LPX.fast(3); }); await pg.waitForTimeout(600); await shot('26_map2_boss');
     s = await S(); const bk = await pg.evaluate(() => LPX.G.boards[0].boss && LPX.G.boards[0].boss.k);
-    ok(s.wave === 10 && bk === 'ice_golem_boss', 'map 2 boss 10 = ' + bk);
+    const want = await pg.evaluate(() => MAP.bosses[10].k); ok(s.wave === 10 && bk === want && /snow|ice/.test(bk), 'map 2 boss 10 = ' + bk);
     await pg.evaluate(() => { LPX.UI.map = 0; localStorage.setItem('lpx_map', '0'); });
     // other screens: small Android phone, a PC window, a phone held sideways
     for (const [name, vp] of [['21_small_phone', { viewport: { width: 360, height: 740 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }],
       ['22_pc', { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 }], ['23_sideways', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]]) {
       const c2 = await b.newContext(vp), p2 = await c2.newPage();
       p2.on('pageerror', e => errs.push(name + ' PAGEERR ' + e.message)); p2.on('console', m => { if (m.type() === 'error') errs.push(name + ' console ' + m.text()); });
-      await p2.goto(`http://localhost:8000/luckypx.html?mute=1&seed=${seed}&play=1`); await p2.waitForFunction(() => window.LPX && LPX.UI.scr === 'game', null, { timeout: 20000 });
+      await p2.goto(`http://localhost:8000/luckypx.html?mute=1&seed=${seed}&play=1${look}`); await p2.waitForFunction(() => window.LPX && LPX.UI.scr === 'game', null, { timeout: 20000 });
       await p2.evaluate(() => { LPX.G.auto = true; LPX.fast(40); const c = LPX.give('whitetiger'); LPX.give('dragon'); LPX.UI.sel = c; LPX.UI.selB = 0; }); await p2.waitForTimeout(700);
       const d2 = await p2.evaluate(() => ({ N: LPX.N, W: LPX.W, H: LPX.H, turn: LPX.UI.turn, L: LPX.LY() }));
       log.push(name + ': ' + d2.W + ' x ' + d2.H + ' art px, N ' + d2.N + ', cells ' + d2.L.cw + ' x ' + d2.L.ch + ', bottom panel ' + d2.L.BP + (d2.turn ? ', shows the turn-upright card' : ''));
