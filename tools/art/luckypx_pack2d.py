@@ -2,7 +2,7 @@
 #   python tools/art/luckypx_pack2d.py
 # - units = the owner's OWN 26 smooth chibi pictures (art/incoming/luckypx/cut/, cut from the owner's 35-unit sheet), trimmed,
 #   foot point measured, one scale for all so the sizes stay as the owner drew them (a typical unit ~54 design px tall);
-#   most face left in the pictures (FACE lists the ones that do not);
+#   all face left in the pictures (FACE would list any that do not);
 # - monsters = the painted cute monsters of art/horde/mobs (read in place: walk row, 4 frames, all face left), body height
 #   measured on the walk frames, scaled to a height by role: zone 1 / 2 / 3 = 30 / 34 / 38, elites 52, bosses 90;
 # - writes art/luckypx/2d/u_<name>.png + art/luckypx/pack2d.json (the zones / elites / bosses per map live in luckypx/data.js).
@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 os.chdir(ROOT)
 OUT = 'art/luckypx/2d'; os.makedirs(OUT, exist_ok=True)
 U = json.load(open('art/incoming/luckypx/units.json', encoding='utf-8'))
-FACE = {'shark': 'R'}
+FACE = {}   # all 26 face LEFT in the owner's pictures (the shark too: an earlier note said right, that was wrong)
 UNIT_H = 54
 pack = {'units': {}, 'mobs': {}}
 hs = {}

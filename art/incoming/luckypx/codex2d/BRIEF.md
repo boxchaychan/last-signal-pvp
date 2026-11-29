@@ -15,8 +15,8 @@ This run: make ONLY the characters listed under "THIS RUN" at the bottom.
   CELL (the same ground line in all 16 frames), body about 150 px wide. Same body size in every frame.
 - COMPLETE: the WHOLE character, the whole weapon and the whole small effect stay inside each cell with at least 10 px of clear
   background to every cell edge. Nothing is cut by the cell edge, nothing crosses into the next cell.
-- VIEW: the same 3/4 view as the reference picture, FACING the same way as the reference (most face LEFT; the shark faces RIGHT),
-  attacking in the direction it faces. Frame 1 looks like the reference picture.
+- VIEW: the same 3/4 view as the reference picture, FACING the same way as the reference: ALL of them face LEFT (the shark too),
+  attacking to the LEFT, the way the head looks. The head and the strike always point the same way. Frame 1 looks like the reference picture.
 - Background: flat solid pure magenta #FF00FF in every cell (not green: some characters are green). No checkerboard, no text,
   no numbers, no grid lines, no borders, no shadows on the background.
 - RULES: the head NEVER turns to the viewer or to the other side; the weapon is a rigid object that keeps its exact shape and size;
@@ -62,5 +62,4 @@ Also write `<name>_attack.gif` (256 x 256, 80 ms a frame, loop) if it is easy.
 When done, write `REPORT_TH.txt` in Thai: which files were made, anything that went wrong.
 
 ## THIS RUN
-fox, otter, hedgehog, raccoon, deer, boar, owl, gecko, crow, snowleopard, crab, eagle, mantis, panda, shark, bear, rhino, whitetiger, fennec, phoenix, monkey, elephant, kitsune, turtle
-(rabbit and dragon are already done: keep their files.)
+shark only (redo: the first shark thrust to the right while its head looked left). Overwrite shark_attack.png / .gif; keep all other files.
