@@ -1228,3 +1228,3070 @@ Frame 16: [9,12] to [48,59]
 
 codex
 แผ่นช้างเสร็จแล้วครับ ช่วงง้างยกขาหน้าสูง และตอนกระแทกมีวงฝุ่นบนพื้น ผมจะทำเต่าต่อโดยให้ท่ายกคทากับท่าปล่อยลูกประคำเห็นชัดที่ขนาด 64 พิกเซลครับ
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Copy-Item -LiteralPath 'C:/Users/User/.codex/generated_images/01a2261e-1d6a-7ea2-bdba-27d5cdd73ca7/exec-d95a0334-811b-45a7-8e7c-9c5fd507499d.png' -Destination '.sprite-turtle-source.png'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1312ms:
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\.sprite-build.cjs
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9241fdec7454630672ee32b70a0a50d43c8817f3
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,516 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color, name) {
++  const [r, g, b] = toRGB(color);
++  if (name === 'turtle') return g > 125 && g > r * 2.25 + 32 && g > b * 2.25 + 30;
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color, name) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function outlinedPath(frame, points, shadow, main, shine) {
++  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++    path(frame, points.map(([x, y]) => [x + dx, y + dy]), 0x15131e);
++  }
++  path(frame, points.map(([x, y]) => [x, y + 1]), shadow);
++  path(frame, points, main);
++  path(frame, points.map(([x, y]) => [x, y - 1]), shine);
++}
++
++function makeTurtleStaff() {
++  const staff = empty();
++  const wood = [[2, 30], [5, 30], [31, 30], [34, 30]];
++  const hook = [[34, 30], [37, 26], [41, 26], [45, 29], [44, 33], [41, 36], [37, 36], [34, 34], [36, 32]];
++  outlinedPath(staff, wood, 0x6a3427, 0xcb7736, 0xf5b95c);
++  outlinedPath(staff, hook, 0x9a492d, 0xe08a3f, 0xffcd69);
++  line(staff, 3, 29, 4, 31, 0xffcf72);
++  line(staff, 34, 34, 31, 35, 0x2b1a22);
++  line(staff, 31, 35, 28, 36, 0xffba49);
++  for (const [x, y] of [[28, 36], [26, 37], [23, 37]]) {
++    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++      put(staff, x + dx, y + dy, 0x281a23);
++    }
++    put(staff, x, y, 0xeda449);
++  }
++  put(staff, 26, 36, 0xffe3a1);
++  put(staff, 25, 37, 0xc75c2f);
++  return staff;
++}
++
++function weapon(body, sprite, cx, cy, degrees, grip, handRadius = 3.2, rear = false) {
++  const frame = rear ? empty() : body.slice();
++  const angle = degrees * Math.PI / 180;
++  const cos = Math.cos(angle);
++  const sin = Math.sin(angle);
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      if (body[indexOf(x, y)] !== green && (x - cx) ** 2 + (y - cy) ** 2 <= handRadius ** 2) continue;
++      const u = Math.round(grip + (x - cx) * cos + (y - cy) * sin);
++      const v = Math.round(30 - (x - cx) * sin + (y - cy) * cos);
++      const color = inside(u, v) ? sprite[indexOf(u, v)] : green;
++      if (color !== green) put(frame, x, y, color);
++    }
++  }
++  return rear ? layer(frame, body) : frame;
++}
++
++function spark(frame, x, y, radius, light, dark) {
++  line(frame, x - radius, y, x + radius, y, dark);
++  line(frame, x, y - radius, x, y + radius, dark);
++  put(frame, x, y, light);
++}
++
++function turtleMagic(frame, i, xShift) {
++  if (i >= 3 && i <= 7) {
++    const light = 0xfff3a2;
++    const amber = 0xffca52;
++    const flare = [[29, 38], [32, 39], [35, 37]];
++    for (const [j, [x, y]] of flare.entries()) {
++      if (i + j >= 5) spark(frame, x + xShift, y - (i % 2), i >= 5 ? 1 : 0, light, amber);
++    }
++    put(frame, 11 + xShift + i % 2, 38 - i, amber);
++    if (i >= 5) spark(frame, 49, 21 - i, 1, light, amber);
++  }
++  if (i >= 8 && i <= 11) {
++    const beadX = [58, 60, 61, 61][i - 8];
++    const beadY = [37, 33, 29, 26][i - 8];
++    const tailColor = i <= 9 ? 0xfc9e36 : 0xb77637;
++    line(frame, beadX - (i === 8 ? 4 : 7), beadY + 2, beadX - 1, beadY, tailColor);
++    if (i <= 10) {
++      spark(frame, beadX, beadY, 1, 0xfff9c1, 0xffbb42);
++      put(frame, beadX - 1, beadY + 1, 0xffd76b);
++      put(frame, beadX - 3, beadY - 2, 0xffdd65);
++    } else {
++      put(frame, beadX, beadY, 0xffd779);
++      put(frame, beadX - 3, beadY + 2, tailColor);
++    }
++  }
++  return frame;
++}
++
++function makeTurtle() {
++  const [idle, raised, hit] = extractPoses('turtle', [
++    [8, 12, 38, 48], [4, 11, 41, 49], [4, 15, 51, 45],
++  ], [[0, 660], [660, 1335], [1335, 2172]]);
++  const staff = makeTurtleStaff();
++  const motions = [
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++    [idle, 0, 1, 0, 42, 44, -86, 14],
++    [idle, 0, 0, -1, 42, 43, -87, 14],
++    [idle, -1, 0, -2, 40, 42, -77, 14],
++    [raised, 0, 1, 1, 41, 28, -66, 18],
++    [raised, -1, -1, -1, 39, 26, -58, 21],
++    [raised, -1, -2, -2, 39, 25, -52, 22],
++    [raised, 0, 0, 1, 41, 27, -34, 23],
++    [hit, 0, -1, 0, 50, 39, -7, 35],
++    [hit, 1, 0, 1, 52, 39, -9, 37],
++    [hit, 0, -1, -2, 49, 39, -23, 33],
++    [hit, -2, -2, -2, 47, 38, -32, 32],
++    [idle, 1, 2, 1, 44, 44, -47, 23],
++    [idle, 0, 1, 0, 42, 43, -61, 17],
++    [idle, 0, 1, 0, 42, 44, -77, 15],
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return turtleMagic(weapon(body, staff, x, y, angle, grip), i, dx);
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant, turtle: makeTurtle }[name];
++if (maker) deliver(name, maker());
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .sprite-build.cjs turtle' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1039ms:
+1 [ 59, 33, 572, 685 ] [ 8, 12, 38, 48 ]
+2 [ 741, 33, 1274, 685 ] [ 4, 11, 41, 49 ]
+3 [ 1390, 64, 2113, 685 ] [ 4, 15, 51, 45 ]
+Frame 1: [8,11] to [51,59]
+Frame 2: [8,12] to [51,59]
+Frame 3: [8,11] to [51,59]
+Frame 4: [6,11] to [53,59]
+Frame 5: [4,2] to [57,59]
+Frame 6: [3,4] to [55,59]
+Frame 7: [2,5] to [56,59]
+Frame 8: [4,11] to [61,59]
+Frame 9: [4,14] to [61,59]
+Frame 10: [5,15] to [61,59]
+Frame 11: [4,14] to [62,59]
+Frame 12: [2,13] to [61,59]
+Frame 13: [9,14] to [61,60]
+Frame 14: [8,13] to [60,59]
+Frame 15: [8,13] to [55,59]
+Frame 16: [8,11] to [51,59]
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\.sprite-build.cjs
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5998ebb3bd61e7b03490eed1a11804e46f35ea60
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,517 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color, name) {
++  const [r, g, b] = toRGB(color);
++  if (name === 'turtle') return g > 125 && g > r * 2.25 + 32 && g > b * 2.25 + 30;
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color, name) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function outlinedPath(frame, points, shadow, main, shine) {
++  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++    path(frame, points.map(([x, y]) => [x + dx, y + dy]), 0x15131e);
++  }
++  path(frame, points.map(([x, y]) => [x, y + 1]), shadow);
++  path(frame, points, main);
++  path(frame, points.map(([x, y]) => [x, y - 1]), shine);
++}
++
++function makeTurtleStaff() {
++  const staff = empty();
++  const wood = [[2, 30], [5, 30], [31, 30], [34, 30]];
++  const hook = [[34, 30], [37, 26], [41, 26], [45, 29], [44, 33], [41, 36], [37, 36], [34, 34], [36, 32]];
++  outlinedPath(staff, wood, 0x6a3427, 0xcb7736, 0xf5b95c);
++  outlinedPath(staff, hook, 0x9a492d, 0xe08a3f, 0xffcd69);
++  line(staff, 3, 29, 4, 31, 0xffcf72);
++  line(staff, 34, 34, 31, 35, 0x2b1a22);
++  line(staff, 31, 35, 28, 36, 0xffba49);
++  for (const [x, y] of [[28, 36], [26, 37], [23, 37]]) {
++    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++      put(staff, x + dx, y + dy, 0x281a23);
++    }
++    put(staff, x, y, 0xeda449);
++  }
++  put(staff, 26, 36, 0xffe3a1);
++  put(staff, 25, 37, 0xc75c2f);
++  return staff;
++}
++
++function weapon(body, sprite, cx, cy, degrees, grip, handRadius = 3.2, rear = false) {
++  const frame = rear ? empty() : body.slice();
++  const angle = degrees * Math.PI / 180;
++  const cos = Math.cos(angle);
++  const sin = Math.sin(angle);
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      if (body[indexOf(x, y)] !== green && (x - cx) ** 2 + (y - cy) ** 2 <= handRadius ** 2) continue;
++      const u = Math.round(grip + (x - cx) * cos + (y - cy) * sin);
++      const v = Math.round(30 - (x - cx) * sin + (y - cy) * cos);
++      const color = inside(u, v) ? sprite[indexOf(u, v)] : green;
++      if (color !== green) put(frame, x, y, color);
++    }
++  }
++  return rear ? layer(frame, body) : frame;
++}
++
++function spark(frame, x, y, radius, light, dark) {
++  line(frame, x - radius, y, x + radius, y, dark);
++  line(frame, x, y - radius, x, y + radius, dark);
++  put(frame, x, y, light);
++}
++
++function turtleMagic(frame, i, xShift) {
++  if (i >= 3 && i <= 7) {
++    const light = 0xfff3a2;
++    const amber = 0xffca52;
++    const flare = i === 3 ? [[27, 38], [30, 39], [34, 38]]
++      : [[23, 35], [27, 37], [31, 36]];
++    for (const [j, [x, y]] of flare.entries()) {
++      if (i + j >= 5) spark(frame, x + xShift, y - (i % 2), i >= 5 ? 1 : 0, light, amber);
++    }
++    put(frame, 11 + xShift + i % 2, 38 - i, amber);
++    if (i >= 5) spark(frame, 49, 21 - i, 1, light, amber);
++  }
++  if (i >= 8 && i <= 11) {
++    const beadX = [58, 60, 61, 61][i - 8];
++    const beadY = [37, 33, 29, 26][i - 8];
++    const tailColor = i <= 9 ? 0xfc9e36 : 0xb77637;
++    line(frame, beadX - (i === 8 ? 4 : 7), beadY + 2, beadX - 1, beadY, tailColor);
++    if (i <= 10) {
++      spark(frame, beadX, beadY, 1, 0xfff9c1, 0xffbb42);
++      put(frame, beadX - 1, beadY + 1, 0xffd76b);
++      put(frame, beadX - 3, beadY - 2, 0xffdd65);
++    } else {
++      put(frame, beadX, beadY, 0xffd779);
++      put(frame, beadX - 3, beadY + 2, tailColor);
++    }
++  }
++  return frame;
++}
++
++function makeTurtle() {
++  const [idle, raised, hit] = extractPoses('turtle', [
++    [8, 12, 38, 48], [4, 11, 41, 49], [4, 15, 51, 45],
++  ], [[0, 660], [660, 1335], [1335, 2172]]);
++  const staff = makeTurtleStaff();
++  const motions = [
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++    [idle, 0, 1, 0, 42, 44, -86, 14],
++    [idle, 0, 0, -1, 42, 43, -87, 14],
++    [idle, -1, 0, -2, 40, 42, -77, 14],
++    [raised, 0, 1, 1, 41, 28, -66, 18],
++    [raised, -1, -1, -1, 39, 26, -58, 21],
++    [raised, -1, -2, -2, 39, 25, -52, 22],
++    [raised, 0, 0, 1, 41, 27, -34, 23],
++    [hit, 0, -1, 0, 50, 39, -7, 35],
++    [hit, 1, 0, 1, 52, 39, -9, 37],
++    [hit, 0, -1, -2, 49, 39, -23, 33],
++    [hit, -2, -2, -2, 47, 38, -32, 32],
++    [idle, 1, 2, 1, 44, 44, -47, 22],
++    [idle, 0, 1, 0, 42, 43, -61, 17],
++    [idle, 0, 1, 0, 42, 44, -77, 15],
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return turtleMagic(weapon(body, staff, x, y, angle, grip), i, dx);
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant, turtle: makeTurtle }[name];
++if (maker) deliver(name, maker());
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .sprite-build.cjs turtle' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 999ms:
+1 [ 59, 33, 572, 685 ] [ 8, 12, 38, 48 ]
+2 [ 741, 33, 1274, 685 ] [ 4, 11, 41, 49 ]
+3 [ 1390, 64, 2113, 685 ] [ 4, 15, 51, 45 ]
+Frame 1: [8,11] to [51,59]
+Frame 2: [8,12] to [51,59]
+Frame 3: [8,11] to [51,59]
+Frame 4: [6,11] to [53,59]
+Frame 5: [4,2] to [57,59]
+Frame 6: [3,4] to [55,59]
+Frame 7: [2,5] to [56,59]
+Frame 8: [4,11] to [61,59]
+Frame 9: [4,14] to [61,59]
+Frame 10: [5,15] to [61,59]
+Frame 11: [4,14] to [62,59]
+Frame 12: [2,13] to [61,59]
+Frame 13: [9,14] to [62,59]
+Frame 14: [8,13] to [60,59]
+Frame 15: [8,13] to [55,59]
+Frame 16: [8,11] to [51,59]
+
+codex
+แผ่นเต่าเสร็จแล้วครับ คทาใช้รูปทรงและขนาดเดิมทุกเฟรม ผมจะทำลิงเป็นตัวสุดท้าย โดยให้จังหวะหมุนกระบองกับจังหวะฟาดแยกกันชัดเจนครับ
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Copy-Item -LiteralPath 'C:/Users/User/.codex/generated_images/01a2261e-1d6a-7ea2-bdba-27d5cdd73ca7/exec-a3603f59-92b5-4d01-b81d-d2c3a2f60f09.png' -Destination '.sprite-monkey-source.png'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1258ms:
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\.sprite-build.cjs
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab8bbd51edee65d7ebb28297f0e8b4361f4068da
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,595 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color, name) {
++  const [r, g, b] = toRGB(color);
++  if (name === 'turtle') return g > 125 && g > r * 2.25 + 32 && g > b * 2.25 + 30;
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color, name) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function outlinedPath(frame, points, shadow, main, shine) {
++  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++    path(frame, points.map(([x, y]) => [x + dx, y + dy]), 0x15131e);
++  }
++  path(frame, points.map(([x, y]) => [x, y + 1]), shadow);
++  path(frame, points, main);
++  path(frame, points.map(([x, y]) => [x, y - 1]), shine);
++}
++
++function makeTurtleStaff() {
++  const staff = empty();
++  const wood = [[2, 30], [5, 30], [31, 30], [34, 30]];
++  const hook = [[34, 30], [37, 26], [41, 26], [45, 29], [44, 33], [41, 36], [37, 36], [34, 34], [36, 32]];
++  outlinedPath(staff, wood, 0x6a3427, 0xcb7736, 0xf5b95c);
++  outlinedPath(staff, hook, 0x9a492d, 0xe08a3f, 0xffcd69);
++  line(staff, 3, 29, 4, 31, 0xffcf72);
++  line(staff, 34, 34, 31, 35, 0x2b1a22);
++  line(staff, 31, 35, 28, 36, 0xffba49);
++  for (const [x, y] of [[28, 36], [26, 37], [23, 37]]) {
++    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++      put(staff, x + dx, y + dy, 0x281a23);
++    }
++    put(staff, x, y, 0xeda449);
++  }
++  put(staff, 26, 36, 0xffe3a1);
++  put(staff, 25, 37, 0xc75c2f);
++  return staff;
++}
++
++function weapon(body, sprite, cx, cy, degrees, grip, handRadius = 3.2, rear = false) {
++  const frame = rear ? empty() : body.slice();
++  const angle = degrees * Math.PI / 180;
++  const cos = Math.cos(angle);
++  const sin = Math.sin(angle);
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      if (body[indexOf(x, y)] !== green && (x - cx) ** 2 + (y - cy) ** 2 <= handRadius ** 2) continue;
++      const u = Math.round(grip + (x - cx) * cos + (y - cy) * sin);
++      const v = Math.round(30 - (x - cx) * sin + (y - cy) * cos);
++      const color = inside(u, v) ? sprite[indexOf(u, v)] : green;
++      if (color !== green) put(frame, x, y, color);
++    }
++  }
++  return rear ? layer(frame, body) : frame;
++}
++
++function spark(frame, x, y, radius, light, dark) {
++  line(frame, x - radius, y, x + radius, y, dark);
++  line(frame, x, y - radius, x, y + radius, dark);
++  put(frame, x, y, light);
++}
++
++function turtleMagic(frame, i, xShift) {
++  if (i >= 3 && i <= 7) {
++    const light = 0xfff3a2;
++    const amber = 0xffca52;
++    const flare = i === 3 ? [[27, 38], [30, 39], [34, 38]]
++      : [[23, 35], [27, 37], [31, 36]];
++    for (const [j, [x, y]] of flare.entries()) {
++      if (i + j >= 5) spark(frame, x + xShift, y - (i % 2), i >= 5 ? 1 : 0, light, amber);
++    }
++    put(frame, 11 + xShift + i % 2, 38 - i, amber);
++    if (i >= 5) spark(frame, 49, 21 - i, 1, light, amber);
++  }
++  if (i >= 8 && i <= 11) {
++    const beadX = [58, 60, 61, 61][i - 8];
++    const beadY = [37, 33, 29, 26][i - 8];
++    const tailColor = i <= 9 ? 0xfc9e36 : 0xb77637;
++    line(frame, beadX - (i === 8 ? 4 : 7), beadY + 2, beadX - 1, beadY, tailColor);
++    if (i <= 10) {
++      spark(frame, beadX, beadY, 1, 0xfff9c1, 0xffbb42);
++      put(frame, beadX - 1, beadY + 1, 0xffd76b);
++      put(frame, beadX - 3, beadY - 2, 0xffdd65);
++    } else {
++      put(frame, beadX, beadY, 0xffd779);
++      put(frame, beadX - 3, beadY + 2, tailColor);
++    }
++  }
++  return frame;
++}
++
++function makeTurtle() {
++  const [idle, raised, hit] = extractPoses('turtle', [
++    [8, 12, 38, 48], [4, 11, 41, 49], [4, 15, 51, 45],
++  ], [[0, 660], [660, 1335], [1335, 2172]]);
++  const staff = makeTurtleStaff();
++  const motions = [
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++    [idle, 0, 1, 0, 42, 44, -86, 14],
++    [idle, 0, 0, -1, 42, 43, -87, 14],
++    [idle, -1, 0, -2, 40, 42, -77, 14],
++    [raised, 0, 1, 1, 41, 28, -66, 18],
++    [raised, -1, -1, -1, 39, 26, -58, 21],
++    [raised, -1, -2, -2, 39, 25, -52, 22],
++    [raised, 0, 0, 1, 41, 27, -34, 23],
++    [hit, 0, -1, 0, 50, 39, -7, 35],
++    [hit, 1, 0, 1, 52, 39, -9, 37],
++    [hit, 0, -1, -2, 49, 39, -23, 33],
++    [hit, -2, -2, -2, 47, 38, -32, 32],
++    [idle, 1, 2, 1, 44, 44, -47, 22],
++    [idle, 0, 1, 0, 42, 43, -61, 17],
++    [idle, 0, 1, 0, 42, 44, -77, 15],
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return turtleMagic(weapon(body, staff, x, y, angle, grip), i, dx);
++  });
++}
++
++function makeMonkeyStaff() {
++  const staff = empty();
++  outlinedPath(staff, [[2, 30], [51, 30]], 0x7b3c29, 0xc58043, 0xf3ba6c);
++  for (const x of [2, 48]) {
++    line(staff, x + 1, 28, x + 3, 28, 0x251722);
++    line(staff, x + 1, 32, x + 3, 32, 0x251722);
++    line(staff, x + 1, 29, x + 3, 29, 0xffda7c);
++    line(staff, x + 1, 30, x + 3, 30, 0xf8ac41);
++    line(staff, x + 1, 31, x + 3, 31, 0xb9662f);
++  }
++  for (const x of [8, 13, 18, 30, 35, 40, 45]) {
++    line(staff, x, 29, x + 1, 31, 0x82482d);
++    put(staff, x + 1, 29, 0xffcc73);
++  }
++  return staff;
++}
++
++function monkeyTrail(frame, i) {
++  if (i >= 4 && i <= 6) {
++    const trails = [
++      [[45, 7], [51, 9], [56, 14], [58, 20]],
++      [[32, 18], [42, 16], [51, 17], [57, 21]],
++      [[50, 11], [56, 15], [59, 20], [59, 26]],
++    ];
++    path(frame, trails[i - 4], [0xd6a15a, 0xe09748, 0xe6a24d][i - 4]);
++    const [x, y] = trails[i - 4][0];
++    put(frame, x - 2, y + 1, 0xb37f4b);
++  }
++  if (i === 8) {
++    path(frame, [[53, 29], [57, 34], [60, 43], [60, 50], [56, 57], [52, 59]], 0xa64d28);
++    path(frame, [[55, 32], [59, 38], [61, 46], [60, 52], [55, 57]], 0xff8830);
++    path(frame, [[59, 40], [60, 47], [58, 53], [54, 57]], 0xffda72);
++    spark(frame, 57, 57, 1, 0xfff1a0, 0xffae40);
++  }
++  if (i === 9) {
++    path(frame, [[61, 48], [61, 53], [58, 57], [51, 59]], 0xb6572c);
++    path(frame, [[60, 51], [59, 55], [55, 58], [51, 58]], 0xff9f3e);
++    spark(frame, 57, 58, 2, 0xfff4b4, 0xffaa42);
++    put(frame, 61, 58, 0xffc65a);
++    put(frame, 50, 60, 0xe48a36);
++  }
++  if (i === 10) {
++    put(frame, 60, 57, 0xd8974e);
++    put(frame, 53, 58, 0xd8974e);
++    put(frame, 57, 60, 0xb96836);
++  }
++  return frame;
++}
++
++function makeMonkey() {
++  const [idle, spin, overhead, hit] = extractPoses('monkey', [
++    [9, 12, 39, 48], [7, 11, 46, 49], [6, 9, 43, 51], [5, 15, 49, 45],
++  ]);
++  const staff = makeMonkeyStaff();
++  const motions = [
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++    [idle, 0, 1, 0, 40, 42, -27, 29],
++    [idle, 0, 0, -1, 39, 41, -31, 28],
++    [idle, -1, -1, -2, 38, 40, -64, 22],
++    [spin, 0, 0, 0, 49, 33, -116, 26, true],
++    [spin, -1, -1, -1, 47, 32, -169, 14, true],
++    [spin, -2, 0, -2, 46, 33, -232, 24],
++    [overhead, 0, -2, 0, 41, 20, -339, 42, true],
++    [hit, 0, 0, 0, 51, 52, 27, 43],
++    [hit, 1, 1, 1, 52, 53, 21, 43],
++    [hit, -1, -1, 0, 50, 51, 6, 41],
++    [hit, -2, -3, -1, 48, 49, -8, 38],
++    [idle, 1, 2, 1, 41, 43, -20, 30],
++    [idle, 0, 1, 1, 40, 42, -25, 29],
++    [idle, 0, 1, 0, 40, 42, -26, 29],
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip, behind], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return monkeyTrail(weapon(body, staff, x, y, angle, grip, 3.2, behind), i);
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant, turtle: makeTurtle, monkey: makeMonkey }[name];
++if (maker) deliver(name, maker());
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .sprite-build.cjs monkey' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1015ms:
+1 [ 48, 162, 380, 575 ] [ 9, 12, 39, 48 ]
+2 [ 599, 158, 1000, 575 ] [ 7, 11, 46, 49 ]
+3 [ 1141, 153, 1514, 575 ] [ 6, 9, 43, 51 ]
+4 [ 1688, 185, 2120, 575 ] [ 5, 15, 49, 45 ]
+Frame 1: [9,12] to [61,59]
+Frame 2: [9,13] to [61,59]
+Frame 3: [9,12] to [60,59]
+Frame 4: [7,11] to [52,59]
+Frame 5: [7,7] to [61,59]
+Frame 6: [6,10] to [60,59]
+Frame 7: [4,11] to [60,59]
+Frame 8: [3,4] to [50,59]
+Frame 9: [5,15] to [61,59]
+Frame 10: [6,16] to [61,60]
+Frame 11: [4,14] to [61,60]
+Frame 12: [3,12] to [62,59]
+Frame 13: [10,14] to [62,59]
+Frame 14: [9,13] to [61,59]
+Frame 15: [9,13] to [61,59]
+Frame 16: [9,12] to [61,59]
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\.sprite-build.cjs
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9f917ebf845fe651580a072dc1935e33ee08dc4
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,595 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color, name) {
++  const [r, g, b] = toRGB(color);
++  if (name === 'turtle') return g > 125 && g > r * 2.25 + 32 && g > b * 2.25 + 30;
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color, name) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function outlinedPath(frame, points, shadow, main, shine) {
++  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++    path(frame, points.map(([x, y]) => [x + dx, y + dy]), 0x15131e);
++  }
++  path(frame, points.map(([x, y]) => [x, y + 1]), shadow);
++  path(frame, points, main);
++  path(frame, points.map(([x, y]) => [x, y - 1]), shine);
++}
++
++function makeTurtleStaff() {
++  const staff = empty();
++  const wood = [[2, 30], [5, 30], [31, 30], [34, 30]];
++  const hook = [[34, 30], [37, 26], [41, 26], [45, 29], [44, 33], [41, 36], [37, 36], [34, 34], [36, 32]];
++  outlinedPath(staff, wood, 0x6a3427, 0xcb7736, 0xf5b95c);
++  outlinedPath(staff, hook, 0x9a492d, 0xe08a3f, 0xffcd69);
++  line(staff, 3, 29, 4, 31, 0xffcf72);
++  line(staff, 34, 34, 31, 35, 0x2b1a22);
++  line(staff, 31, 35, 28, 36, 0xffba49);
++  for (const [x, y] of [[28, 36], [26, 37], [23, 37]]) {
++    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++      put(staff, x + dx, y + dy, 0x281a23);
++    }
++    put(staff, x, y, 0xeda449);
++  }
++  put(staff, 26, 36, 0xffe3a1);
++  put(staff, 25, 37, 0xc75c2f);
++  return staff;
++}
++
++function weapon(body, sprite, cx, cy, degrees, grip, handRadius = 3.2, rear = false) {
++  const frame = rear ? empty() : body.slice();
++  const angle = degrees * Math.PI / 180;
++  const cos = Math.cos(angle);
++  const sin = Math.sin(angle);
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      if (body[indexOf(x, y)] !== green && (x - cx) ** 2 + (y - cy) ** 2 <= handRadius ** 2) continue;
++      const u = Math.round(grip + (x - cx) * cos + (y - cy) * sin);
++      const v = Math.round(30 - (x - cx) * sin + (y - cy) * cos);
++      const color = inside(u, v) ? sprite[indexOf(u, v)] : green;
++      if (color !== green) put(frame, x, y, color);
++    }
++  }
++  return rear ? layer(frame, body) : frame;
++}
++
++function spark(frame, x, y, radius, light, dark) {
++  line(frame, x - radius, y, x + radius, y, dark);
++  line(frame, x, y - radius, x, y + radius, dark);
++  put(frame, x, y, light);
++}
++
++function turtleMagic(frame, i, xShift) {
++  if (i >= 3 && i <= 7) {
++    const light = 0xfff3a2;
++    const amber = 0xffca52;
++    const flare = i === 3 ? [[27, 38], [30, 39], [34, 38]]
++      : [[23, 35], [27, 37], [31, 36]];
++    for (const [j, [x, y]] of flare.entries()) {
++      if (i + j >= 5) spark(frame, x + xShift, y - (i % 2), i >= 5 ? 1 : 0, light, amber);
++    }
++    put(frame, 11 + xShift + i % 2, 38 - i, amber);
++    if (i >= 5) spark(frame, 49, 21 - i, 1, light, amber);
++  }
++  if (i >= 8 && i <= 11) {
++    const beadX = [58, 60, 61, 61][i - 8];
++    const beadY = [37, 33, 29, 26][i - 8];
++    const tailColor = i <= 9 ? 0xfc9e36 : 0xb77637;
++    line(frame, beadX - (i === 8 ? 4 : 7), beadY + 2, beadX - 1, beadY, tailColor);
++    if (i <= 10) {
++      spark(frame, beadX, beadY, 1, 0xfff9c1, 0xffbb42);
++      put(frame, beadX - 1, beadY + 1, 0xffd76b);
++      put(frame, beadX - 3, beadY - 2, 0xffdd65);
++    } else {
++      put(frame, beadX, beadY, 0xffd779);
++      put(frame, beadX - 3, beadY + 2, tailColor);
++    }
++  }
++  return frame;
++}
++
++function makeTurtle() {
++  const [idle, raised, hit] = extractPoses('turtle', [
++    [8, 12, 38, 48], [4, 11, 41, 49], [4, 15, 51, 45],
++  ], [[0, 660], [660, 1335], [1335, 2172]]);
++  const staff = makeTurtleStaff();
++  const motions = [
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++    [idle, 0, 1, 0, 42, 44, -86, 14],
++    [idle, 0, 0, -1, 42, 43, -87, 14],
++    [idle, -1, 0, -2, 40, 42, -77, 14],
++    [raised, 0, 1, 1, 41, 28, -66, 18],
++    [raised, -1, -1, -1, 39, 26, -58, 21],
++    [raised, -1, -2, -2, 39, 25, -52, 22],
++    [raised, 0, 0, 1, 41, 27, -34, 23],
++    [hit, 0, -1, 0, 50, 39, -7, 35],
++    [hit, 1, 0, 1, 52, 39, -9, 37],
++    [hit, 0, -1, -2, 49, 39, -23, 33],
++    [hit, -2, -2, -2, 47, 38, -32, 32],
++    [idle, 1, 2, 1, 44, 44, -47, 22],
++    [idle, 0, 1, 0, 42, 43, -61, 17],
++    [idle, 0, 1, 0, 42, 44, -77, 15],
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return turtleMagic(weapon(body, staff, x, y, angle, grip), i, dx);
++  });
++}
++
++function makeMonkeyStaff() {
++  const staff = empty();
++  outlinedPath(staff, [[2, 30], [51, 30]], 0x7b3c29, 0xc58043, 0xf3ba6c);
++  for (const x of [2, 48]) {
++    line(staff, x + 1, 28, x + 3, 28, 0x251722);
++    line(staff, x + 1, 32, x + 3, 32, 0x251722);
++    line(staff, x + 1, 29, x + 3, 29, 0xffda7c);
++    line(staff, x + 1, 30, x + 3, 30, 0xf8ac41);
++    line(staff, x + 1, 31, x + 3, 31, 0xb9662f);
++  }
++  for (const x of [8, 13, 18, 30, 35, 40, 45]) {
++    line(staff, x, 29, x + 1, 31, 0x82482d);
++    put(staff, x + 1, 29, 0xffcc73);
++  }
++  return staff;
++}
++
++function monkeyTrail(frame, i) {
++  if (i >= 4 && i <= 6) {
++    const trails = [
++      [[45, 7], [51, 9], [56, 14], [58, 20]],
++      [[32, 18], [42, 16], [51, 17], [57, 21]],
++      [[50, 11], [56, 15], [59, 20], [59, 26]],
++    ];
++    path(frame, trails[i - 4], [0xd6a15a, 0xe09748, 0xe6a24d][i - 4]);
++    const [x, y] = trails[i - 4][0];
++    put(frame, x - 2, y + 1, 0xb37f4b);
++  }
++  if (i === 8) {
++    path(frame, [[53, 29], [57, 34], [60, 43], [60, 50], [56, 57], [52, 59]], 0xa64d28);
++    path(frame, [[55, 32], [59, 38], [61, 46], [60, 52], [55, 57]], 0xff8830);
++    path(frame, [[59, 40], [60, 47], [58, 53], [54, 57]], 0xffda72);
++    spark(frame, 57, 57, 1, 0xfff1a0, 0xffae40);
++  }
++  if (i === 9) {
++    path(frame, [[61, 48], [61, 53], [58, 57], [51, 59]], 0xb6572c);
++    path(frame, [[60, 51], [59, 55], [55, 58], [51, 58]], 0xff9f3e);
++    spark(frame, 57, 58, 2, 0xfff4b4, 0xffaa42);
++    put(frame, 61, 58, 0xffc65a);
++    put(frame, 50, 60, 0xe48a36);
++  }
++  if (i === 10) {
++    put(frame, 60, 57, 0xd8974e);
++    put(frame, 53, 58, 0xd8974e);
++    put(frame, 57, 60, 0xb96836);
++  }
++  return frame;
++}
++
++function makeMonkey() {
++  const [idle, spin, overhead, hit] = extractPoses('monkey', [
++    [9, 12, 39, 48], [7, 11, 46, 49], [6, 9, 43, 51], [5, 15, 49, 45],
++  ]);
++  const staff = makeMonkeyStaff();
++  const motions = [
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++    [idle, 0, 1, 0, 40, 42, -27, 29],
++    [idle, 0, 0, -1, 39, 41, -31, 28],
++    [idle, -1, -1, -2, 38, 40, -64, 22],
++    [spin, 0, 0, 0, 49, 33, -116, 26, true],
++    [spin, -1, -1, -1, 47, 32, -197, 14],
++    [spin, -2, 0, -2, 46, 33, -232, 24],
++    [overhead, 0, -2, 0, 41, 20, -339, 42, true],
++    [hit, 0, 0, 0, 51, 52, 27, 43],
++    [hit, 1, 1, 1, 52, 53, 21, 43],
++    [hit, -1, -1, 0, 50, 51, 6, 41],
++    [hit, -2, -3, -1, 48, 49, -8, 38],
++    [idle, 1, 2, 1, 41, 43, -20, 30],
++    [idle, 0, 1, 1, 40, 42, -25, 29],
++    [idle, 0, 1, 0, 40, 42, -26, 29],
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip, behind], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return monkeyTrail(weapon(body, staff, x, y, angle, grip, 3.2, behind), i);
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant, turtle: makeTurtle, monkey: makeMonkey }[name];
++if (maker) deliver(name, maker());
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .sprite-build.cjs monkey' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 966ms:
+1 [ 48, 162, 380, 575 ] [ 9, 12, 39, 48 ]
+2 [ 599, 158, 1000, 575 ] [ 7, 11, 46, 49 ]
+3 [ 1141, 153, 1514, 575 ] [ 6, 9, 43, 51 ]
+4 [ 1688, 185, 2120, 575 ] [ 5, 15, 49, 45 ]
+Frame 1: [9,12] to [61,59]
+Frame 2: [9,13] to [61,59]
+Frame 3: [9,12] to [60,59]
+Frame 4: [7,11] to [52,59]
+Frame 5: [7,7] to [61,59]
+Frame 6: [6,10] to [59,59]
+Frame 7: [4,11] to [60,59]
+Frame 8: [3,4] to [50,59]
+Frame 9: [5,15] to [61,59]
+Frame 10: [6,16] to [61,60]
+Frame 11: [4,14] to [61,60]
+Frame 12: [3,12] to [62,59]
+Frame 13: [10,14] to [62,59]
+Frame 14: [9,13] to [61,59]
+Frame 15: [9,13] to [61,59]
+Frame 16: [9,12] to [61,59]
+
+codex
+แผ่นลิงเสร็จแล้วครับ ผมกำลังเปิดไฟล์ GIF ทั้งสามตัวเพื่อตรวจว่าครบ 16 เฟรม เฟรมละ 90 มิลลิวินาที และภาพตรงกับแผ่น PNG ทุกเฟรมครับ
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Add-Type -AssemblyName System.Drawing
+"'$dimension = [System.Drawing.Imaging.FrameDimension]::Time
+foreach ($character in @('"'elephant','turtle','monkey')) {
+  "'$sheet = [System.Drawing.Bitmap]::new((Resolve-Path -LiteralPath "${character}_attack.png").Path)
+  $anim = [System.Drawing.Bitmap]::new((Resolve-Path -LiteralPath "${character}_attack.gif").Path)
+  try {
+    if ($sheet.Width -ne 256 -or $sheet.Height -ne 256) { throw "$character invalid sheet size" }
+    if ($anim.Width -ne 64 -or $anim.Height -ne 64 -or $anim.GetFrameCount($dimension) -ne 16) { throw "$character invalid GIF format" }
+    $delays = $anim.GetPropertyItem(20736).Value
+    $loop = [BitConverter]::ToUInt16($anim.GetPropertyItem(20737).Value,0)
+    if ($loop -ne 0 -or $delays.Length -ne 64) { throw "$character invalid loop or timing metadata" }
+    for ($frame = 0; $frame -lt 16; $frame++) {
+      if ([BitConverter]::ToUInt32($delays, $frame * 4) -ne 9) { throw "$character invalid frame time" }
+      [void] $anim.SelectActiveFrame($dimension,$frame)
+      $ox = ($frame % 4) * 64
+      $oy = ($frame -shr 2) * 64
+      for ($y = 0; $y -lt 64; $y++) {
+        for ($x = 0; $x -lt 64; $x++) {
+          $color = $anim.GetPixel($x,$y).ToArgb()
+          if ($color -ne $sheet.GetPixel($ox+$x,$oy+$y).ToArgb()) { throw "$character frame $frame PNG and GIF differ" }
+          if (($x -eq 0 -or $x -eq 63 -or $y -eq 0 -or $y -eq 63) -and $color -ne -16711936) { throw "$character frame touches its edges" }
+          if ($frame -eq 15 -and $color -ne $sheet.GetPixel($x,$y).ToArgb()) { throw "$character loop endpoints differ" }
+        }
+      }
+    }
+    Write-Output "$character 256x256 PNG, 64x64 GIF, 16 frames, 90 ms/frame, infinite loop, exact pixel match"
+  } finally { $sheet.Dispose(); $anim.Dispose() }
+}' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 2846ms:
+elephant 256x256 PNG, 64x64 GIF, 16 frames, 90 ms/frame, infinite loop, exact pixel match
+turtle 256x256 PNG, 64x64 GIF, 16 frames, 90 ms/frame, infinite loop, exact pixel match
+monkey 256x256 PNG, 64x64 GIF, 16 frames, 90 ms/frame, infinite loop, exact pixel match
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\REPORT_TH.txt
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9f917ebf845fe651580a072dc1935e33ee08dc4
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,595 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color, name) {
++  const [r, g, b] = toRGB(color);
++  if (name === 'turtle') return g > 125 && g > r * 2.25 + 32 && g > b * 2.25 + 30;
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color, name) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function outlinedPath(frame, points, shadow, main, shine) {
++  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++    path(frame, points.map(([x, y]) => [x + dx, y + dy]), 0x15131e);
++  }
++  path(frame, points.map(([x, y]) => [x, y + 1]), shadow);
++  path(frame, points, main);
++  path(frame, points.map(([x, y]) => [x, y - 1]), shine);
++}
++
++function makeTurtleStaff() {
++  const staff = empty();
++  const wood = [[2, 30], [5, 30], [31, 30], [34, 30]];
++  const hook = [[34, 30], [37, 26], [41, 26], [45, 29], [44, 33], [41, 36], [37, 36], [34, 34], [36, 32]];
++  outlinedPath(staff, wood, 0x6a3427, 0xcb7736, 0xf5b95c);
++  outlinedPath(staff, hook, 0x9a492d, 0xe08a3f, 0xffcd69);
++  line(staff, 3, 29, 4, 31, 0xffcf72);
++  line(staff, 34, 34, 31, 35, 0x2b1a22);
++  line(staff, 31, 35, 28, 36, 0xffba49);
++  for (const [x, y] of [[28, 36], [26, 37], [23, 37]]) {
++    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
++      put(staff, x + dx, y + dy, 0x281a23);
++    }
++    put(staff, x, y, 0xeda449);
++  }
++  put(staff, 26, 36, 0xffe3a1);
++  put(staff, 25, 37, 0xc75c2f);
++  return staff;
++}
++
++function weapon(body, sprite, cx, cy, degrees, grip, handRadius = 3.2, rear = false) {
++  const frame = rear ? empty() : body.slice();
++  const angle = degrees * Math.PI / 180;
++  const cos = Math.cos(angle);
++  const sin = Math.sin(angle);
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      if (body[indexOf(x, y)] !== green && (x - cx) ** 2 + (y - cy) ** 2 <= handRadius ** 2) continue;
++      const u = Math.round(grip + (x - cx) * cos + (y - cy) * sin);
++      const v = Math.round(30 - (x - cx) * sin + (y - cy) * cos);
++      const color = inside(u, v) ? sprite[indexOf(u, v)] : green;
++      if (color !== green) put(frame, x, y, color);
++    }
++  }
++  return rear ? layer(frame, body) : frame;
++}
++
++function spark(frame, x, y, radius, light, dark) {
++  line(frame, x - radius, y, x + radius, y, dark);
++  line(frame, x, y - radius, x, y + radius, dark);
++  put(frame, x, y, light);
++}
++
++function turtleMagic(frame, i, xShift) {
++  if (i >= 3 && i <= 7) {
++    const light = 0xfff3a2;
++    const amber = 0xffca52;
++    const flare = i === 3 ? [[27, 38], [30, 39], [34, 38]]
++      : [[23, 35], [27, 37], [31, 36]];
++    for (const [j, [x, y]] of flare.entries()) {
++      if (i + j >= 5) spark(frame, x + xShift, y - (i % 2), i >= 5 ? 1 : 0, light, amber);
++    }
++    put(frame, 11 + xShift + i % 2, 38 - i, amber);
++    if (i >= 5) spark(frame, 49, 21 - i, 1, light, amber);
++  }
++  if (i >= 8 && i <= 11) {
++    const beadX = [58, 60, 61, 61][i - 8];
++    const beadY = [37, 33, 29, 26][i - 8];
++    const tailColor = i <= 9 ? 0xfc9e36 : 0xb77637;
++    line(frame, beadX - (i === 8 ? 4 : 7), beadY + 2, beadX - 1, beadY, tailColor);
++    if (i <= 10) {
++      spark(frame, beadX, beadY, 1, 0xfff9c1, 0xffbb42);
++      put(frame, beadX - 1, beadY + 1, 0xffd76b);
++      put(frame, beadX - 3, beadY - 2, 0xffdd65);
++    } else {
++      put(frame, beadX, beadY, 0xffd779);
++      put(frame, beadX - 3, beadY + 2, tailColor);
++    }
++  }
++  return frame;
++}
++
++function makeTurtle() {
++  const [idle, raised, hit] = extractPoses('turtle', [
++    [8, 12, 38, 48], [4, 11, 41, 49], [4, 15, 51, 45],
++  ], [[0, 660], [660, 1335], [1335, 2172]]);
++  const staff = makeTurtleStaff();
++  const motions = [
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++    [idle, 0, 1, 0, 42, 44, -86, 14],
++    [idle, 0, 0, -1, 42, 43, -87, 14],
++    [idle, -1, 0, -2, 40, 42, -77, 14],
++    [raised, 0, 1, 1, 41, 28, -66, 18],
++    [raised, -1, -1, -1, 39, 26, -58, 21],
++    [raised, -1, -2, -2, 39, 25, -52, 22],
++    [raised, 0, 0, 1, 41, 27, -34, 23],
++    [hit, 0, -1, 0, 50, 39, -7, 35],
++    [hit, 1, 0, 1, 52, 39, -9, 37],
++    [hit, 0, -1, -2, 49, 39, -23, 33],
++    [hit, -2, -2, -2, 47, 38, -32, 32],
++    [idle, 1, 2, 1, 44, 44, -47, 22],
++    [idle, 0, 1, 0, 42, 43, -61, 17],
++    [idle, 0, 1, 0, 42, 44, -77, 15],
++    [idle, 0, 0, 0, 42, 43, -87, 14],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return turtleMagic(weapon(body, staff, x, y, angle, grip), i, dx);
++  });
++}
++
++function makeMonkeyStaff() {
++  const staff = empty();
++  outlinedPath(staff, [[2, 30], [51, 30]], 0x7b3c29, 0xc58043, 0xf3ba6c);
++  for (const x of [2, 48]) {
++    line(staff, x + 1, 28, x + 3, 28, 0x251722);
++    line(staff, x + 1, 32, x + 3, 32, 0x251722);
++    line(staff, x + 1, 29, x + 3, 29, 0xffda7c);
++    line(staff, x + 1, 30, x + 3, 30, 0xf8ac41);
++    line(staff, x + 1, 31, x + 3, 31, 0xb9662f);
++  }
++  for (const x of [8, 13, 18, 30, 35, 40, 45]) {
++    line(staff, x, 29, x + 1, 31, 0x82482d);
++    put(staff, x + 1, 29, 0xffcc73);
++  }
++  return staff;
++}
++
++function monkeyTrail(frame, i) {
++  if (i >= 4 && i <= 6) {
++    const trails = [
++      [[45, 7], [51, 9], [56, 14], [58, 20]],
++      [[32, 18], [42, 16], [51, 17], [57, 21]],
++      [[50, 11], [56, 15], [59, 20], [59, 26]],
++    ];
++    path(frame, trails[i - 4], [0xd6a15a, 0xe09748, 0xe6a24d][i - 4]);
++    const [x, y] = trails[i - 4][0];
++    put(frame, x - 2, y + 1, 0xb37f4b);
++  }
++  if (i === 8) {
++    path(frame, [[53, 29], [57, 34], [60, 43], [60, 50], [56, 57], [52, 59]], 0xa64d28);
++    path(frame, [[55, 32], [59, 38], [61, 46], [60, 52], [55, 57]], 0xff8830);
++    path(frame, [[59, 40], [60, 47], [58, 53], [54, 57]], 0xffda72);
++    spark(frame, 57, 57, 1, 0xfff1a0, 0xffae40);
++  }
++  if (i === 9) {
++    path(frame, [[61, 48], [61, 53], [58, 57], [51, 59]], 0xb6572c);
++    path(frame, [[60, 51], [59, 55], [55, 58], [51, 58]], 0xff9f3e);
++    spark(frame, 57, 58, 2, 0xfff4b4, 0xffaa42);
++    put(frame, 61, 58, 0xffc65a);
++    put(frame, 50, 60, 0xe48a36);
++  }
++  if (i === 10) {
++    put(frame, 60, 57, 0xd8974e);
++    put(frame, 53, 58, 0xd8974e);
++    put(frame, 57, 60, 0xb96836);
++  }
++  return frame;
++}
++
++function makeMonkey() {
++  const [idle, spin, overhead, hit] = extractPoses('monkey', [
++    [9, 12, 39, 48], [7, 11, 46, 49], [6, 9, 43, 51], [5, 15, 49, 45],
++  ]);
++  const staff = makeMonkeyStaff();
++  const motions = [
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++    [idle, 0, 1, 0, 40, 42, -27, 29],
++    [idle, 0, 0, -1, 39, 41, -31, 28],
++    [idle, -1, -1, -2, 38, 40, -64, 22],
++    [spin, 0, 0, 0, 49, 33, -116, 26, true],
++    [spin, -1, -1, -1, 47, 32, -197, 14],
++    [spin, -2, 0, -2, 46, 33, -232, 24],
++    [overhead, 0, -2, 0, 41, 20, -339, 42, true],
++    [hit, 0, 0, 0, 51, 52, 27, 43],
++    [hit, 1, 1, 1, 52, 53, 21, 43],
++    [hit, -1, -1, 0, 50, 51, 6, 41],
++    [hit, -2, -3, -1, 48, 49, -8, 38],
++    [idle, 1, 2, 1, 41, 43, -20, 30],
++    [idle, 0, 1, 1, 40, 42, -25, 29],
++    [idle, 0, 1, 0, 40, 42, -26, 29],
++    [idle, 0, 0, 0, 40, 41, -26, 29],
++  ];
++  return motions.map(([base, dx, dy, lean, x, y, angle, grip, behind], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean));
++    return monkeyTrail(weapon(body, staff, x, y, angle, grip, 3.2, behind), i);
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant, turtle: makeTurtle, monkey: makeMonkey }[name];
++if (maker) deliver(name, maker());
+diff --git a/art/incoming/luckypx/codex2/REPORT_TH.txt b/art/incoming/luckypx/codex2/REPORT_TH.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..98b786245c91382e76ab4374b886ad4c9f10343f
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/REPORT_TH.txt
+@@ -0,0 +1,14 @@
++ช้าง — elephant_attack.png และ elephant_attack.gif
++ยกขาหน้าแล้วกระแทกพร้อมกัน เกิดวงฝุ่นแผ่ออกบนพื้น
++
++เต่า — turtle_attack.png และ turtle_attack.gif
++ยกคทาให้ลูกประคำเรืองแสง แล้วแทงคทาปล่อยลูกแสงสีทองไปทางขวา
++
++ลิง — monkey_attack.png และ monkey_attack.gif
++หมุนกระบอง ยกเหนือหัว แล้วฟาดลงพร้อมเส้นโค้งสีส้ม
++
++ใช้ ImageGen วาดท่าหลักจาก ref ของแต่ละตัวตามสไตล์แผ่นจิ้งจอก แล้วจัดเฟรมและวาดเอฟเฟกต์ในขนาดจริง คทาเต่าและกระบองลิงใช้รูปทรงและขนาดเดียวกันตลอด
++รายละเอียดใบหน้าและลวดลายเล็ก ๆ บางจุดเปลี่ยนจากภาพวาดอ้างอิงเมื่อวาดใหม่เป็นพิกเซล
++
++ตรวจแล้วว่า PNG ทุกแผ่นมีขนาด 256 × 256 พิกเซล พื้นหลัง #00FF00 แบ่งเป็น 16 ช่อง ช่องละ 64 × 64 พิกเซล
++GIF ทั้งสามมีขนาด 64 × 64 พิกเซล ครบ 16 เฟรม วนซ้ำ เฟรมละ 90 มิลลิวินาที ภาพตรงกับแผ่น PNG ทุกเฟรม และเฟรมสุดท้ายตรงกับเฟรมแรก
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Remove-Item -LiteralPath '.sprite-build.cjs','.sprite-elephant-source.png','.sprite-turtle-source.png','.sprite-monkey-source.png'
+Get-ChildItem -File -Force | Select-Object Name,Length" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1483ms:
+
+Name                      Length
+----                      ------
+BRIEF.md                    2301
+elephant_attack.gif        75505
+elephant_attack.png         9341
+FORMAT_fox_shot_sheet.png  61866
+monkey_attack.gif          75505
+monkey_attack.png          12681
+ref_elephant.png           81314
+ref_monkey.png             87444
+ref_turtle.png             86502
+REPORT_TH.txt               1855
+turtle_attack.gif          75505
+turtle_attack.png          11402
+
+
+
+codex
+ทำครบทั้ง 3 ตัวแล้วครับ
+
+- ช้างกระแทกพื้นให้ฝุ่นกระจาย · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/elephant_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/elephant_attack.gif)
+- เต่าปล่อยลูกประคำแสงทอง · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/turtle_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/turtle_attack.gif)
+- ลิงหมุนกระบองแล้วฟาดลง · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/monkey_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/monkey_attack.gif)
+
+ตรวจแล้วว่าแต่ละแผ่นมี 16 เฟรม และ GIF วนซ้ำที่เฟรมละ 90 มิลลิวินาที รายละเอียดใบหน้าและลายชุดบางจุดต่างจากภาพอ้างอิงเล็กน้อยเมื่อวาดเป็นพิกเซลครับ [รายงานภาษาไทย](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/REPORT_TH.txt)
+tokens used
+75,601
+ทำครบทั้ง 3 ตัวแล้วครับ
+
+- ช้างกระแทกพื้นให้ฝุ่นกระจาย · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/elephant_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/elephant_attack.gif)
+- เต่าปล่อยลูกประคำแสงทอง · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/turtle_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/turtle_attack.gif)
+- ลิงหมุนกระบองแล้วฟาดลง · [PNG](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/monkey_attack.png) · [GIF](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/monkey_attack.gif)
+
+ตรวจแล้วว่าแต่ละแผ่นมี 16 เฟรม และ GIF วนซ้ำที่เฟรมละ 90 มิลลิวินาที รายละเอียดใบหน้าและลายชุดบางจุดต่างจากภาพอ้างอิงเล็กน้อยเมื่อวาดเป็นพิกเซลครับ [รายงานภาษาไทย](C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex2/REPORT_TH.txt)
