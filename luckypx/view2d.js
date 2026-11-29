@@ -199,8 +199,10 @@ if (LOOK2D) {
     const U = P2D.units[u.k], x = u.dx, y = u.dy, ps = unitPose(u), flip = (U.face === 'L') === (u.face > 0);
     shadowEll(lg, x, y + 1, 12, 3.5, 0.3);
     if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 22, 4, x, y - 22, 30); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 22, 30, 0, TAU); lg.fill(); }
-    const img = u.ghost ? IMG['ug2_' + u.k] : u.stun > 0 ? IMG['ud2_' + u.k] : IMG['u2_' + u.k];
-    drawPic(img, U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, u.ghost ? 0.78 + 0.12 * Math.sin(VT * 8) : null);
+    const A = atkSheet(u.k);
+    if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) drawFrame(A, u, x, y, flip);   // drawn frames (Codex sheet)
+    else { const img = u.ghost ? IMG['ug2_' + u.k] : u.stun > 0 ? IMG['ud2_' + u.k] : IMG['u2_' + u.k];
+      drawPic(img, U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, u.ghost ? 0.78 + 0.12 * Math.sin(VT * 8) : null); }
     if (u.sp > 0) drawPic(IMG['uw2_' + u.k], U, x + ps.ox, y + ps.oy, flip, ps.sx, ps.sy, Math.min(1, u.sp / 0.3));
     if (u.ghost) return;
     if (u.stun > 0) drawFx({ fx: 'pvfx:status/stun-stars', x, y: y - U.h * U.sc - 2, t: VT, loopFx: 1 });
@@ -209,6 +211,21 @@ if (LOOK2D) {
     if (u.d.sk.some(s => s.t === 'M')) bar(y + 3, u.mana / 100, '#3d9cff', '#cfe8ff');
     if (u.d.ult) { const k = 1 - Math.max(0, u.ult) / u.d.ult; bar(y + 7.5, k, k > 0.97 && ((VT * 8) | 0) % 2 ? '#ffffff' : '#ff8a2a', '#ffe0a0'); }
   };
+  // drawn attack frames: loaded the first time the unit shows up
+  const ATK = {};
+  function atkSheet(k) {
+    const A = P2D.units[k].atk; if (!A) return null;
+    if (ATK[k] === undefined) { ATK[k] = null; loadImg(A.img + '?v=' + (window.LPX_V || 1)).then(i => { ATK[k] = i; }).catch(() => { }); }
+    return ATK[k] ? A : null;
+  }
+  function frameOf(A, an, anDur, id) {
+    if (an >= 0 && anDur) { const af = A.f.filter(n => n >= 4); return af[Math.min(af.length - 1, Math.floor(an / anDur * af.length))]; }
+    const idl = A.f.filter(n => n <= 3), seq = idl.length >= 3 ? [idl[0], idl[1], idl[2], idl[1]] : idl; return seq[Math.floor(VT * 5 + id * 0.7) % seq.length];
+  }
+  function drawFrame(A, u, x, y, flip, scl = 1) {
+    const f = frameOf(A, u.an, u.anDur, u.id), c = A.cell, sc = A.sc * scl, im = ATK[u.k];
+    lg.save(); lg.translate(x, y); lg.scale((flip ? -1 : 1) * sc, sc); lg.drawImage(im, ((f - 1) % 4) * c, ((f - 1) >> 2) * c, c, c, -A.fx, -A.fy, c, c); lg.restore();
+  }
   dragGhost = function () {
     const d = UI.drag; if (!d || !d.on) return; const A = G.boards[0], c = A.cells[d.from]; if (!c || !c.k) return; const U = P2D.units[c.k];
     c.us.forEach((u, j) => { const o = SLOTS[c.us.length - 1][j]; drawPic(IMG['u2_' + c.k], U, d.x + o[0], d.y + 18 + o[1], U.face !== 'L', 1.08, 1.08, 0.88); });
@@ -217,7 +234,9 @@ if (LOOK2D) {
   head = function (k, x, y, dim) { const U = P2D.units[k], im = IMG['u2_' + k], cut = U.h * 0.56, s = 26 / cut; lg.save(); if (dim) lg.globalAlpha = 0.35; RR(lg, x, y, 30, 26, 4); lg.clip(); lg.drawImage(im, 0, 0, U.w, cut, x + 15 - U.fx * s, y, U.w * s, 26); lg.restore(); };
   paradeUnit = function (k, x, y, i) {
     const U = P2D.units[k], cyc = (VT * 1.1 + i * 0.37) % 2.4, fake = { id: i, face: -1, d: UD[k], sp: 0, an: cyc < 0.7 ? cyc : -1, anDur: 0.7, hitAt: 0.32 };
-    const ps = unitPose(fake); shadowEll(lg, x, y + 1, 14, 4, 0.3); drawPic(IMG['u2_' + k], U, x + ps.ox, y + ps.oy, false, ps.sx * 1.12, ps.sy * 1.12);
+    shadowEll(lg, x, y + 1, 14, 4, 0.3);
+    const A = atkSheet(k); if (A) { fake.k = k; fake.an = cyc < 0.8 ? cyc : -1; fake.anDur = 0.8; drawFrame(A, fake, x, y, false, 1.12); return; }
+    const ps = unitPose(fake); drawPic(IMG['u2_' + k], U, x + ps.ox, y + ps.oy, false, ps.sx * 1.12, ps.sy * 1.12);
   };
 
   // ---------- monsters ----------

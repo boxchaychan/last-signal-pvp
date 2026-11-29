@@ -19,7 +19,7 @@ pack = {'units': {}, 'mobs': {}}
 hs = {}
 for k in U:
     if k.startswith('_'): continue
-    im = Image.open('art/incoming/luckypx/cut/%s.png' % k).convert('RGBA')
+    im = Image.open('art/incoming/luckypx/cut_whole/%s.png' % k).convert('RGBA')   
     bb = im.getbbox(); im = im.crop((max(0, bb[0] - 2), max(0, bb[1] - 2), min(im.width, bb[2] + 2), min(im.height, bb[3] + 2)))
     a = im.split()[3].load(); w, h = im.size
     bot = max(y for y in range(h) for x in range(w) if a[x, y] > 128)
@@ -30,6 +30,22 @@ for k in U:
     pack['units'][k] = {'w': w, 'h': h, 'fx': fx, 'fy': bot, 'face': FACE.get(k, 'L')}
 med = sorted(hs.values())[len(hs) // 2]
 for k in pack['units']: pack['units'][k]['sc'] = round(UNIT_H / med, 4)
+# 2D attack sheets cut by tools/art/luckypx_cut2d.py (Codex, owner "ทำท่าโจมตีแบบพิคเซล", "ให้ codex ทำให้"); frames.json
+# may list the frames to play per unit ("1-16" by default); a sheet with unresolved problems is left out (the picture is used)
+CJ, FJ = 'art/incoming/luckypx/codex2d/cut.json', 'art/incoming/luckypx/codex2d/frames.json'
+cut = json.load(open(CJ, encoding='utf-8')) if os.path.exists(CJ) else {}
+fr = json.load(open(FJ, encoding='utf-8')) if os.path.exists(FJ) else {}
+def frames_list(s):
+    out = []
+    for part in s.split(','):
+        a, _, b = part.partition('-'); out += list(range(int(a), int(b or a) + 1))
+    return out
+for k, c in cut.items():
+    if k not in pack['units'] or not os.path.exists('%s/a_%s.png' % (OUT, k)): continue
+    if c['bad'] and k not in fr: print('skip', k, '(problems, no frames.json entry):', c['bad']); continue
+    U2 = pack['units'][k]
+    pack['units'][k]['atk'] = {'img': '%s/a_%s.png' % (OUT, k), 'cell': c['cell'], 'fx': c['fx'], 'fy': c['fy'],
+                               'sc': round(U2['h'] * U2['sc'] / c['body'], 4), 'f': frames_list(fr.get(k, '1-16'))}
 
 MOBS = {  # name -> display height
     # map 1 (meadow / forest)
