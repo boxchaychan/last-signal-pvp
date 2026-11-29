@@ -14,7 +14,7 @@ os.chdir(ROOT)
 OUT = 'art/luckypx/2d'; os.makedirs(OUT, exist_ok=True)
 U = json.load(open('art/incoming/luckypx/units.json', encoding='utf-8'))
 FACE = {}   # all 26 face LEFT in the owner's pictures (the shark too: an earlier note said right, that was wrong)
-UNIT_H = 54
+UNIT_H = 46   # owner 2026-11-29 "ตัวกลับมาใหญ่อีกแล้ว": was 54, the pixel look is 48
 pack = {'units': {}, 'mobs': {}}
 hs = {}
 for k in U:
@@ -65,7 +65,9 @@ MOBS = {  # name -> display height
     'boss_snow_frostfang_alpha': 88, 'boss_sky_winged_arbiter': 92, 'boss_snow_tri_crown_wyrm': 96,
 }
 HI = json.load(open('art/horde/mobs/index.json', encoding='utf-8'))['mobs']
+MOB_K = UNIT_H / 54   # the heights above were set against 54 px units: keep the same proportion to the units
 for k, target in MOBS.items():
+    target = round(target * MOB_K)
     v = HI[k]; im = Image.open(v['f']).convert('RGBA'); top, bot = 10 ** 6, 0
     for i in range(v['n']):
         bb = im.crop((i * v['w'], 0, (i + 1) * v['w'], v['h'])).getbbox()

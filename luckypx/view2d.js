@@ -98,11 +98,33 @@ if (LOOK2D) {
     if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);                 // cartoon skill effect (Google Flow)
     if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
   };
-  function flowFx(f) {   // 24 frames over 1.2 s (stretched to f.dur when a skill lasts longer), 74 design px, centred a little above the spot
+  const FXCOL = { deer_grove: '#9dff6a', owl_storm: '#6fd8ff', gecko_spray: '#7dff3a', crow_murder: '#c46bff', boar_charge: '#ffb04a', raccoon_puddle: '#d070ff',
+    eagle_blizzard: '#8fe8ff', snowleopard_pounce: '#a8f0ff', crab_pinch: '#5fd0ff', mantis_mirage: '#7dff4a', panda_cloud: '#ff9ad8', hedgehog_spikes: '#ffb860',
+    shark_wave: '#4fc8ff', bear_quake: '#ff9a3a', rhino_charge: '#ffe08a', whitetiger_moon: '#e8eaff', fennec_mirage: '#ffd04a', otter_bang: '#ff8a2a',
+    phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
+  function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
     if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
-    const i = Math.min(F.n - 1, Math.floor(f.t / T * F.n)), s = 74 * (f.sks || 1);
+    const k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = 90 * (f.sks || 1), cx = f.x, cy = f.y - s * 0.3 - (f.sky || 0), col = FXCOL[f.sk] || '#ffffff';
+    if (!f.shook) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
+    const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
+    if (e > 0 && e < 1) {                                                             // shockwave ring under the effect
+      lg.save(); lg.globalAlpha = 1 - e; lg.strokeStyle = col; lg.lineWidth = 4 * (1 - e) + 0.6;
+      lg.beginPath(); lg.ellipse(f.x, f.y - 2, 10 + 48 * e * (f.sks || 1), (10 + 48 * e * (f.sks || 1)) * 0.42, 0, 0, TAU); lg.stroke();
+      lg.strokeStyle = '#ffffff'; lg.lineWidth = 1.2 * (1 - e); lg.stroke(); lg.restore();
+    }
     lg.save(); if (f.flip) { lg.translate(f.x, 0); lg.scale(-1, 1); lg.translate(-f.x, 0); }
-    lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, f.x - s / 2, f.y - s * 0.62 - (f.sky || 0), s, s); lg.restore();
+    lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s / 2, cy - s / 2, s, s);
+    lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.3 * (1 - k);          // additive glow: hotter, brighter colours
+    lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s * 0.55, cy - s * 0.55, s * 1.1, s * 1.1); lg.restore();
+    if (e > 0 && e < 0.7) {                                                           // white-hot flash + speed lines at the hit
+      const q = e / 0.7; lg.save(); lg.globalCompositeOperation = 'lighter';
+      const r = 8 + 34 * q, gr = lg.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gr.addColorStop(0, 'rgba(255,255,255,' + (0.95 * (1 - q)).toFixed(3) + ')'); gr.addColorStop(0.4, col + Math.round(160 * (1 - q)).toString(16).padStart(2, '0')); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      lg.fillStyle = gr; lg.beginPath(); lg.arc(cx, cy, r, 0, TAU); lg.fill();
+      lg.globalCompositeOperation = 'source-over'; lg.strokeStyle = 'rgba(255,255,255,' + (1 - q).toFixed(3) + ')'; lg.lineWidth = 1.4; lg.lineCap = 'round';
+      for (let j = 0; j < 12; j++) { const a = j / 12 * TAU + (f.x % 7), r0 = s * (0.22 + 0.3 * q), r1 = r0 + s * (0.18 + 0.12 * (j % 3)) * (1 - q * 0.5); lg.beginPath(); lg.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.8); lg.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.8); lg.stroke(); }
+      lg.restore();
+    }
   }
 
   // ---------- scene ----------
@@ -208,7 +230,7 @@ if (LOOK2D) {
     if (UI.drag && UI.drag.on && B.me && UI.drag.from === u.cell && !u.ghost) return;
     const U = P2D.units[u.k], x = u.dx, y = u.dy, ps = unitPose(u), flip = (U.face === 'L') === (u.face > 0);
     shadowEll(lg, x, y + 1, 12, 3.5, 0.3);
-    if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 22, 4, x, y - 22, 30); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 22, 30, 0, TAU); lg.fill(); }
+    if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 19, 4, x, y - 19, 26); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 19, 26, 0, TAU); lg.fill(); }
     const A = atkSheet(u.k);
     if (A && !u.ghost && u.stun <= 0 && !(u.sp > 0)) drawFrame(A, u, x, y, flip);   // drawn frames (Codex sheet)
     else { const img = u.ghost ? IMG['ug2_' + u.k] : u.stun > 0 ? IMG['ud2_' + u.k] : IMG['u2_' + u.k];

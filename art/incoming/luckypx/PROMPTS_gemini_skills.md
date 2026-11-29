@@ -67,3 +67,18 @@ Already made (soft-glow look, before the line-art rule): kitsune nine fox fires,
 29. จิ้งจอกเก้าหาง อัคคีเก้าหาง (new look): `SKILL: nine fox tails made of blue fire fan out from the centre, sway once, then fire nine fox-fire balls outward` / `COLOURS: cyan, blue, white core, small pink accents`
 30. เต่าเฒ่าลูกประคำ กระดองพันปี (new look): `SKILL: a giant golden turtle shell dome rises with a glowing hexagon pattern, pulses twice, then cracks into golden shards` / `COLOURS: gold, jade green, white`
 31. มังกรเพลิง ฝนอุกกาบาต (new look, optional): `SKILL: a flaming meteor falls diagonally from the top right and hits the centre, a round cartoon explosion with a fire ring on the ground and flying rocks` / `COLOURS: red, orange, yellow, dark rock`
+
+## BRUTAL version (owner 2026-11-29: "สกิลที่ทำมามันเหมือนเด็ก ... การ์ตูนแต่ดูโหดๆ"): use THIS template from now on
+
+```
+Create an animated GIF, 16:9 landscape, about 3 seconds, plays once.
+A powerful skill effect for a 2D action mobile game.
+STYLE: brutal, violent, high-impact anime fighting-game VFX in a cartoon cel-shaded style: sharp jagged aggressive shapes, bold black ink outlines, hard cel shading with 2-3 tones, white-hot cores, deep saturated colours, speed lines, cracks, shards, flying debris and sparks, a heavy hit-stop feeling. NOT cute: no stars, no hearts, no bubbles, no smiley shapes, no pastel colours, no soft round cotton clouds.
+Background: flat pure black #000000 everywhere, no vignette, no fog. No characters, no text, no ground plane, no watermark.
+The effect stays centred and at its biggest fills at most the middle 60% of the frame; nothing touches the frame edges.
+Fixed camera: no zoom, no pan.
+Timing: a fast sharp wind-up for 0.4 s, a violent impact at about 0.8 s with one bright white flash, then shards and sparks fly out and fade until the frame is empty black.
+SKILL: <what happens>
+COLOURS: <main colours>
+```
+First test: `SKILL: a huge crescent-moon scythe slash tears across the centre, leaving a jagged white-hot cut with blood-red edges and black speed lines, then the cut shatters into razor-sharp silver shards` / `COLOURS: silver-white, blood red, black ink`
