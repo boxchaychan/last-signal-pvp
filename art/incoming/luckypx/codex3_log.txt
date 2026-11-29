@@ -22855,3 +22855,871 @@ index 0000000000000000000000000000000000000000..95f0dc05d7b6b17fd718b3d3898c5cbd
 +    }
 +}
 
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition (Get-Content -Raw -LiteralPath '.boar-build.cs') -ReferencedAssemblies 'System.Drawing'
+[BoarAtlas]::Build('C:/Users/User/.codex/generated_images/01a22628-eb86-75c1-a475-89e7bfc669eb/exec-68c696df-1b8c-45cc-b9bb-f1791c76a989.png', (Join-Path "'$PWD '"'boar_attack'), "'$false)
+$green = [Drawing.Color]::Lime.ToArgb()
+$png = [Drawing.Bitmap]::new((Resolve-Path '"'boar_attack.png').Path)
+"'$gif = [Drawing.Bitmap]::new((Resolve-Path '"'boar_attack.gif').Path)
+"'$time = [Drawing.Imaging.FrameDimension]::Time
+if ($png.Width -ne 256 -or $png.Height -ne 256) { throw '"'Invalid PNG dimensions' }
+if ("'$gif.Width -ne 64 -or $gif.Height -ne 64 -or $gif.GetFrameCount($time) -ne 16) { throw '"'Invalid GIF size or frame count' }
+"'$delay = $gif.GetPropertyItem(0x5100).Value
+$loop = $gif.GetPropertyItem(0x5101).Value
+if ([BitConverter]::ToUInt16($loop,0) -ne 0) { throw '"'GIF loop count must be infinite' }
+"'$colors = [Collections.Generic.HashSet[int]]::new()
+for ($i=0; $i -lt 16; $i++) {
+    if ([BitConverter]::ToInt32($delay,$i*4) -ne 9) { throw "Invalid frame duration at $i" }
+    $null = $gif.SelectActiveFrame($time,$i)
+    $ox=($i % 4)*64
+    $oy=[Math]::Floor($i / 4)*64
+    $left=64; $top=64; $right=0; $bottom=0; $changed=0; $footCount=0
+    for ($y=0; $y -lt 64; $y++) {
+        $run=0
+        for ($x=0; $x -lt 64; $x++) {
+            $pixel=$png.GetPixel($ox+$x,$oy+$y)
+            $argb=$pixel.ToArgb()
+            if ($gif.GetPixel($x,$y).ToArgb() -ne $argb) { throw "PNG/GIF mismatch $i at $x,$y" }
+            if ($png.GetPixel($x,$y).ToArgb() -ne $argb) { $changed++ }
+            if ($x -lt 40 -and $y -ge 59 -and $pixel.R -lt 150 -and $pixel.G -lt 115) {
+                $run++
+                if ($run -eq 5) {
+                    if ($y -gt 59) { throw "Sole below row 59 at frame $i" }
+                    $footCount++
+                }
+            } else { $run=0 }
+            if ($argb -eq $green) { continue }
+            if ($pixel.A -ne 255 -or ($pixel.G -gt ($pixel.R + 25) -and $pixel.G -gt ($pixel.B + 25))) { throw "Unexpected fringe in frame $i" }
+            $null=$colors.Add($argb)
+            $left=[Math]::Min($left,$x); $right=[Math]::Max($right,$x)
+            $top=[Math]::Min($top,$y); $bottom=[Math]::Max($bottom,$y)
+        }
+    }
+    if ($footCount -ne 2 -or $left -lt 1 -or $top -lt 1 -or $right -gt 62 -or $bottom -gt 62) { throw ('"'Invalid grounding or crop on {0}: [{1},{2},{3},{4}], soles {5}' -f ("'$i+1),$left,$top,$right,$bottom,$footCount) }
+    if ($i -eq 15 -and $changed -ne 0) { throw '"'Frame 16 differs from frame 1' }
+    '{0,2} x {1,2}..{2,2} y {3,2}..{4,2} feet at y59' -f ("'$i+1),$left,$right,$top,$bottom
+}
+"Verified 16 identical PNG/GIF frames, 90 ms, infinite loop, solid green, $($colors.Count) opaque colors."
+$gif.Dispose()
+$png.Dispose()' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3
+ exited 1 in 2209ms:
+frame 1 foot source y=285
+frame 2 foot source y=285
+frame 3 foot source y=285
+frame 4 foot source y=285
+frame 5 foot source y=600
+frame 6 foot source y=600
+frame 7 foot source y=600
+frame 8 foot source y=600
+frame 9 foot source y=912
+frame 10 foot source y=912
+frame 11 foot source y=912
+frame 12 foot source y=912
+frame 13 foot source y=1226
+frame 14 foot source y=1226
+frame 15 foot source y=1226
+frame 16 foot source y=1226
+ 1 x  8..59 y 13..59 feet at y59
+ 2 x  8..59 y 13..59 feet at y59
+ 3 x  8..59 y 13..59 feet at y59
+ 4 x  8..60 y 13..59 feet at y59
+ 5 x  9..60 y 13..59 feet at y59
+ 6 x  9..54 y  4..59 feet at y59
+ 7 x  8..52 y  1..59 feet at y59
+ 8 x  8..53 y  1..59 feet at y59
+ 9 x  5..61 y 17..61 feet at y59
+10 x  5..59 y 18..61 feet at y59
+11 x  6..59 y 15..61 feet at y59
+12 x  8..60 y 14..59 feet at y59
+13 x  8..59 y 13..59 feet at y59
+14 x  9..59 y 13..59 feet at y59
+Invalid grounding or crop on 15: [9,13,59,59], soles 1
+At line:43 char:97
++ ... m -gt 62) { throw ('Invalid grounding or crop on {0}: [{1},{2},{3},{4 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Invalid groundi...59,59], soles 1:String) [], RuntimeException
+    + FullyQualifiedErrorId : Invalid grounding or crop on 15: [9,13,59,59], soles 1
+ 
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3\.boar-build.cs
+diff --git a/art/incoming/luckypx/codex3/.boar-build.cs b/art/incoming/luckypx/codex3/.boar-build.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..93965a0c384ae5b6ef118d320c0af87c91d9f77a
+--- /dev/null
++++ b/art/incoming/luckypx/codex3/.boar-build.cs
+@@ -0,0 +1,324 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Drawing.Imaging;
++using System.IO;
++using System.Linq;
++using System.Text;
++
++public static class BoarAtlas
++{
++    const int Cell = 64;
++    const int Key = 0x00ff00;
++
++    static int R(int c) { return (c >> 16) & 255; }
++    static int G(int c) { return (c >> 8) & 255; }
++    static int B(int c) { return c & 255; }
++    static int Rgb(int r, int g, int b) { return (r << 16) | (g << 8) | b; }
++    static int SourcePixel(Bitmap source, int x, int y)
++    {
++        int color = source.GetPixel(x, y).ToArgb() & 0xffffff;
++        if (G(color) > 50 && G(color) > R(color) + 28 && G(color) > B(color) + 25)
++            return Key;
++        if (G(color) > R(color) + 10 && G(color) > B(color) + 10)
++            return 0x171119;
++        return color;
++    }
++
++    static List<int[,]> Sample(Bitmap source)
++    {
++        var frames = new List<int[,]>();
++        double step = source.Width / 256.0;
++        for (int i = 0; i < 16; i++)
++        {
++            int column = i % 4;
++            int row = i / 4;
++            int left = (int)Math.Round(source.Width * column / 4.0);
++            int right = (int)Math.Round(source.Width * (column + 1) / 4.0);
++            int top = (int)Math.Round(source.Height * row / 4.0);
++            int lower = (int)Math.Round(source.Height * (row + 1) / 4.0);
++            int bottom = lower - 1;
++            while (bottom > top)
++            {
++                int dark = 0;
++                for (int x = left + (right - left) / 12; x < left + (right - left) * 62 / 100; x++)
++                {
++                    int p = SourcePixel(source, x, bottom);
++                    if (p != Key && R(p) < 150 && G(p) < 115) dark++;
++                }
++                if (dark >= Math.Max(8, (right - left) * 0.04)) break;
++                bottom--;
++            }
++
++            var frame = new int[Cell, Cell];
++            for (int y = 0; y < Cell; y++)
++            for (int x = 0; x < Cell; x++)
++            {
++                int srcX = Math.Min(right - 1, (int)Math.Floor(left + (x + 0.5) * step));
++                int srcY = (int)Math.Round(bottom + 0.25 + (y - 59) * step);
++                frame[x, y] = srcY < top || srcY >= lower ? Key : SourcePixel(source, srcX, srcY);
++            }
++            Console.WriteLine("frame {0} foot source y={1}", i + 1, bottom);
++            frames.Add(frame);
++        }
++        return frames;
++    }
++
++    static void AlignFrontSoles(List<int[,]> sprites)
++    {
++        // Carry the sampled lower edge of the boots down one pixel where
++        // nearest-neighbor sampling misses the thinner front sole.
++        foreach (var span in new[]
++        {
++            new[] { 1, 30, 37 }, new[] { 8, 27, 33 }, new[] { 9, 26, 33 },
++            new[] { 13, 20, 20 }, new[] { 14, 33, 33 }
++        })
++        {
++            var frame = sprites[span[0]];
++            for (int x = span[1]; x <= span[2]; x++)
++                frame[x, 59] = frame[x, 58];
++        }
++    }
++
++    sealed class ColorWeight
++    {
++        public int Color;
++        public int Count;
++    }
++
++    sealed class ColorBox
++    {
++        public List<ColorWeight> Colors;
++        public Func<int, int> Channel;
++        public double Score;
++
++        public ColorBox(List<ColorWeight> colors)
++        {
++            Colors = colors;
++            var channels = new Func<int, int>[] { R, G, B };
++            var total = colors.Sum(c => c.Count);
++            foreach (var channel in channels)
++            {
++                double center = colors.Sum(c => channel(c.Color) * c.Count) / (double)total;
++                double variance = colors.Sum(c => Math.Pow(channel(c.Color) - center, 2) * c.Count);
++                if (variance > Score)
++                {
++                    Score = variance;
++                    Channel = channel;
++                }
++            }
++        }
++
++        public int Center()
++        {
++            var total = Colors.Sum(c => c.Count);
++            return Rgb(
++                (int)Math.Round(Colors.Sum(c => R(c.Color) * c.Count) / (double)total),
++                (int)Math.Round(Colors.Sum(c => G(c.Color) * c.Count) / (double)total),
++                (int)Math.Round(Colors.Sum(c => B(c.Color) * c.Count) / (double)total));
++        }
++    }
++
++    static List<int> Palette(List<int[,]> frames)
++    {
++        var pixels = new Dictionary<int, int>();
++        foreach (var frame in frames)
++        foreach (var p in frame)
++        {
++            if (p == Key) continue;
++            int count;
++            pixels.TryGetValue(p, out count);
++            pixels[p] = count + 1;
++        }
++        var boxes = new List<ColorBox> { new ColorBox(pixels
++            .Select(p => new ColorWeight { Color = p.Key, Count = p.Value }).ToList()) };
++        while (boxes.Count < 140)
++        {
++            var box = boxes.Where(b => b.Colors.Count > 1).OrderByDescending(b => b.Score).FirstOrDefault();
++            if (box == null) break;
++            var sorted = box.Colors.OrderBy(c => box.Channel(c.Color)).ToList();
++            var median = sorted.Sum(c => c.Count) / 2;
++            int split = 1;
++            int weight = sorted[0].Count;
++            while (weight < median && split < sorted.Count - 1)
++                weight += sorted[split++].Count;
++            boxes.Remove(box);
++            boxes.Add(new ColorBox(sorted.GetRange(0, split)));
++            boxes.Add(new ColorBox(sorted.GetRange(split, sorted.Count - split)));
++        }
++        var palette = new List<int> { Key };
++        palette.AddRange(boxes.Select(b => b.Center()).Distinct());
++        return palette;
++    }
++
++    static int Distance(int a, int b)
++    {
++        int r = R(a) - R(b), g = G(a) - G(b), blue = B(a) - B(b);
++        return 2 * r * r + 3 * g * g + 2 * blue * blue;
++    }
++
++    static List<byte[]> Index(List<int[,]> frames, List<int> colors)
++    {
++        var mapped = new Dictionary<int, byte> { { Key, 0 } };
++        var indexed = new List<byte[]>();
++        foreach (var frame in frames)
++        {
++            var indices = new byte[Cell * Cell];
++            for (int y = 0; y < Cell; y++)
++            for (int x = 0; x < Cell; x++)
++            {
++                int p = frame[x, y];
++                byte idx;
++                if (!mapped.TryGetValue(p, out idx))
++                {
++                    int dist = int.MaxValue;
++                    for (int c = 1; c < colors.Count; c++)
++                    {
++                        int next = Distance(p, colors[c]);
++                        if (next >= dist) continue;
++                        idx = (byte)c;
++                        dist = next;
++                    }
++                    mapped[p] = idx;
++                }
++                indices[y * Cell + x] = idx;
++            }
++            indexed.Add(indices);
++        }
++        return indexed;
++    }
++
++    static void Sheet(List<byte[]> frames, List<int> colors, string path)
++    {
++        using (var image = new Bitmap(256, 256, PixelFormat.Format24bppRgb))
++        {
++            var palette = colors.Select(c => Color.FromArgb(c | unchecked((int)0xff000000))).ToArray();
++            for (int i = 0; i < frames.Count; i++)
++            {
++                int ox = 64 * (i % 4), oy = 64 * (i / 4);
++                for (int y = 0; y < Cell; y++)
++                for (int x = 0; x < Cell; x++)
++                    image.SetPixel(ox + x, oy + y, palette[frames[i][y * Cell + x]]);
++            }
++            image.Save(path, ImageFormat.Png);
++        }
++    }
++
++    static void Gif(List<byte[]> frames, List<int> colors, string path)
++    {
++        using (var writer = new BinaryWriter(File.Create(path)))
++        {
++            writer.Write(Encoding.ASCII.GetBytes("GIF89a"));
++            writer.Write((ushort)Cell);
++            writer.Write((ushort)Cell);
++            writer.Write(new byte[] { 0xf7, 0, 0 });
++            for (int i = 0; i < 256; i++)
++            {
++                int c = i < colors.Count ? colors[i] : 0;
++                writer.Write(new byte[] { (byte)R(c), (byte)G(c), (byte)B(c) });
++            }
++            writer.Write(new byte[] { 0x21, 0xff, 11 });
++            writer.Write(Encoding.ASCII.GetBytes("NETSCAPE2.0"));
++            writer.Write(new byte[] { 3, 1, 0, 0, 0 });
++            foreach (var frame in frames)
++            {
++                writer.Write(new byte[] { 0x21, 0xf9, 4, 8, 9, 0, 0, 0, 0x2c });
++                writer.Write((ushort)0);
++                writer.Write((ushort)0);
++                writer.Write((ushort)Cell);
++                writer.Write((ushort)Cell);
++                writer.Write(new byte[] { 0, 8 });
++                var bytes = new List<byte>();
++                int bits = 0, buffer = 0;
++                Action<int> code = value =>
++                {
++                    buffer |= value << bits;
++                    bits += 9;
++                    while (bits >= 8)
++                    {
++                        bytes.Add((byte)buffer);
++                        buffer >>= 8;
++                        bits -= 8;
++                    }
++                };
++                for (int i = 0; i < frame.Length; i++)
++                {
++                    if (i % 240 == 0) code(256);
++                    code(frame[i]);
++                }
++                code(257);
++                if (bits > 0) bytes.Add((byte)buffer);
++                for (int start = 0; start < bytes.Count; start += 255)
++                {
++                    int count = Math.Min(255, bytes.Count - start);
++                    writer.Write((byte)count);
++                    writer.Write(bytes.GetRange(start, count).ToArray());
++                }
++                writer.Write((byte)0);
++            }
++            writer.Write((byte)0x3b);
++        }
++    }
++
++    public static void Build(string sourcePath, string prefix, bool draft)
++    {
++        List<int[,]> sprites;
++        using (var source = new Bitmap(sourcePath))
++            sprites = Sample(source);
++        if (!draft)
++        {
++            AlignFrontSoles(sprites);
++            sprites[15] = sprites[0];
++        }
++        var colors = Palette(sprites);
++        var frames = Index(sprites, colors);
++        Sheet(frames, colors, prefix + ".png");
++        if (!draft) Gif(frames, colors, prefix + ".gif");
++    }
++
++    public static void Validate(string prefix)
++    {
++        using (var png = new Bitmap(prefix + ".png"))
++        using (var gif = new Bitmap(prefix + ".gif"))
++        {
++            var time = FrameDimension.Time;
++            if (png.Size != new Size(256, 256) || gif.Size != new Size(64, 64) || gif.GetFrameCount(time) != 16)
++                throw new Exception("Unexpected atlas/GIF dimensions or frame count");
++            var delay = gif.GetPropertyItem(0x5100).Value;
++            if (BitConverter.ToUInt16(gif.GetPropertyItem(0x5101).Value, 0) != 0)
++                throw new Exception("GIF does not loop infinitely");
++
++            for (int i = 0; i < 16; i++)
++            {
++                if (BitConverter.ToInt32(delay, i * 4) != 9)
++                    throw new Exception("Unexpected GIF delay at frame " + (i + 1));
++                gif.SelectActiveFrame(time, i);
++                int ox = 64 * (i % 4), oy = 64 * (i / 4);
++                int touches = 0;
++                for (int y = 0; y < 64; y++)
++                {
++                    int soleRun = 0;
++                    for (int x = 0; x < 64; x++)
++                    {
++                        int pixel = png.GetPixel(ox + x, oy + y).ToArgb();
++                        if (gif.GetPixel(x, y).ToArgb() != pixel ||
++                            (i == 15 && png.GetPixel(x, y).ToArgb() != pixel))
++                            throw new Exception("Unexpected pixel difference at frame " + (i + 1));
++                        int color = pixel & 0xffffff;
++                        if (color != Key && (x == 0 || x == 63 || y == 0 || y == 63 ||
++                            (G(color) > R(color) + 25 && G(color) > B(color) + 25)))
++                            throw new Exception("Unexpected cell edge or fringe at frame " + (i + 1));
++                        bool solePixel = x < 40 && y >= 59 && R(color) < 150 && G(color) < 115;
++                        soleRun = solePixel ? soleRun + 1 : 0;
++                        if (soleRun == 5 && y == 59) touches++;
++                        if (soleRun == 5 && y > 59)
++                            throw new Exception("Ground below row 59 at frame " + (i + 1));
++                    }
++                }
++                if (touches != 2)
++                    throw new Exception("Both feet do not contact row 59 at frame " + (i + 1));
++            }
++        }
++        Console.WriteLine("Verified dimensions, borders, chroma key, both feet on y=59, 16 decoded frames, matching GIF/PNG pixels, 90ms/frame, infinite loop and identical frames 1 and 16.");
++    }
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition (Get-Content -Raw -LiteralPath '.boar-build.cs') -ReferencedAssemblies 'System.Drawing'
+"'$prefix = Join-Path $PWD '"'boar_attack'
+[BoarAtlas]::Build('C:/Users/User/.codex/generated_images/01a22628-eb86-75c1-a475-89e7bfc669eb/exec-68c696df-1b8c-45cc-b9bb-f1791c76a989.png', "'$prefix, $false)
+[BoarAtlas]::Validate($prefix)' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3
+ exited 1 in 1779ms:
+frame 1 foot source y=285
+frame 2 foot source y=285
+frame 3 foot source y=285
+frame 4 foot source y=285
+frame 5 foot source y=600
+frame 6 foot source y=600
+frame 7 foot source y=600
+frame 8 foot source y=600
+frame 9 foot source y=912
+frame 10 foot source y=912
+frame 11 foot source y=912
+frame 12 foot source y=912
+frame 13 foot source y=1226
+frame 14 foot source y=1226
+frame 15 foot source y=1226
+frame 16 foot source y=1226
+Exception calling "Validate" with "1" argument(s): "Both feet do not contact row 59 at frame 15"
+At line:7 char:1
++ [BoarAtlas]::Validate($prefix)
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : Exception
+ 
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3\.boar-build.cs
+diff --git a/art/incoming/luckypx/codex3/.boar-build.cs b/art/incoming/luckypx/codex3/.boar-build.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..51ddb66f39412c37757acd179195f370d241ebf1
+--- /dev/null
++++ b/art/incoming/luckypx/codex3/.boar-build.cs
+@@ -0,0 +1,324 @@
++using System;
++using System.Collections.Generic;
++using System.Drawing;
++using System.Drawing.Imaging;
++using System.IO;
++using System.Linq;
++using System.Text;
++
++public static class BoarAtlas
++{
++    const int Cell = 64;
++    const int Key = 0x00ff00;
++
++    static int R(int c) { return (c >> 16) & 255; }
++    static int G(int c) { return (c >> 8) & 255; }
++    static int B(int c) { return c & 255; }
++    static int Rgb(int r, int g, int b) { return (r << 16) | (g << 8) | b; }
++    static int SourcePixel(Bitmap source, int x, int y)
++    {
++        int color = source.GetPixel(x, y).ToArgb() & 0xffffff;
++        if (G(color) > 50 && G(color) > R(color) + 28 && G(color) > B(color) + 25)
++            return Key;
++        if (G(color) > R(color) + 10 && G(color) > B(color) + 10)
++            return 0x171119;
++        return color;
++    }
++
++    static List<int[,]> Sample(Bitmap source)
++    {
++        var frames = new List<int[,]>();
++        double step = source.Width / 256.0;
++        for (int i = 0; i < 16; i++)
++        {
++            int column = i % 4;
++            int row = i / 4;
++            int left = (int)Math.Round(source.Width * column / 4.0);
++            int right = (int)Math.Round(source.Width * (column + 1) / 4.0);
++            int top = (int)Math.Round(source.Height * row / 4.0);
++            int lower = (int)Math.Round(source.Height * (row + 1) / 4.0);
++            int bottom = lower - 1;
++            while (bottom > top)
++            {
++                int dark = 0;
++                for (int x = left + (right - left) / 12; x < left + (right - left) * 62 / 100; x++)
++                {
++                    int p = SourcePixel(source, x, bottom);
++                    if (p != Key && R(p) < 150 && G(p) < 115) dark++;
++                }
++                if (dark >= Math.Max(8, (right - left) * 0.04)) break;
++                bottom--;
++            }
++
++            var frame = new int[Cell, Cell];
++            for (int y = 0; y < Cell; y++)
++            for (int x = 0; x < Cell; x++)
++            {
++                int srcX = Math.Min(right - 1, (int)Math.Floor(left + (x + 0.5) * step));
++                int srcY = (int)Math.Round(bottom + 0.25 + (y - 59) * step);
++                frame[x, y] = srcY < top || srcY >= lower ? Key : SourcePixel(source, srcX, srcY);
++            }
++            Console.WriteLine("frame {0} foot source y={1}", i + 1, bottom);
++            frames.Add(frame);
++        }
++        return frames;
++    }
++
++    static void AlignFrontSoles(List<int[,]> sprites)
++    {
++        // Carry the sampled lower edge of the boots down one pixel where
++        // nearest-neighbor sampling misses the thinner front sole.
++        foreach (var span in new[]
++        {
++            new[] { 1, 30, 37 }, new[] { 8, 27, 33 }, new[] { 9, 26, 33 },
++            new[] { 13, 20, 20 }, new[] { 14, 30, 36 }
++        })
++        {
++            var frame = sprites[span[0]];
++            for (int x = span[1]; x <= span[2]; x++)
++                frame[x, 59] = frame[x, 58];
++        }
++    }
++
++    sealed class ColorWeight
++    {
++        public int Color;
++        public int Count;
++    }
++
++    sealed class ColorBox
++    {
++        public List<ColorWeight> Colors;
++        public Func<int, int> Channel;
++        public double Score;
++
++        public ColorBox(List<ColorWeight> colors)
++        {
++            Colors = colors;
++            var channels = new Func<int, int>[] { R, G, B };
++            var total = colors.Sum(c => c.Count);
++            foreach (var channel in channels)
++            {
++                double center = colors.Sum(c => channel(c.Color) * c.Count) / (double)total;
++                double variance = colors.Sum(c => Math.Pow(channel(c.Color) - center, 2) * c.Count);
++                if (variance > Score)
++                {
++                    Score = variance;
++                    Channel = channel;
++                }
++            }
++        }
++
++        public int Center()
++        {
++            var total = Colors.Sum(c => c.Count);
++            return Rgb(
++                (int)Math.Round(Colors.Sum(c => R(c.Color) * c.Count) / (double)total),
++                (int)Math.Round(Colors.Sum(c => G(c.Color) * c.Count) / (double)total),
++                (int)Math.Round(Colors.Sum(c => B(c.Color) * c.Count) / (double)total));
++        }
++    }
++
++    static List<int> Palette(List<int[,]> frames)
++    {
++        var pixels = new Dictionary<int, int>();
++        foreach (var frame in frames)
++        foreach (var p in frame)
++        {
++            if (p == Key) continue;
++            int count;
++            pixels.TryGetValue(p, out count);
++            pixels[p] = count + 1;
++        }
++        var boxes = new List<ColorBox> { new ColorBox(pixels
++            .Select(p => new ColorWeight { Color = p.Key, Count = p.Value }).ToList()) };
++        while (boxes.Count < 140)
++        {
++            var box = boxes.Where(b => b.Colors.Count > 1).OrderByDescending(b => b.Score).FirstOrDefault();
++            if (box == null) break;
++            var sorted = box.Colors.OrderBy(c => box.Channel(c.Color)).ToList();
++            var median = sorted.Sum(c => c.Count) / 2;
++            int split = 1;
++            int weight = sorted[0].Count;
++            while (weight < median && split < sorted.Count - 1)
++                weight += sorted[split++].Count;
++            boxes.Remove(box);
++            boxes.Add(new ColorBox(sorted.GetRange(0, split)));
++            boxes.Add(new ColorBox(sorted.GetRange(split, sorted.Count - split)));
++        }
++        var palette = new List<int> { Key };
++        palette.AddRange(boxes.Select(b => b.Center()).Distinct());
++        return palette;
++    }
++
++    static int Distance(int a, int b)
++    {
++        int r = R(a) - R(b), g = G(a) - G(b), blue = B(a) - B(b);
++        return 2 * r * r + 3 * g * g + 2 * blue * blue;
++    }
++
++    static List<byte[]> Index(List<int[,]> frames, List<int> colors)
++    {
++        var mapped = new Dictionary<int, byte> { { Key, 0 } };
++        var indexed = new List<byte[]>();
++        foreach (var frame in frames)
++        {
++            var indices = new byte[Cell * Cell];
++            for (int y = 0; y < Cell; y++)
++            for (int x = 0; x < Cell; x++)
++            {
++                int p = frame[x, y];
++                byte idx;
++                if (!mapped.TryGetValue(p, out idx))
++                {
++                    int dist = int.MaxValue;
++                    for (int c = 1; c < colors.Count; c++)
++                    {
++                        int next = Distance(p, colors[c]);
++                        if (next >= dist) continue;
++                        idx = (byte)c;
++                        dist = next;
++                    }
++                    mapped[p] = idx;
++                }
++                indices[y * Cell + x] = idx;
++            }
++            indexed.Add(indices);
++        }
++        return indexed;
++    }
++
++    static void Sheet(List<byte[]> frames, List<int> colors, string path)
++    {
++        using (var image = new Bitmap(256, 256, PixelFormat.Format24bppRgb))
++        {
++            var palette = colors.Select(c => Color.FromArgb(c | unchecked((int)0xff000000))).ToArray();
++            for (int i = 0; i < frames.Count; i++)
++            {
++                int ox = 64 * (i % 4), oy = 64 * (i / 4);
++                for (int y = 0; y < Cell; y++)
++                for (int x = 0; x < Cell; x++)
++                    image.SetPixel(ox + x, oy + y, palette[frames[i][y * Cell + x]]);
++            }
++            image.Save(path, ImageFormat.Png);
++        }
++    }
++
++    static void Gif(List<byte[]> frames, List<int> colors, string path)
++    {
++        using (var writer = new BinaryWriter(File.Create(path)))
++        {
++            writer.Write(Encoding.ASCII.GetBytes("GIF89a"));
++            writer.Write((ushort)Cell);
++            writer.Write((ushort)Cell);
++            writer.Write(new byte[] { 0xf7, 0, 0 });
++            for (int i = 0; i < 256; i++)
++            {
++                int c = i < colors.Count ? colors[i] : 0;
++                writer.Write(new byte[] { (byte)R(c), (byte)G(c), (byte)B(c) });
++            }
++            writer.Write(new byte[] { 0x21, 0xff, 11 });
++            writer.Write(Encoding.ASCII.GetBytes("NETSCAPE2.0"));
++            writer.Write(new byte[] { 3, 1, 0, 0, 0 });
++            foreach (var frame in frames)
++            {
++                writer.Write(new byte[] { 0x21, 0xf9, 4, 8, 9, 0, 0, 0, 0x2c });
++                writer.Write((ushort)0);
++                writer.Write((ushort)0);
++                writer.Write((ushort)Cell);
++                writer.Write((ushort)Cell);
++                writer.Write(new byte[] { 0, 8 });
++                var bytes = new List<byte>();
++                int bits = 0, buffer = 0;
++                Action<int> code = value =>
++                {
++                    buffer |= value << bits;
++                    bits += 9;
++                    while (bits >= 8)
++                    {
++                        bytes.Add((byte)buffer);
++                        buffer >>= 8;
++                        bits -= 8;
++                    }
++                };
++                for (int i = 0; i < frame.Length; i++)
++                {
++                    if (i % 240 == 0) code(256);
++                    code(frame[i]);
++                }
++                code(257);
++                if (bits > 0) bytes.Add((byte)buffer);
++                for (int start = 0; start < bytes.Count; start += 255)
++                {
++                    int count = Math.Min(255, bytes.Count - start);
++                    writer.Write((byte)count);
++                    writer.Write(bytes.GetRange(start, count).ToArray());
++                }
++                writer.Write((byte)0);
++            }
++            writer.Write((byte)0x3b);
++        }
++    }
++
++    public static void Build(string sourcePath, string prefix, bool draft)
++    {
++        List<int[,]> sprites;
++        using (var source = new Bitmap(sourcePath))
++            sprites = Sample(source);
++        if (!draft)
++        {
++            AlignFrontSoles(sprites);
++            sprites[15] = sprites[0];
++        }
++        var colors = Palette(sprites);
++        var frames = Index(sprites, colors);
++        Sheet(frames, colors, prefix + ".png");
++        if (!draft) Gif(frames, colors, prefix + ".gif");
++    }
++
++    public static void Validate(string prefix)
++    {
++        using (var png = new Bitmap(prefix + ".png"))
++        using (var gif = new Bitmap(prefix + ".gif"))
++        {
++            var time = FrameDimension.Time;
++            if (png.Size != new Size(256, 256) || gif.Size != new Size(64, 64) || gif.GetFrameCount(time) != 16)
++                throw new Exception("Unexpected atlas/GIF dimensions or frame count");
++            var delay = gif.GetPropertyItem(0x5100).Value;
++            if (BitConverter.ToUInt16(gif.GetPropertyItem(0x5101).Value, 0) != 0)
++                throw new Exception("GIF does not loop infinitely");
++
++            for (int i = 0; i < 16; i++)
++            {
++                if (BitConverter.ToInt32(delay, i * 4) != 9)
++                    throw new Exception("Unexpected GIF delay at frame " + (i + 1));
++                gif.SelectActiveFrame(time, i);
++                int ox = 64 * (i % 4), oy = 64 * (i / 4);
++                int touches = 0;
++                for (int y = 0; y < 64; y++)
++                {
++                    int soleRun = 0;
++                    for (int x = 0; x < 64; x++)
++                    {
++                        int pixel = png.GetPixel(ox + x, oy + y).ToArgb();
++                        if (gif.GetPixel(x, y).ToArgb() != pixel ||
++                            (i == 15 && png.GetPixel(x, y).ToArgb() != pixel))
++                            throw new Exception("Unexpected pixel difference at frame " + (i + 1));
++                        int color = pixel & 0xffffff;
++                        if (color != Key && (x == 0 || x == 63 || y == 0 || y == 63 ||
++                            (G(color) > R(color) + 25 && G(color) > B(color) + 25)))
++                            throw new Exception("Unexpected cell edge or fringe at frame " + (i + 1));
++                        bool solePixel = x < 40 && y >= 59 && R(color) < 150 && G(color) < 115;
++                        soleRun = solePixel ? soleRun + 1 : 0;
++                        if (soleRun == 5 && y == 59) touches++;
++                        if (soleRun == 5 && y > 59)
++                            throw new Exception("Ground below row 59 at frame " + (i + 1));
++                    }
++                }
++                if (touches != 2)
++                    throw new Exception("Both feet do not contact row 59 at frame " + (i + 1));
++            }
++        }
++        Console.WriteLine("Verified dimensions, borders, chroma key, both feet on y=59, 16 decoded frames, matching GIF/PNG pixels, 90ms/frame, infinite loop and identical frames 1 and 16.");
++    }
++}
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition (Get-Content -Raw -LiteralPath '.boar-build.cs') -ReferencedAssemblies 'System.Drawing'
+"'$prefix = Join-Path $PWD '"'boar_attack'
+[BoarAtlas]::Build('C:/Users/User/.codex/generated_images/01a22628-eb86-75c1-a475-89e7bfc669eb/exec-68c696df-1b8c-45cc-b9bb-f1791c76a989.png', "'$prefix, $false)
+[BoarAtlas]::Validate($prefix)' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3
+ succeeded in 1648ms:
+frame 1 foot source y=285
+frame 2 foot source y=285
+frame 3 foot source y=285
+frame 4 foot source y=285
+frame 5 foot source y=600
+frame 6 foot source y=600
+frame 7 foot source y=600
+frame 8 foot source y=600
+frame 9 foot source y=912
+frame 10 foot source y=912
+frame 11 foot source y=912
+frame 12 foot source y=912
+frame 13 foot source y=1226
+frame 14 foot source y=1226
+frame 15 foot source y=1226
+frame 16 foot source y=1226
+Verified dimensions, borders, chroma key, both feet on y=59, 16 decoded frames, matching GIF/PNG pixels, 90ms/frame, infinite loop and identical frames 1 and 16.
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3\.boar-build.cs
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3\REPORT_TH.txt
+diff --git a/art/incoming/luckypx/codex3/REPORT_TH.txt b/art/incoming/luckypx/codex3/REPORT_TH.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbe2be49ec895cd1ea6d64dfa893ef5e5881a101
+--- /dev/null
++++ b/art/incoming/luckypx/codex3/REPORT_TH.txt
+@@ -0,0 +1,6 @@
++boar_attack.png — ชีตหมูป่าฟันขวาน 256×256 พิกเซล มี 16 เฟรม ช่องละ 64×64 พื้นเขียว #00FF00
++boar_attack.gif — ภาพตัวอย่าง 64×64 พิกเซล วนซ้ำ เฟรมละ 90 มิลลิวินาที
++
++อ่านจากซ้ายไปขวาและจากบนลงล่าง เฟรม 1–3 ตั้งท่า 4–8 ยกขวานเหนือหัว 9–10 ฟันลงด้านหน้าพร้อมเส้นขาวกับฝุ่น 11–13 ส่งแรงต่อ 14–16 กลับท่าพร้อม
++หมูป่าหันขวาตลอด เห็นใบขวานทั้งสองด้านทุกเฟรม รายละเอียดขอบใบขวานต่างกันเล็กน้อยในบางมุม
++ตรวจแล้วว่าเท้าทั้งสองอยู่ที่ y=59 ทุกเฟรม และเฟรม 16 เหมือนเฟรม 1 ทุกพิกเซล
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$ErrorActionPreference = '"'Stop'
+Remove-Item -LiteralPath '.boar-draft2.png','.boar-inspect.png'
+Get-ChildItem -Force | Select-Object Name,Length
+Get-Content -Encoding UTF8 -LiteralPath REPORT_TH.txt" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex3
+ succeeded in 1468ms:
+
+Name                      Length
+----                      ------
+boar_attack.gif            75505
+boar_attack.png            38752
+BRIEF.md                    2172
+FORMAT_fox_shot_sheet.png  61866
+ref_boar.png               84313
+REPORT_TH.txt               1163
+boar_attack.png — ชีตหมูป่าฟันขวาน 256×256 พิกเซล มี 16 เฟรม ช่องละ 64×64 พื้นเขียว #00FF00
+boar_attack.gif — ภาพตัวอย่าง 64×64 พิกเซล วนซ้ำ เฟรมละ 90 มิลลิวินาที
+
+อ่านจากซ้ายไปขวาและจากบนลงล่าง เฟรม 1–3 ตั้งท่า 4–8 ยกขวานเหนือหัว 9–10 ฟันลงด้านหน้าพร้อมเส้นขาวกับฝุ่น 11–13 ส่งแรงต่อ 14–16 กลับท่าพร้อม
+หมูป่าหันขวาตลอด เห็นใบขวานทั้งสองด้านทุกเฟรม รายละเอียดขอบใบขวานต่างกันเล็กน้อยในบางมุม
+ตรวจแล้วว่าเท้าทั้งสองอยู่ที่ y=59 ทุกเฟรม และเฟรม 16 เหมือนเฟรม 1 ทุกพิกเซล
+
+
+
+codex
+ทำสไปรต์หมูป่ายกขวานเหนือหัวแล้วฟันลงด้านหน้า 16 เฟรม หันขวาตลอดและเห็นใบขวานครบทั้งสองด้าน ขอบใบขวานต่างกันเล็กน้อยในบางมุม
+
+- [ชีต PNG 256×256](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/boar_attack.png>)
+- [GIF วนซ้ำ 90 มิลลิวินาทีต่อเฟรม](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/boar_attack.gif>)
+- [รายงานภาษาไทย](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/REPORT_TH.txt>)
+tokens used
+73,952
+ทำสไปรต์หมูป่ายกขวานเหนือหัวแล้วฟันลงด้านหน้า 16 เฟรม หันขวาตลอดและเห็นใบขวานครบทั้งสองด้าน ขอบใบขวานต่างกันเล็กน้อยในบางมุม
+
+- [ชีต PNG 256×256](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/boar_attack.png>)
+- [GIF วนซ้ำ 90 มิลลิวินาทีต่อเฟรม](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/boar_attack.gif>)
+- [รายงานภาษาไทย](<C:/last-signal-pvp/.claude/worktrees/tower-defense-pixel-game-5d8016/art/incoming/luckypx/codex3/REPORT_TH.txt>)
