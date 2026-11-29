@@ -12,7 +12,7 @@ async function boot2d(pack) {
   for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; jobs.push(loadImg(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); })); }
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadImg('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadImg('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
-  for (const k in (P2D.fx || {})) jobs.push(loadImg(P2D.fx[k].img + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fx2_' + k] = i; }));
+  for (const k in (P2D.fx || {})) { jobs.push(loadImg(P2D.fx[k].img + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fx2_' + k] = i; })); if (P2D.fx[k].add) jobs.push(loadImg(P2D.fx[k].add + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fxa_' + k] = i; })); }
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadImg('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
   // snow versions of the textures for map 2 (recoloured by brightness, free)
@@ -95,6 +95,7 @@ if (LOOK2D) {
   };
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
   drawFx = function (f) {
+    if (f.sk && P2D.fxswap && P2D.fxswap[f.sk] && IMG['fx2_' + P2D.fxswap[f.sk]]) { f.col0 = f.col0 || FXCOL[f.sk]; f.sk = P2D.fxswap[f.sk]; }
     if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);                 // cartoon skill effect (Google Flow)
     if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
   };
@@ -104,7 +105,7 @@ if (LOOK2D) {
     phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
   function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
     if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
-    const k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = 90 * (f.sks || 1), cx = f.x, cy = f.y - s * 0.3 - (f.sky || 0), col = FXCOL[f.sk] || '#ffffff';
+    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 120 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
     if (!f.shook) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
     const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
     if (e > 0 && e < 1) {                                                             // shockwave ring under the effect
@@ -114,8 +115,10 @@ if (LOOK2D) {
     }
     lg.save(); if (f.flip) { lg.translate(f.x, 0); lg.scale(-1, 1); lg.translate(-f.x, 0); }
     lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s / 2, cy - s / 2, s, s);
-    lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.3 * (1 - k);          // additive glow: hotter, brighter colours
-    lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s * 0.55, cy - s * 0.55, s * 1.1, s * 1.1); lg.restore();
+    lg.globalCompositeOperation = 'lighter';
+    if (glow) { lg.globalAlpha = 0.45; lg.drawImage(IMG['fxa_' + f.sk], i * F.sz, 0, F.sz, F.sz, cx - s / 2, cy - s / 2, s, s); }   // 3D glow: added light
+    else { lg.globalAlpha = 0.3 * (1 - k); lg.drawImage(im, i * F.sz, 0, F.sz, F.sz, cx - s * 0.55, cy - s * 0.55, s * 1.1, s * 1.1); }   // additive glow
+    lg.restore();
     if (e > 0 && e < 0.7) {                                                           // white-hot flash + speed lines at the hit
       const q = e / 0.7; lg.save(); lg.globalCompositeOperation = 'lighter';
       const r = 8 + 34 * q, gr = lg.createRadialGradient(cx, cy, 0, cx, cy, r);

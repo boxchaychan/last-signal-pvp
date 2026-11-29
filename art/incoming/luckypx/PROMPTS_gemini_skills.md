@@ -82,3 +82,17 @@ SKILL: <what happens>
 COLOURS: <main colours>
 ```
 First test: `SKILL: a huge crescent-moon scythe slash tears across the centre, leaving a jagged white-hot cut with blood-red edges and black speed lines, then the cut shatters into razor-sharp silver shards` / `COLOURS: silver-white, blood red, black ink`
+
+## 3D version (owner 2026-11-29 "เอาสกิล 3D ... มันเหมือนภาพไม่เหมือนสกิลเลย")
+
+```
+Create an animated GIF, 16:9 landscape, about 3 seconds, plays once.
+A skill effect for a 3D action RPG / MOBA game, rendered like high-end real-time 3D game VFX: volumetric glowing energy, bright additive light, glowing particles and embers, light trails, sharp energy slashes with motion blur, shockwave distortion, real depth and perspective, seen from a high 3/4 top-down game camera. Powerful, intense and dangerous looking. Not cute, not a flat 2D drawing, not a sticker.
+Background: flat pure black #000000 everywhere (the effect will be blended additively over the game), no ground, no characters, no text, no watermark.
+The effect stays centred and at its biggest fills at most the middle 60% of the frame; nothing touches the frame edges. Fixed camera, no zoom, no pan.
+Timing: a 0.4 s charge-up, a violent burst at about 0.8 s, then it dissipates into sparks and embers until the frame is completely black.
+SKILL: <what happens>
+COLOURS: <main colours>
+```
+First test: `SKILL: a huge glowing crescent-moon scythe slash of energy rips across the centre with a blinding white-hot core, leaving a burning blood-red energy cut and silver sparks, then the energy cut explodes into glowing shards` / `COLOURS: white-hot core, crimson red energy, silver sparks`
+Use the Gemini account at https://gemini.google.com/u/1/app (the first account has no GIF plan).

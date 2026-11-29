@@ -81,5 +81,12 @@ pack['fx'] = {}
 for d in sorted(glob.glob('art/incoming/luckypx/vfx/flow_*/strip.png')):
     n = os.path.basename(os.path.dirname(d))[5:]; im = Image.open(d)
     shutil.copy(d, '%s/fx_%s.png' % (OUT, n)); pack['fx'][n] = {'img': '%s/fx_%s.png' % (OUT, n), 'sz': im.height, 'n': im.width // im.height}
+# 3D glow effects (Gemini GIFs on black, tools/art/luckypx_glowfx.py): colour layer + added-light layer
+for d in sorted(glob.glob('art/incoming/luckypx/vfx/glow_*/strip.png')):
+    n = os.path.basename(os.path.dirname(d)); im = Image.open(d)
+    shutil.copy(d, '%s/fx_%s.png' % (OUT, n)); shutil.copy(d[:-4] + '.jpg', '%s/fx_%s_add.jpg' % (OUT, n))
+    pack['fx'][n] = {'img': '%s/fx_%s.png' % (OUT, n), 'add': '%s/fx_%s_add.jpg' % (OUT, n), 'sz': im.height, 'n': im.width // im.height}
+# which skills use a 3D glow effect instead of the Flow one (owner 2026-11-29 "เอาสกิล 3D")
+pack['fxswap'] = {'whitetiger_moon': 'glow_moon_3d'}
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))
