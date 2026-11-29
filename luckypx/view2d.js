@@ -107,7 +107,7 @@ if (LOOK2D) {
     phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
   function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
     if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
-    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 136 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
+    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 164 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
     if (!f.shook) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
     const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
     if (e > 0 && e < 1) {                                                             // shockwave ring under the effect
@@ -243,7 +243,7 @@ if (LOOK2D) {
     gecko: '#9dff3a', crow: '#c46bff', snowleopard: '#a8f0ff', crab: '#ff6a5a', eagle: '#8fe8ff', mantis: '#7dff4a', panda: '#ff7ad8', shark: '#4fc8ff', bear: '#ff9a3a',
     rhino: '#ffe08a', whitetiger: '#ff4a6a', fennec: '#ffd04a', dragon: '#ff5a2a', phoenix: '#ffb02a', monkey: '#ffd84a', elephant: '#c8d8ff', kitsune: '#5ab8ff', turtle: '#ffe86a' };
   function powerBack(u, x, y) {   // behind the body: aura + a ring opening from the feet
-    const T = u.castD || 0.5, k = 1 - u.castT / T, col = UCOL[u.k] || '#ffffff', big = T >= 0.6, a = Math.sin(Math.min(1, k * 1.4) * Math.PI);
+    const T = u.castD || 0.5, k = Math.min(1, Math.max(0, 1 - u.castT / T)), col = UCOL[u.k] || '#ffffff', big = T >= 0.6, a = Math.sin(Math.min(1, k * 1.4) * Math.PI);
     lg.save(); lg.globalCompositeOperation = 'lighter';
     const r = (big ? 34 : 24) * (0.7 + 0.5 * k), gr = lg.createRadialGradient(x, y - 20, 2, x, y - 20, r);
     gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.45, col + Math.round(110 * a).toString(16).padStart(2, '0')); gr.addColorStop(1, col + '00');
@@ -253,7 +253,7 @@ if (LOOK2D) {
     lg.restore();
   }
   function powerFront(u, x, y) {  // over the body: rising sparks + speed streaks, a white flash at the start
-    const T = u.castD || 0.5, k = 1 - u.castT / T, col = UCOL[u.k] || '#ffffff';
+    const T = u.castD || 0.5, k = Math.min(1, Math.max(0, 1 - u.castT / T)), col = UCOL[u.k] || '#ffffff';
     lg.save(); lg.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) { const ph = (i * 0.137 + k * 1.3) % 1, sx = x + Math.sin(i * 2.4 + u.id) * 11, sy = y - 4 - ph * 46; lg.globalAlpha = (1 - ph) * (1 - k * 0.6); lg.strokeStyle = i % 3 ? col : '#ffffff'; lg.lineWidth = 1.3; lg.beginPath(); lg.moveTo(sx, sy); lg.lineTo(sx, sy + 5 + 4 * (1 - ph)); lg.stroke(); }
     lg.restore();

@@ -532,7 +532,7 @@ function timers(B, u, dt) {
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
   if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
 }
-function powerUp(u, T) { u.castT = Math.max(u.castT || 0, T); u.castD = T; if (u.an < 0) u.vAn = 0; }   // visual only: the view plays the attack frames, the unit's attacks are not held up   // a skill: the character powers up (drawn by the view)
+function powerUp(u, T) { if (T >= (u.castT || 0)) { u.castT = T; u.castD = T; } if (u.an < 0) u.vAn = 0; }   // a shorter power-up never cuts a longer one short   // visual only: the view plays the attack frames, the unit's attacks are not held up   // a skill: the character powers up (drawn by the view)
 function castM(B, u) {
   const d = u.d, dm = unitDmg(B, u), hint = u.skHint && !u.skHint.dead ? u.skHint : null, t = hint || pickTarget(B, u); u.skHint = null;
   if (!t && !['deer', 'mantis'].includes(u.k)) { u.mana = 90; return; }
