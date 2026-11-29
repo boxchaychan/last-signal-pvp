@@ -13,6 +13,7 @@ async function boot2d(pack) {
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadImg('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadImg('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
   for (const k in (P2D.fx || {})) { jobs.push(loadImg(P2D.fx[k].img + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fx2_' + k] = i; })); if (P2D.fx[k].add) jobs.push(loadImg(P2D.fx[k].add + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fxa_' + k] = i; })); }
+  for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg('art/luckypx/2d/' + n + '.png?v=' + (window.LPX_V || 1)).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadImg('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
   // snow versions of the textures for map 2 (recoloured by brightness, free)
@@ -141,7 +142,8 @@ if (LOOK2D) {
     // ground
     X.fillStyle = pat(X, snow ? IMG.tx_snow : IMG.tx_grass, 0.34); X.fillRect(0, 0, W, H);
     if (!snow) for (let i = 0; i < 9; i++) { X.save(); X.globalAlpha = 0.85; X.beginPath(); X.ellipse(r() * W, r() * H, 40 + r() * 50, 24 + r() * 30, 0, 0, TAU); X.clip(); X.fillStyle = pat(X, IMG.tx_flowergrass, 0.34); X.fillRect(0, 0, W, H); X.restore(); }
-    const vg = X.createRadialGradient(W / 2, H * 0.45, H * 0.2, W / 2, H * 0.45, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, snow ? 'rgba(40,60,110,.22)' : 'rgba(10,30,10,.28)'); X.fillStyle = vg; X.fillRect(0, 0, W, H);
+    const sun = X.createRadialGradient(W * 0.2, H * 0.08, 10, W * 0.2, H * 0.08, H * 0.7); sun.addColorStop(0, snow ? 'rgba(255,250,235,.28)' : 'rgba(255,240,180,.26)'); sun.addColorStop(1, 'rgba(255,240,180,0)'); X.fillStyle = sun; X.fillRect(0, 0, W, H);
+    const vg = X.createRadialGradient(W / 2, H * 0.45, H * 0.22, W / 2, H * 0.45, H * 0.72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, snow ? 'rgba(30,50,100,.3)' : 'rgba(10,30,10,.36)'); X.fillStyle = vg; X.fillRect(0, 0, W, H);
     // river / frozen lake between the boards
     const rb = riverBand();
     if (rb) {
@@ -172,25 +174,47 @@ if (LOOK2D) {
   function snowCap(X, x, y, w) { X.fillStyle = '#ffffff'; X.beginPath(); X.ellipse(x, y + w * 0.4, w * 0.7, w * 0.32, 0, 0, TAU); X.fill(); X.fillStyle = 'rgba(160,190,230,.6)'; X.beginPath(); X.ellipse(x + 1, y + w * 0.62, w * 0.6, w * 0.12, 0, 0, TAU); X.fill(); }
   function board2d(X, B, r, snow) {
     const { x0, y0, bw, bh, gx, gy, gw, gh, cw, ch } = B;
-    X.save(); X.shadowColor = 'rgba(0,0,0,.35)'; X.shadowBlur = 10; X.shadowOffsetY = 5; X.fillStyle = snow ? '#5a6478' : '#6b5232'; RR(X, x0, y0, bw, bh, 12); X.fill(); X.restore();
-    // road ring of cobbles
-    X.save(); RR(X, x0 + 1.5, y0 + 1.5, bw - 3, bh - 3, 11); X.rect(gx + gw + 5, gy - 5, -(gw + 10), gh + 10); X.clip('evenodd');
+    X.save(); X.shadowColor = 'rgba(0,0,0,.4)'; X.shadowBlur = 14; X.shadowOffsetY = 6; X.fillStyle = snow ? '#5a6478' : '#6b5232'; RR(X, x0, y0, bw, bh, 12); X.fill(); X.restore();
+    // road ring of cobbles, darker towards both edges (it sits lower than the grass and the plaza)
+    X.save(); RR(X, x0 + 1.5, y0 + 1.5, bw - 3, bh - 3, 11); X.rect(gx + gw + 6, gy - 6, -(gw + 12), gh + 12); X.clip('evenodd');
     X.fillStyle = pat(X, snow ? IMG.tx_icecob : IMG.tx_cobble, 0.2); X.fillRect(x0, y0, bw, bh);
-    const rg = X.createLinearGradient(0, y0, 0, y0 + bh); rg.addColorStop(0, 'rgba(255,240,210,.12)'); rg.addColorStop(1, 'rgba(40,20,0,.12)'); X.fillStyle = rg; X.fillRect(x0, y0, bw, bh);
-    X.strokeStyle = 'rgba(0,0,0,.28)'; X.lineWidth = 3; X.strokeRect(gx - 5, gy - 5, gw + 10, gh + 10);
+    const rg = X.createLinearGradient(0, y0, 0, y0 + bh); rg.addColorStop(0, 'rgba(255,240,210,.14)'); rg.addColorStop(1, 'rgba(40,20,0,.14)'); X.fillStyle = rg; X.fillRect(x0, y0, bw, bh);
+    for (let k = 0; k < 6; k++) { const a = 0.07 * (6 - k) / 6; X.strokeStyle = 'rgba(20,10,0,' + a.toFixed(3) + ')'; X.lineWidth = 2; RR(X, x0 + 2 + k * 1.6, y0 + 2 + k * 1.6, bw - 4 - k * 3.2, bh - 4 - k * 3.2, 10); X.stroke(); X.strokeRect(gx - 6 - k * 1.6, gy - 6 - k * 1.6, gw + 12 + k * 3.2, gh + 12 + k * 3.2); }
     if (snow) { // drifts along both edges
       X.fillStyle = '#ffffff';
       for (let x = x0 + 6; x < x0 + bw - 6; x += 5) { X.beginPath(); X.ellipse(x, y0 + 3, 4, 2 + Math.sin(x * 0.7) * 1.2, 0, 0, TAU); X.fill(); X.beginPath(); X.ellipse(x, y0 + bh - 3, 4, 2 + Math.cos(x * 0.6) * 1.2, 0, 0, TAU); X.fill(); }
       for (let y = y0 + 6; y < y0 + bh - 6; y += 5) { X.beginPath(); X.ellipse(x0 + 3, y, 2 + Math.sin(y) * 1, 4, 0, 0, TAU); X.fill(); X.beginPath(); X.ellipse(x0 + bw - 3, y, 2 + Math.cos(y) * 1, 4, 0, 0, TAU); X.fill(); }
       for (let i = 0; i < 26; i++) { X.globalAlpha = 0.85; X.beginPath(); X.ellipse(x0 + r() * bw, y0 + r() * bh, 2 + r() * 4, 1 + r() * 2, 0, 0, TAU); X.fill(); } X.globalAlpha = 1;
-    }
+    } else for (let i = 0; i < 18; i++) { const x = x0 + 8 + r() * (bw - 16), y = r() < 0.5 ? y0 + 6 + r() * 14 : y0 + bh - 6 - r() * 14; X.fillStyle = 'rgba(30,24,16,.35)'; X.beginPath(); X.ellipse(x, y + 1, 2.2, 1.2, 0, 0, TAU); X.fill(); X.fillStyle = '#b9ab92'; X.beginPath(); X.ellipse(x, y, 2, 1.2, 0, 0, TAU); X.fill(); }   // loose pebbles
     X.restore();
+    // grass (or snow) hanging over the outer edge of the road
+    if (!snow) { X.save(); RR(X, x0 - 4, y0 - 4, bw + 8, bh + 8, 14); X.clip();
+      for (let k = 0; k < (bw + bh) * 2 / 4; k++) { const d = k * 4 + r() * 2, side = d < bw ? 0 : d < bw + bh ? 1 : d < 2 * bw + bh ? 2 : 3, t = side === 0 ? d : side === 1 ? d - bw : side === 2 ? d - bw - bh : d - 2 * bw - bh;
+        const x = side === 0 ? x0 + t : side === 1 ? x0 + bw : side === 2 ? x0 + bw - t : x0, y = side === 0 ? y0 : side === 1 ? y0 + t : side === 2 ? y0 + bh : y0 + bh - t;
+        const nx = side === 1 ? -1 : side === 3 ? 1 : 0, ny = side === 0 ? 1 : side === 2 ? -1 : 0, L = 2 + r() * 3.5;
+        X.strokeStyle = r() < 0.5 ? '#4f9a3c' : '#69b84a'; X.lineWidth = 1.3; X.beginPath(); X.moveTo(x - nx, y - ny); X.lineTo(x + nx * L + (r() - 0.5) * 2, y + ny * L + (r() - 0.5) * 2); X.stroke(); }
+      X.restore(); }
     X.strokeStyle = snow ? '#3c4456' : '#4a3418'; X.lineWidth = 1.6; RR(X, x0 + 0.8, y0 + 0.8, bw - 1.6, bh - 1.6, 11.5); X.stroke();
-    X.strokeStyle = 'rgba(255,255,255,.25)'; X.lineWidth = 1; RR(X, x0 + 2.5, y0 + 2.5, bw - 5, bh - 5, 10); X.stroke();
-    // raised plaza
-    X.save(); X.shadowColor = 'rgba(0,0,0,.4)'; X.shadowBlur = 6; X.shadowOffsetY = 3; X.fillStyle = snow ? '#3a2416' : '#3e4756'; RR(X, gx - 4, gy - 4, gw + 8, gh + 8, 7); X.fill(); X.restore();
+    // raised plaza: carved frame with a gold trim and corner studs
+    X.save(); X.shadowColor = 'rgba(0,0,0,.45)'; X.shadowBlur = 8; X.shadowOffsetY = 4;
+    const fg = X.createLinearGradient(0, gy - 6, 0, gy + gh + 6); fg.addColorStop(0, snow ? '#5a3a22' : '#6f7784'); fg.addColorStop(1, snow ? '#2c1a10' : '#3a414e');
+    X.fillStyle = fg; RR(X, gx - 6, gy - 6, gw + 12, gh + 12, 8); X.fill(); X.restore();
+    X.strokeStyle = '#1a1208'; X.lineWidth = 1.2; RR(X, gx - 6, gy - 6, gw + 12, gh + 12, 8); X.stroke();
+    X.strokeStyle = '#e8b84a'; X.lineWidth = 1.4; RR(X, gx - 3.5, gy - 3.5, gw + 7, gh + 7, 6); X.stroke();
+    X.strokeStyle = 'rgba(255,240,190,.6)'; X.lineWidth = 0.6; RR(X, gx - 4.2, gy - 4.2, gw + 8.4, gh + 8.4, 6.5); X.stroke();
+    for (const [sx, sy] of [[gx - 3.5, gy - 3.5], [gx + gw + 3.5, gy - 3.5], [gx - 3.5, gy + gh + 3.5], [gx + gw + 3.5, gy + gh + 3.5]]) { X.fillStyle = '#5a3a08'; X.beginPath(); X.arc(sx, sy, 3.6, 0, TAU); X.fill(); X.fillStyle = '#ffd25a'; X.beginPath(); X.arc(sx, sy, 2.6, 0, TAU); X.fill(); X.fillStyle = '#fff4c0'; X.beginPath(); X.arc(sx - 0.8, sy - 0.8, 0.9, 0, TAU); X.fill(); }
+    X.fillStyle = '#1e1a16'; X.fillRect(gx, gy, gw, gh);   // grout between the tiles
+    const t16 = IMG[snow ? 'tiles16_snow' : 'tiles16_stone'], tile = IMG[snow ? 'tile_snowwood' : 'tile_stone'];   // 16 different sculpted slabs (owner's reference look) win over the single tile
     for (let i = 0; i < 18; i++) {
-      const c2 = i % 6, rr = (i / 6) | 0, x = gx + c2 * cw + 1.5, y = gy + rr * ch + 1.5, w = cw - 3, h = ch - 3;
+      const c2 = i % 6, rr = (i / 6) | 0, x = gx + c2 * cw + 1, y = gy + rr * ch + 1, w = cw - 2, h = ch - 2;
+      if (t16) { const v = (i * 7 + (B.me ? 3 : 11)) % 16, tw = t16.width / 4; X.drawImage(t16, (v % 4) * tw, ((v / 4) | 0) * tw, tw, tw, x, y, w, h);
+        const sh = X.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(255,250,235,.06)'); sh.addColorStop(1, 'rgba(20,10,0,.16)'); X.fillStyle = sh; X.fillRect(x, y, w, h); continue; }
+      if (tile) {   // the painted Gemini tile, turned 0 / 180 degrees (and mirrored) so the moss and cracks do not repeat
+        const turn = (i * 7 + rr) % 4; X.save(); X.translate(x + w / 2, y + h / 2); if (turn & 1) X.rotate(Math.PI); if (turn & 2) X.scale(-1, 1);
+        X.drawImage(tile, -w / 2, -h / 2, w, h); X.restore();
+        const sh = X.createLinearGradient(0, y, 0, y + h); sh.addColorStop(0, 'rgba(255,250,235,.10)'); sh.addColorStop(0.6, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(20,10,0,.18)'); X.fillStyle = sh; X.fillRect(x, y, w, h);
+        continue;
+      }
       if (snow) {
         X.save(); RR(X, x, y, w, h, 5); X.clip(); X.fillStyle = pat(X, IMG.tx_planks, 0.18, i * 23, i * 7); X.fillRect(x, y, w, h);
         const sg = X.createLinearGradient(0, y, 0, y + h); sg.addColorStop(0, 'rgba(255,230,190,.18)'); sg.addColorStop(1, 'rgba(40,20,0,.25)'); X.fillStyle = sg; X.fillRect(x, y, w, h);
@@ -198,12 +222,10 @@ if (LOOK2D) {
       } else {
         const t = r(), sg = X.createLinearGradient(0, y, 0, y + h); sg.addColorStop(0, t < 0.5 ? '#d5dee5' : '#cfd9e1'); sg.addColorStop(1, t < 0.5 ? '#a9b6c1' : '#a3b1bc');
         X.fillStyle = sg; RR(X, x, y, w, h, 5); X.fill();
-        X.strokeStyle = 'rgba(255,255,255,.7)'; X.lineWidth = 1; X.beginPath(); X.moveTo(x + 5, y + 1); X.lineTo(x + w - 5, y + 1); X.stroke();
-        X.fillStyle = 'rgba(60,80,95,.22)'; RR(X, x, y + h - 4, w, 4, 3); X.fill();
-        X.strokeStyle = 'rgba(80,95,110,.35)'; X.lineWidth = 0.7; if (r() < 0.5) { const cx = x + 6 + r() * (w - 14), cy = y + 6 + r() * (h - 14); X.beginPath(); X.moveTo(cx, cy); X.lineTo(cx + 4, cy + 3); X.lineTo(cx + 6, cy + 7); X.stroke(); }
-        if (r() < 0.45) { X.fillStyle = 'rgba(110,160,80,.55)'; X.beginPath(); X.ellipse(x + 4, y + h - 5, 4, 2, 0, 0, TAU); X.fill(); }
       }
     }
+    // warm light across the plaza from the top-left, a soft shade at the bottom-right
+    const lgt = X.createLinearGradient(gx, gy, gx + gw, gy + gh); lgt.addColorStop(0, 'rgba(255,236,190,.12)'); lgt.addColorStop(1, 'rgba(10,10,30,.12)'); X.fillStyle = lgt; X.fillRect(gx, gy, gw, gh);
     // corner lanterns
     for (const [lx, ly] of [[x0 + 7, y0 + 16], [x0 + bw - 7, y0 + 16], [x0 + 7, y0 + bh - 2], [x0 + bw - 7, y0 + bh - 2]]) { prop(X, 'lantern', lx, ly, 22, lx > x0 + bw / 2); if (snow) snowCap(X, lx + (lx > x0 + bw / 2 ? -3 : 3), ly - 22, 5); }
     if (!B.me) { X.fillStyle = 'rgba(16,24,48,.12)'; RR(X, x0, y0, bw, bh, 12); X.fill(); }

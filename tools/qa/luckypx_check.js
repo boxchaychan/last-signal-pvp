@@ -59,7 +59,7 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7), look = proces
     await pg.evaluate(() => { LPX.G.auto = true; LPX.UI.speed = 2; });
     await pg.waitForFunction(() => LPX.G.wave >= 2, null, { timeout: 30000 }); await pg.waitForTimeout(2500); await shot('11_fight_w2');
     await pg.evaluate(() => LPX.fast(70)); await pg.waitForTimeout(1500); await shot('12_fight_w6');
-    await pg.evaluate(() => LPX.ultNow()); await pg.waitForTimeout(250); await shot('13_ult_cutin'); await pg.waitForTimeout(700); await shot('14_ult_fx');
+    await pg.evaluate(() => LPX.ultNow()); await pg.waitForTimeout(250); await shot('13_ult_charge'); await pg.waitForTimeout(700); await shot('14_ult_fx');
     let st = await pg.evaluate(() => LPX.G.stats); ok(st.ults >= 1, 'ultimates fired: ' + st.ults); ok((st.skills || 0) >= 1, 'mana skills fired: ' + st.skills);
     await pg.evaluate(() => { while (LPX.G.mode === 'play' && LPX.G.wave < 10) LPX.fast(1); });
     await pg.waitForTimeout(500); s = await S(); await shot('15_boss10');

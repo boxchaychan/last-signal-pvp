@@ -94,5 +94,6 @@ for n in list(pack['fx']):
 pack['fxswap']['crow_murder'] = 'glow_crow_murder_v2'
 for n in list(pack['fx']):
     if n.startswith('glow_ult_'): pack['fxswap'][n[5:]] = n   # the 6 ultimates (brutal Gemini)   # redone with the frame-lock rules: stronger, less spill (rhino v2 was muddier: v1 kept)
+pack['tiles'] = [n for n in ['tile_stone', 'tile_snowwood', 'tiles16_stone', 'tiles16_snow'] if os.path.exists('%s/%s.png' % (OUT, n))]   # cell tiles that exist
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))

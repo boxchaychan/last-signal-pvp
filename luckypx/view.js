@@ -354,7 +354,7 @@ function events(dt) {
       case 'wave': if (e.boss) { banner('บอสมาแล้ว!', BOSSES[e.w].th + ' · ปราบให้ได้ใน 60 วิ', '#ff5470', 2.6, true); sfx('boss'); } else { banner('คลื่นที่ ' + e.w, e.elite ? 'หัวหน้ามอนสเตอร์มาด้วย!' : 'มอนสเตอร์ ' + G.spec.n + ' ตัว', e.elite ? '#ffb02e' : '#ffffff', 1.5); sfx('wave'); } break;
       case 'bossDown': if (e.B.me) { banner('ปราบบอสแล้ว!', '+4 หินนำโชค  +60 เหรียญ', '#ffd96a', 2.2, true); sfx('win'); } break;
       case 'eliteDown': if (e.B.me) feed('ล้มหัวหน้าได้ +2 หินนำโชค', '#a6ffa0'); break;
-      case 'ult': if (e.B.me) { UI.cut = { u: e.u, n: e.n, t: 0 }; sfx('ult'); } break;
+      case 'ult': if (e.B.me) sfx('ult'); break;   // owner 2026-11-29 "ไม่ต้องให้มีบอกตอนใช้ท่า": no name band, the effect speaks for itself
       case 'roar': if (e.B.me) { G.shake = 0.3; sfx('roar'); feed('บอสคำราม! ยูนิตในวงแดงมึน', '#ff9aa8'); } break;
       case 'shield': if (e.B.me) feed('กำแพงโล่ +1 (กันนับมอน)', '#8fc8ff'); break;
       case 'partnerDown': banner('คู่หูล้มแล้ว!', 'สู้ต่อคนเดียว', '#ff9aa8', 2.4); break;
