@@ -3952,3 +3952,47 @@ Owner: "แยกพาทฟรีเหมือนกันนิ", "ฟร�
 | mythic | elephant | stomp | Stampede: every 25 s all monsters on the field stunned 1.5 s, bosses slowed 40 % |
 | mythic | turtle | holy bead, single | Golden Beads: +1 coin a kill in range; every 30 s a shield that ignores the next boss leak |
 | mythic | naga | lightning + poison | Serpent Curse: a boss in range loses 1 % of its max life a second |
+- 2026-11-29 ROSTER RULE (owner "อย่าพยายามเอาอาวุธซ้ำมา"): no two units with the same weapon. One sword only (rabbit). New roster, each its own weapon:
+  - common: rabbit sword, fox crossbow, otter cannon, hedgehog spear, raccoon potion;
+  - rare: deer nature staff, boar axe, owl magic book, gecko blowpipe, crow twin daggers;
+  - epic: snowleopard claws, crab pincers, eagle ice staff, mantis blade arms, panda wine gourd;
+  - legendary: shark trident, bear fists, rhino hammer + shield, whitetiger hook polearm, fennec dancer's bells;
+  - mythic: dragon fire breath, phoenix fire wings, monkey fighting staff, elephant stomp, kitsune fox fire, turtle prayer beads.
+  - Spare (same weapon as another): wolf + penguin + lion + croc (swords), bull (axe), ram + naga (staffs), dragonkin, pangolin. Their sheets are kept, not used. The wolf's first sheet also turned round mid-move (owner "หน้ามันแปลกๆ หันงง"): every prompt now says the head never turns.
+- Skill changes for the new roster (the table above still holds for the units that stayed; kitsune moves to mythic with Nine Flames):
+  - crow (rare, twin daggers): Shadow Mark: every 5th hit marks the monster, marked monsters take +20 % damage from everyone for 3 s;
+  - mantis (epic, blade arms): Flurry: every 7 s six fast cuts on the front monster;
+  - panda (epic, wine gourd): Drunk Cloud: throws the gourd, monsters in the cloud walk 35 % slower and sometimes walk back a step;
+  - rhino (legendary, hammer + shield): Iron Charge: every 14 s charges along the road, knocking monsters back, armour -30 % for 4 s;
+  - fennec (legendary, bells): Desert Dance: allies in range +20 % attack speed and +10 % crit (strongest support);
+  - turtle (mythic, prayer beads): Golden Beads (coins) stays.
+
+### LUCKY PIXEL skills v2 (owner 2026-11-29 "สกิลให้มีแบบ luckydef นะ มีหลายสกิล พวกตัวสุดยอด"): more skills the higher the tier
+- Count: common 1 (passive), rare 1-2, epic 2, legendary 3, mythic 3 + a mana bar. Kinds: P = passive (always on / on hit / every Nth hit), M = mana skill (the unit fills a mana bar by attacking, the skill fires by itself when full), U = ultimate (mythic only, long timer, a big screen-wide moment with its own Gemini VFX).
+- Wolf is OUT for good (owner "ตัดหมาออกไปเลยปัญหาเยอะ").
+- common: one P each (rabbit Twin Cut, fox Piercing Bolt, otter Big Bang, hedgehog Spike Ring, raccoon Poison Puddle).
+- rare:
+  - deer: P Root (10 %, 1 s) · M Healing Grove (every 8 s: allies in range attack 15 % faster for 4 s)
+  - boar: P Gore (12 % stun 0.6 s) · M Tusk Charge (charges 2 cells along the road, knock-back)
+  - owl: P Page Bounce (3 jumps) · M Arcane Storm (rain of pages on the busiest spot for 3 s)
+  - gecko: P Venom Stack (to 10) · M Toxic Spray (cone, poisons everything in front)
+  - crow: P Shadow Mark (+20 % damage taken) · M Murder of Crows (5 crows hit random monsters)
+- epic:
+  - eagle: P Deep Freeze (every 8th shard 1 s) · M Blizzard Dive (dives on a spot, freezes all there 1.5 s)
+  - snowleopard: P Frost Fang (30 % crit x2.5) · M Ice Pounce (leaps to the strongest monster, 6 hits)
+  - crab: P Shell Crack (-4 % armour stacks to -40 %) · M Tidal Pinch (holds a boss still 1 s, armour -40 % at once)
+  - mantis: P Flurry (every 7 s six cuts) · M Mirage Blades (afterimages: next 10 hits hit 2 targets)
+  - panda: P Drunk Cloud (slow 35 %) · M Gourd Barrage (3 gourds, each a cloud)
+- legendary:
+  - shark: P Blood Scent (+50 % damage to monsters under half life) · M Tidal Push (wave pushes a line back) · P Frenzy (each kill +5 % attack speed, stacks 10, resets every wave)
+  - bear: P Thick Hide aura (allies' skills fire 10 % sooner) · M Quake (stun 1.2 s area) · P Rage (below 30 % of the wave timer left: +40 % damage)
+  - rhino: P Iron Hide (bosses that pass take +10 % damage from everyone) · M Iron Charge (knock-back + armour -30 %) · P Shield Wall (every 20 s the next leak does not count)
+  - whitetiger: P Reaper (execute under 10 %) · M Moon Scythe (a big crescent cuts the whole range) · P Hunt (+100 % damage to elites)
+  - fennec: P Desert Dance aura (+20 % attack speed, +10 % crit) · M Mirage (all monsters in range walk back 1 cell) · P Lucky Bells (+5 % chance for summons to roll one tier higher while on the board)
+  - kitsune: P Fox Fire (burn) · M Nine Flames (9 homing flames) · P Illusion (10 % of monsters hit are confused and walk back 1 s)
+- mythic (3 skills + ULTIMATE each):
+  - dragon: P Burning Ground (breath leaves fire) · M Inferno Breath (long line of fire 3 s) · P Dragon Scale (immune to slow / stun debuffs from bosses) · U Meteor Fall (every 40 s, 5 meteors with red ground warnings across the field)
+  - phoenix: P Ember Ring (burn round the board) · M Flame Wings (fire wave over its whole range) · P Rebirth (+1 life each boss killed) · U Sun Rebirth (every 45 s, screen-wide flash: all monsters burn 5 s, the leak count goes down by 5)
+  - monkey: P Staff Sweep (every hit splashes) · M Clone Army (2 clones 6 s) · P Cloud Step (attack range +1 cell) · U Seventy-Two Forms (every 40 s, 8 clones for 8 s, each copies the monkey's damage)
+  - elephant: P Heavy Steps (bosses near it 25 % slower) · M Stomp (stun 1.5 s in range) · P Ivory Guard (allies next to it +15 % damage) · U Stampede (every 45 s, all monsters on the field stunned 2 s, bosses lose 5 % max life)
+  - turtle: P Golden Beads (+1 coin a kill in range) · M Holy Light (heals the leak counter by 1 and slows all in range 40 % for 3 s) · P Ancient Shell (cannot be sold by mistake, +1 clover each wave) · U Thousand-Year Shield (every 60 s, for 10 s no monster counts toward the 100 limit)

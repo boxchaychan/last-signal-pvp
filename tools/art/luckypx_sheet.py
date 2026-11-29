@@ -12,7 +12,9 @@ if im.width != GR * C: im = im.resize((GR * C, GR * C), Image.BOX)   # raw image
 a = np.asarray(im).astype(int)
 mx = np.maximum(a[..., 0], a[..., 2])
 key = (a[..., 1] > 150) & (a[..., 1] - mx > 70)
-spill = ~key & (a[..., 1] - mx > 25)
+near = key | np.roll(key, 1, 0) | np.roll(key, -1, 0) | np.roll(key, 1, 1) | np.roll(key, -1, 1)
+near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)   # 2 px from the background
+spill = ~key & ((a[..., 1] - mx > 25) | (near & (a[..., 1] - mx > 8)))
 a[..., 1] = np.where(spill, mx, a[..., 1])
 rgba = np.dstack([a, np.where(key, 0, 255)]).astype(np.uint8)
 cut = os.path.join(out, 'sheet_cut.png'); Image.fromarray(rgba).save(cut)

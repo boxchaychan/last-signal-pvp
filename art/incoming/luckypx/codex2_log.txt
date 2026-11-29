@@ -1,0 +1,1230 @@
+Reading additional input from stdin...
+OpenAI Codex v0.169.0
+--------
+workdir: C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+model: gpt-6.2-sol
+provider: openai
+approval: on-request
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: high
+reasoning summaries: none
+session id: 01a2261e-1d6a-7ea2-bdba-27d5cdd73ca7
+--------
+user
+Read BRIEF.md in the current folder and do exactly that job: make the 3 sprite sheets listed there, one at a time, using the ref_<name>.png pictures in this folder and the format of FORMAT_fox_shot_sheet.png. Work only inside the current folder, do not use git.
+codex
+ผมจะอ่าน BRIEF.md แล้วใช้สกิล sprite-gen ทำสไปรต์ทีละแผ่นตามภาพอ้างอิงและต้นแบบ ทั้งหมดจะอยู่ในโฟลเดอร์นี้ครับ
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Content -Raw -LiteralPath BRIEF.md' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg --files --hidden -g '"'!.git'"' -g '"'!**/.git/**'"'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw -LiteralPath 'C:/Users/User/.codex/skills/sprite-gen/SKILL.md'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 874ms:
+ref_turtle.png
+ref_monkey.png
+ref_elephant.png
+FORMAT_fox_shot_sheet.png
+BRIEF.md
+
+ succeeded in 1393ms:
+# Job: 3 pixel-art ATTACK sprite sheets (one per character)
+
+Work only inside this folder. Do not use git.
+
+## Inputs in this folder
+- `ref_<name>.png` = the character, drawn by the owner. Keep it EXACTLY: same face, colours, outfit, weapon, proportions. Do not redesign.
+- `FORMAT_fox_shot_sheet.png` = an accepted sheet of another character from the same set. Copy its FORMAT, SCALE and PIXEL STYLE exactly.
+
+## Output per character: `<name>_attack.png`
+- 256 x 256 px PNG = 4 x 4 grid of 64 x 64 px cells, 16 frames, read left to right, top to bottom.
+- True pixel art at 1 pixel = 1 pixel (no blur, no anti-aliased soft edges), dark outline, same chunky chibi pixel style as the fox sheet.
+- Same body size as the fox: top of the head about y 12, FEET ON y 59 IN EVERY CELL, body about 40-50 px wide.
+- Facing RIGHT (3/4 side-front view like the fox), whole body and weapon inside each cell, nothing cropped.
+- Background flat solid pure green #00FF00 in every cell. No checkerboard, no text, no numbers, no grid lines, no borders.
+- Timing: frames 1-3 ready idle (slight breathing), 4-8 wind up / anticipation, 9-10 the HIT (strongest pose, small bright effect), 11-13 follow-through, 14-16 back to the ready pose (frame 16 = frame 1).
+
+## Lesson from your first batch (owner looked at it)
+Your first 10 sheets were clean and steady (good!) but the moves were SMALL and stiff. These 3 are the top-tier (mythic) units: make the moves BIG and clear: strong wind-up, a strong hit pose that reads at 64 px, follow-through. The character still faces RIGHT in all 16 frames, the head never turns, the weapon keeps the same shape and size in every frame.
+
+## Characters and their move
+| name | move |
+|---|---|
+| elephant | STAMPEDE STOMP: rear up on the back legs (frames 4-8), crash both front feet down (9-10) with a wide dust shock ring on the ground |
+| turtle | PRAYER BEADS SPELL: raise the staff, the prayer beads glow gold (4-8), thrust the staff forward (9-10) and a golden bead-light flies out to the right |
+| monkey | STAFF SPIN STRIKE: twirl the long fighting staff (4-8), big overhead smash in front (9-10) with a short orange arc |
+
+Also write `<name>_attack.gif` (64 x 64, 90 ms a frame, loop).
+When done, write `REPORT_TH.txt` in Thai: which files were made, anything that went wrong.
+
+
+ succeeded in 1338ms:
+---
+name: sprite-gen
+version: 4.3.0
+description: "Generates images and game sprites through GPT or Grok with guided provider choices, separate saved defaults, automatic cleanup and optional curation. Handles sprite requests, ordinary image generation/editing, typography logos (๋ก๊ณ , ํ€์ดํฌ๊ทธ๋ํ”ผ, ํ€์ดํ€ ๊ธ€์, ํ€์ดํ€ ๋ก๊ณ , wordmark, logo, title lettering: a title screen drawn with the title in it, its lettering lifted out transparent), standalone image-to-video clips (i2v, animate this still, ๊ทธ๋ก ์์, ์ด๋งค์ง ๋น๋””์ค, ์คํธ ์€์ง์—ฌ์ค, first/last frame, reference-to-video, ์์ ์ด์–ด๋ถ์ด๊ธฐ, ์์ ํธ์ง‘, extend/edit a clip), clips from a video MCP on the agent (ZCRE, ์ง€ํฌ MCP), chroma removal, animation atlases, video loops, ํ๋ ์ด์…๋ทฐ, image candidates, ํ”๋ ํธ ์ค์‘, palette swap, recolor, engine exports, repeating backgrounds, projected shadows, talking face layers over body motions (๋งํ•๋” ์–ผ๊ตด, ์… ๋ง์ถ”๊ธฐ, ์–ผ๊ตด ์ธต, lip sync, face pack), motion/contact inspection and optional scene composition from existing assets."
+license: Apache-2.0
+depends_on:
+  required_bins:
+    - name: codex
+      why: "gen --provider codex (image_gen via ChatGPT OAuth)"
+    - name: ffmpeg
+      why: "video-frames (clip -> frames) and video-set"
+    - name: img2webp
+      why: "video-loop WebP with exact alpha (libwebp); Pillow's animated writer drops -exact"
+    - name: node
+      why: "face-bake: the face pack's player (sprite-gen-face-v1.mjs) picks the frames"
+    - name: rife-ncnn-vulkan
+      why: "video-loop jump repair, held-cell fill and video-cycle-align (RIFE v4.25 in-betweens, no test-time augmentation, each image padded to 128; TNTwise's rife-ncnn-vulkan release 20250112). Install once with `sprite-gen rife install` (an 830 MB zip, 45 MB kept, sha256-checked, into the user data directory); SPRITE_GEN_RIFE or PATH override it (nihui's 20221029 on PATH has no rife-v4.25: install, or set SPRITE_GEN_RIFE); SPRITE_GEN_RIFE_MODEL_NAME=rife-v4.6 runs the old model with -x -z, its frames 3.14.0's; Linux without a GPU also needs libvulkan1 mesa-vulkan-drivers. Without it, walk and run loops are cut as filmed with a warning. SPRITE_GEN_RIFE_BACKEND=torch runs the same model in PyTorch instead, for a GPU with no Vulkan (`pip install \"sprite-gen[torch]\"`, then `sprite-gen rife install --backend torch`; SPRITE_GEN_RIFE_DEVICE=cuda or cpu; SPRITE_GEN_RIFE_EXECUTOR=module:attr sends its frames to a GPU elsewhere, rife_torch.serve there)"
+  required_scripts:
+    - scripts/prepare_sprite_run.py
+    - scripts/generate_sprite_image.py
+    - scripts/gen_set.py
+    - scripts/generate_sprite_video.py
+    - scripts/video_canvas.py
+    - scripts/video_frames.py
+    - scripts/video_loop.py
+    - scripts/video_set.py
+    - scripts/extract_sprite_row_frames.py
+    - scripts/interpolate_frames.py
+    - scripts/compose_sprite_atlas.py
+    - scripts/preview_animation.py
+    - scripts/compose_selected_cycle.py
+    - scripts/compose_sprite_gif.py
+    - scripts/inspect_sprite_run.py
+    - scripts/score_sprite_run.py
+    - scripts/run_correction_loop.py
+    - scripts/curation.py
+    - scripts/serve_curation.py
+    - scripts/slice_sheet_cells.py
+    - scripts/unpack_atlas_run.py
+    - scripts/export_curated_pngs.py
+    - scripts/recolor.py
+modes:
+  default: component-row
+---
+
+# Sprite Gen
+
+Generation entry points: **make sprites**, **make an image**, or **animate a still into a video**. Existing generation, extraction and export tools do the work; the user chooses the result and provider. For **repeat a background**, **project a shadow**, **inspect motion** or **compose a scene**, use the independent routes below directly with existing assets.
+
+## Start every generation request here
+
+For a standalone video clip, read [video](docs/video.md) and use `sprite-gen video`.
+This route works from any agent engine and delivers a verified MP4 plus report.
+For sprites or ordinary images, use the guides below.
+
+Read [user-workflow](docs/user-workflow.md), then run the appropriate read-only guide:
+
+```bash
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen workflow --kind sprite
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen workflow --kind image
+```
+
+## When codex cannot run โ€” exit 75
+
+A call that names no provider (`gen`, `logo`, `gen-set`, `video-set`'s mid-step redraw) runs on codex. When codex cannot run here โ€” not signed in, or the codex usage of the account used up โ€” and the user's choice for that is to ask (the default), the command generates nothing, prints one stderr line starting `sprite-gen ask codex-unavailable:` followed by JSON, and ends with **exit 75**. That is a question for the user, not a failure: never answer it yourself, never retry without the answer, never switch provider on your own.
+
+Ask it in these words, with the reason from the line's `cause` (`login`: "๋ก๊ทธ์ธ์ด ์—์–ด์”", `usage-limit`: "์ฌ์ฉ๋์ ๋ค ์ผ์–ด์”"):
+
+> ์ง€ํ”ผํฐ(codex)๋ฅผ ์ง€๊ธ ์“ธ ์ ์—์–ด์” โ€” {์ด์ }. ์–ด๋–ป๊ฒ ํ• ๊น์”?
+> 1. OpenAI API ๋ก ๋ง๋“ค๊ธฐ (ํธ์ถ๋น ๊ณผ๊ธ)
+> 2. ๊ทธ๋ก์ผ๋ก ๋ง๋“ค๊ธฐ
+> 3. ๋ฉ์ถ”๊ธฐ
+
+## Side-view facing
+
+Keep the side still, canvas placement and motion prompt facing the same direction.
+`video-set` observes each side input once before canvas placement and uses the requested
+`--facing` for both the canvas and clip prompt. Observation is record-only by default;
+it never changes the requested direction. Image correction requires explicit opt-in.
+
+Direction is requested through the generation and motion prompts, which cannot guarantee model compliance.
+The detector can be wrong even at high confidence: review the still before choosing `mirror` or `regen`.
+Generation reports record direction, model, requested direction, model-reported confidence and correction
+under `extra.facing`; video reports and batch items use `facing`. `final_direction` is an observation
+or a value derived from it, not independent verification; `final_direction_source` identifies which.
+An uncertain or failed inspection records `unknown` and its reason and continues without correction;
+front-facing observations also remain unchanged. Mirroring does not preserve left/right accessory handedness.
+
+## Execution routes
+
+| Task | Entry | Contract |
+|---|---|---|
+| GPT image sprites | `prepare`, `gen-set --provider codex`, `extract`, compose and QA | [atlas-workflow](docs/atlas-workflow.md) |
+| Standalone video / animate a still, pin a last frame, reference images | `video` (`--image`, `--last-frame`, `--reference`) | [video](docs/video.md) |
+| Continue or edit an existing clip | `video-extend`, `video-edit` | [video](docs/video.md) |
+| A clip run left unfinished (its line or report names a `request_id`): ask for it again, never submit it again | `video-resume --request-id <id>` | [video](docs/video.md#sprite-gen-video-resume--ask-again-for-an-unfinished-generation) |
+| Grok video sprites | `video-set` | [video-pipeline](docs/video-pipeline.md) |
+| A soft part of a walk loop or cycle frames sways with the body (the Sway layer): an ellipse after `video-cycle-align`, `--read-on <sha256>` for a cut, `--stretch-floor D` for least area, `--frames` for full frames, `--breathe` for the breath drive, a flat share to move a region whole, `--gain-across` for across gain, and `--reference` for a way in or out of a loop | `video-sway` (old name `video-follow`) | [video-pipeline](docs/video-pipeline.md#6-the-sway-layer--video-sway) |
+| Where an ellipse is carried in every other cell, and what the move changes there (an arm crossing a chest moves with it; the stretch, the bend and the seam): a record and boards of every cell, nothing moved; a seam under a third moving region is not counted | `video-sway-inspect` (old name `video-follow-inspect`) | [video-pipeline](docs/video-pipeline.md#inspecting-a-sway--video-sway-inspect) |
+| A set's directions on one sheet, standing on one ground line (a 3ร—3 board, an engine import) | `video-set-sheet` | [video-pipeline](docs/video-pipeline.md#7-one-sheet-for-a-set--video-set-sheet) |
+| A walk or run that stops, from the clip's own start played backwards | `video-stop` | [video-pipeline](docs/video-pipeline.md#8-a-walk-or-run-that-stops--video-stop) |
+| Pieces of keyed clips on one canvas played as one move, at the time the caller gives | `video-chain` | [video-pipeline](docs/video-pipeline.md#9-pieces-of-clips-played-as-one-move-video-chain) |
+| Build a talking lower-face pack anchored to every frame of body motions from a reference and keyed clips. | `video-face` | [face-parts](docs/face-parts.md) |
+| Bake a voice and the pack's face layer onto body frames, optionally after a clip's own mouth and sound. | `face-bake` | [face-parts](docs/face-parts.md#face-bake) |
+| Compare the currently displayed loop with a final candidate, including after follow-through | `video-loop-compare` | [loop-comparison](docs/loop-comparison.md) |
+| Restore post-processing damage in the current cut from its exact source times, preserving normal cells and playback | `video-source-manifest` โ’ `video-loop-repair` โ’ `video-loop-compare` | [source restoration](docs/loop-comparison.md#restoring-the-active-cut-from-source) |
+| Video sprites from a clip your agent makes with a connected video MCP (ZCRE, ์ง€ํฌ) | `video-canvas`, `video-prompt --no-last-frame`, the agent's own MCP tools (quote, user approval, generate, save the mp4), then `video-frames` and `video-loop`, and for a walk or run cut in two or more directions `video-cycle-align --view โ€ฆ` over their loop directories. sprite-gen never calls the MCP. | [video-pipeline](docs/video-pipeline.md#a-clip-from-a-video-mcp-on-your-agent--zcre) |
+| Typography logo, wordmark or title lettering (๋ก๊ณ , ํ€์ดํฌ๊ทธ๋ํ”ผ, ํ€์ดํ€ ๊ธ€์): the title lettered into a title screen or poster first, then only its lettering redrawn on a key and cut out with its glow; the text is read back and a misspelt logo refused | `logo --text โ€ฆ --style โ€ฆ` (`--mood` to start from a picture you have, `--lettering` to cut again for nothing) | [logo](docs/logo.md) |
+| Ordinary image or edit | `gen --provider codex` or `gen --provider grok` (the subscription login first; without one grok uses `XAI_API_KEY`, and a codex signed in with an API key bills it โ€” both per call, said on stderr) | [gen](docs/gen.md) |
+| Pixel art the model draws directly as a grid, 8โ€“48 px, on your Claude subscription (`claude` signed in), or without one on `ANTHROPIC_API_KEY`, **billed per call** | `pixel-draw` | [pixel-draw](docs/pixel-draw.md) |
+| Image generation with no login available (server, container, SaaS) | `gen --provider openai` โ€” server/SaaS route on `OPENAI_API_KEY`, **billed per call**, never a default; it runs only when named, or when the user chose it for a codex that cannot run | [gen](docs/gen.md#subscription-first--openai-runs-only-when-you-chose-it) |
+| Base and direction anchors | `anchor` | [directional-anchor-workflow](docs/directional-anchor-workflow.md) |
+| Curation view or existing image candidates | `curation`, `unpack-atlas --pngs-dir` | [curation](docs/curation.md) |
+| Uniform background removal or imported sheets | `cutout`, `slice-sheet` | [sheet-slicing](docs/sheet-slicing.md) |
+| Palette swap | `sprite-gen recolor-palette`, `sprite-gen recolor` | [recolor](docs/recolor.md) |
+| Idle breathing as a post-processing layer (the Breathe layer): pixel (default, pixel art) or smooth (large illustrations, video frames: head fixed, chest breathes, shoulders follow; facing values for a turned body); smooth can choose a beat that misses the hands with `--avoid-region`, and a way in or out of a loop carries on its breath with `--loop-cells`, `--start-cell` and `--reference`; pixel can breathe round from the chest with the arms moving sideways (`--chest-round`, `--arms-x`), cells held still (`--hold-mask`), what the arms hold moving whole with them (`--props-mask`), what the arms hold behind the body (a shield hung at the back) moves the same way with the body staying in front (`--props-behind-mask`), and pieces painted one colour move together (`--props-groups colour`, so a sword's reflection follows the sword) | curation sidecar, baked by compose; or `sprite-gen breathe <frames> <out>` on a folder of loop frames | [breathing](docs/breathing.md) |
+| Engine exports | `export-aseprite`, `export-pngs` | [engine-export](docs/engine-export.md) |
+| Background recipe or repeating tile | existing `gen` / `cutout`, then optional `background-tile` | [asset-tools](docs/asset-tools.md#background-recipe) |
+| Props or icons on a transparent sheet | `slice-sheet --chroma-key none --alpha-floor 64`, props with `--scale sheet --fit contain`, icons with `--fit contain` | [sheet-slicing](docs/sheet-slicing.md#props-and-icons-sheet-scale-and-contain-fit) |
+| Standalone projected shadow | `shadow` | [asset-tools](docs/asset-tools.md#projected-shadows) |
+| Duplicate poses, foot contact and stride measurement | `inspect-motion` | [asset-tools](docs/asset-tools.md#motion-and-contact-evidence) |
+| Read a delivery for frames that show a figure's picture again and name them against hold lists | `inspect-holds` | [asset-tools](docs/asset-tools.md#frames-shown-again) |
+| Optional scene placement, lighting, camera and render | `scene-render`, `scene-inspect` | [scene](docs/scene.md) |
+| What the engine can do, for an agent or a tool to read once: every verb and argument, the providers each may call and be billed by (one JSON line, a quarter of every `--help`); a sandbox that reaches the providers through a relay: `SPRITE_GEN_<PROVIDER>_BASE_URL` (`OPENAI`, `XAI`, `ANTHROPIC`) moves a provider's calls and the files it hands back, `SPRITE_GEN_LOGINS=off` runs every call on its API key | `capabilities` | [capabilities](docs/capabilities.md), [provider addresses](docs/gen.md#provider-addresses) |
+| Defaults | `defaults show`, `defaults save` (`--codex-unavailable ask\|grok\|openai`: what to do when codex cannot run), `defaults clear` | [user-workflow](docs/user-workflow.md#one-settings-owner) |
+
+Say a thing once: what an option says, leave out of the prompt. `--direction`, `--facing`, `--handed`, the key background and `video --direction side` each add their own sentence after your text, in one place. Your prompt carries the subject, its design and its pose. Text that says the opposite of an option ("facing left" with `--facing right`, the item on the other wrist) is sent as written with a warning (`extra.prompt_notes`, `video-prompt`'s `warnings`): fix the prompt, do not send it โ€” [prompt-assembly](docs/prompt-assembly.md).
+
+Use existing automatic pipeline stages for background removal, extraction, alignment and export. Do not ask users to select each script. For a direct utility request, run that utility; no unrelated generation questions are needed. Preserve the row pipeline and component extraction for image sprites. One-shot grid generation and fixed cell cutting are not an alternative sprite-generation route.
+
+For attack repeat coverage, observed one-shot returns and structured loop failure reports, follow [video-pipeline](docs/video-pipeline.md#one-shot-actions----cycle-autoperiodicone-shot).
+
+Every cut is read for held cells (neighbour cells showing the same picture), and by default they are filled with RIFE's frames between and the cut read again once its repairs have run (`video-loop --fill-held auto`; `off` cuts as filmed, with no read again). A loop is read as a ring: a run that ends on its last cell, or a last cell that shows its first cell's picture, is filled too, the first cell kept. A hold the motion means (a run longer than three cells, a cut drawn on twos or threes, the opening and closing pose of a cut played once) stays as filmed and is listed in the strip's `holds`. Tell the user each motion's poses over cells in one line from `held_fill` (`poses/cells`, before and after, e.g. `24/27` to `27/27`); for a set it aligns, that is the loop as delivered, filled at the end of the alignment. A run whose frames between were all refused stays as filmed and is named in a `warning:` line: say so with its poses over cells. An effect's lifetime, a Grok clip and `face-bake` are read and warned, not filled: pass the warning on. A cut wanted above its clip's rate is given with `--out-fps`, frames between, never repeats. Details in [loop repair](docs/loop-repair.md#7-held-cells-a-picture-shown-again-and-a-cut-at-a-higher-rate).
+
+Two rules. When an asset will be shown at a fixed display rate above its clip's (a 60 fps game or scene), give it at that rate with `--out-fps` (`video-cycle-align --out-fps` for an aligned set) instead of letting a cell show over several frames. Before delivering clips joined one after another, or a render made from them, run `sprite-gen inspect-holds` on it (with `--log` and `--log-figure` where the renderer draws figures at a new scale or sub-pixel place each frame, and the strips' `holds` as `--holds`) and tell the user any unlisted hold; `--gate` exits 1 where any hold is on no list.
+
+A move played once (a jump, a vault: `once`, `once-return`, `one-shot`) carries its root motion in the strip sidecar by default, the cells unchanged: `root_motion` gives each cell's root (the body's mass centre, cell px), what it stands on, and each air's take-off, landing, seconds and apex; a game reads `root` to place each cell and moves the body on its own physics. A move cut out of a longer motion is named with `video-loop --cycle once --start S --length L`, a hand on something the clip does not draw with `--contact hand=A:B`, metres with `--meters-per-px`; a jump whose body crosses the canvas is named the same way, because it never comes back to a pose it left: the one-shot cut refuses it and its line names the closest return (`the closest return, frames A-B, is R of its departure away`), whose frames are where to start the range. To give the air its own length, gravity and speed, `--air-retime gravity=G,air=T,speed=V` redraws it on that parabola with RIFE's frames between; contacts and the take-off and landing stay as filmed. Tell the user each air in one line, its seconds and its apex (the summary's `air`, e.g. `air 0.42 s, apex 0.21 m`). Details in [video-pipeline](docs/video-pipeline.md#root-motion--a-cut-played-once-where-the-body-is-what-it-stands-on-its-air).
+
+For a move over an obstacle that clears a low wall (such as a vault or a jump), paint a flat magenta plate on the green key with `video-canvas --prop-plate` (which requires `--report`), then pass that canvas report to `video-frames --prop-plate <canvas report json>` to erase the plate from keyed frames. The plate box and colour (`prop_plate.rgb`) live in the canvas report, with no second copy; `video-frames` starts from the box and finds the plate again in every frame along with any shaded side or top a model drew on it, so a plate the camera carried off, turned, or thickened into a box is erased too, and the edge pass learns the subject's colours without it. Read the three warning lines a run can print: frames where no plate was found keep whatever of it they show, and in frames where the plate or its shaded side or top meets the subject, look at the subject's edge there; tell the user what any of the three names. Details in [video-pipeline](docs/video-pipeline.md#prop-plate---prop-plate).
+
+A pinned idle or attack whose last frame the video model drew again has its wrap blended by default (`video-loop --wrap-blend auto`, a redraw only; `off` cuts as filmed), with details in [loop repair](docs/loop-repair.md#6-the-redrawn-wrap-a-pinned-clip-whose-last-frame-the-model-drew-again).
+
+Scene creation consumes finished assets and remains optional. Asset metadata owns frames, native durations and anchors; scene specs own placement, scale, playback rate, planes, camera and light. Measure stride only with declared same-foot contact and an isolated foot ROI; unknown contact stays unverified. Apply only a verified report for the exact selected asset with an explicit scene direction. Never infer walking direction from the bottommost silhouette, reverse frames or change source assets to make a scene work.
+
+## ์คํ– ์ธํฐํ”๋ฆฌํฐ
+
+`SPRITE_GEN_ROOT` is the absolute installed repository path. Use `$SPRITE_GEN_ROOT/.venv/bin/sprite-gen` or `$SPRITE_GEN_ROOT/.venv/bin/python`; do not assume an activated shell. **ํด๋ฐฑ ๊ธ์ง€**: create a missing venv or report the failure, never use an arbitrary global Python. **NumPy ๊ฐ€ ์—๋” ์ธํฐํ”๋ฆฌํฐ** fails at package import. Setup and diagnosis: [interpreter](docs/interpreter.md).
+
+## RIFE for walk and run loops
+
+RIFE is rife-v4.25 with no augmentation by default. `SPRITE_GEN_RIFE_MODEL_NAME=rife-v4.6` runs the model of 3.14.0 and before, with `-x -z`, to make a cut again as it was made then; a `--between-cache` never hands one model's frames to the other.
+
+Without RIFE, tell the user which loops went unrepaired, which motions' held cells were not filled (`held_fill.unmade`, or `--out-fps` not met) and which airs were not retimed (`air_retime.why`), and offer the install; after it, cut those loops again and run `video-cycle-align`. [loop-repair](docs/loop-repair.md).
+
+## Contracts and advanced tools
+
+[run-contract](docs/run-contract.md) owns numeric requests, run layout, atomic publication and curated exports. [architecture](docs/architecture.md) explains domain ownership. [docs index](docs/README.md) lists every specialized feature and QA procedure. `sprite-gen --help` derives the command map from the package catalog. Never replace an engine stage โ€” extraction, the loop cut, set alignment, loop repair โ€” with a script of your own while presenting the result as a pipeline output. Where a stage's result is wrong, use the engine's own options first, keep the engine's result as the comparison, report the defect against the engine, and name in the delivery each stage done by hand and why. A new clip is for what no stage can reach: the drawing, the motion itself, a clip that holds no whole cycle ([loop-review](docs/loop-review.md)) โ€” and a clip the engine names for one: when the alignment report's `retake` lists a loop (reason `held-drawings`: the cycle cut from its clip shows each drawing for two or three frames, the set's length leaves it at under 13 drawings a second, and frames between its drawings could not be made, so the loop halts there; or `filmed-ghost`: a filmed ghost frame has filmed ghosts on both sides, so no clean frame stands there and the loop shows it โ€” `reasons` lists both where both apply), run the engine verbs first as above, then film that direction again and align the set anew rather than hand-painting the gap; tell the user what the reason was and that a new take usually fixes it ([loop-repair](docs/loop-repair.md) section 4).
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:/Users/User/.codex/skills/sprite-gen/docs/atlas-workflow.md'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-ChildItem -Force -Name 'C:/Users/User/.codex/skills/sprite-gen'; Get-Command sprite-gen,python -ErrorAction SilentlyContinue | Select-Object Name,Source; "'$env:SPRITE_GEN_ROOT' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:/Users/User/.codex/skills/sprite-gen/docs/user-workflow.md'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1572ms:
+# Execute the existing row sprite pipeline
+
+This page owns the agent's row execution procedure. Start and finish conversation choices belong to [user-workflow](user-workflow.md). Stage data, numeric settings and output ownership belong to [run-contract](run-contract.md).
+
+## Lock the base before preparing a run
+
+Use one accepted, uncropped, full-body idle image with the intended proportions, style, orientation and identity. A pixel-art run needs a measurable pixel grid in the base; changing prompt wording later cannot correct its style. If no suitable base exists, generate it with the chosen image provider and establish it as the reference before motion generation. Directional anchors replace the base in later row inputs; [directional-anchor-workflow](directional-anchor-workflow.md) owns that sequence and the `anchor` resolver.
+
+## Execute
+
+1. **Prepare.** Put numeric choices in `sprite-request.json`: cell dimensions and margins, chroma key, states, frame counts, fps and fit. Choose the key against the subject's actual colors using [chroma-alpha](chroma-alpha.md). Prepare generates prompts and empty layout guides from that request; do not hand-copy frame counts elsewhere. [states-and-frames](states-and-frames.md) owns frame recommendations. Layout guides carry geometry only.
+2. **Generate rows.** Use `gen-set --provider codex` for the GPT image-sprite route. The provider that made the base is an independent choice. Attach the resolved identity reference and that state's generated layout guide. Extra motion references must be recorded in `qa-notes.md`. Independent rows use the existing batch concurrency; [gen](gen.md) owns its execution and reports.
+3. **Extract.** Run the canonical extractor for every raw row. It removes chroma, separates characters, applies the requested pixel processing and places transparent frames. Never replace this with equal-width cuts or a one-line resize for a preview. A character crossing an imaginary slot can still be extracted intact when the poses are separable. Actual missing/occluded pixels are not restored by cropping. Choose sufficient output dimensions to preserve the desired scale; [pixel-unfake](pixel-unfake.md) owns fit options.
+4. **Compose and verify.** Produce the atlas, runtime manifest and animation preview with existing compose tools. Inspect the frame manifest and output reports; reject empty frames, unwanted edge/chroma remnants and identity defects. Review motion as motion using [qa-motion](qa-motion.md). Do not hide failed motion by timing changes or silently replacing poses. A user's explicit slow preview request changes display speed, not the QA verdict.
+5. **Deliver.** Send the checked files, then follow the finish stage in the user workflow.
+
+```bash
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen prepare --out-dir /absolute/run \
+  --character-id example --base-image /absolute/base.png --request /absolute/request.json
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen gen-set --run-dir /absolute/run --provider codex
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen extract --run-dir /absolute/run
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen compose-atlas --run-dir /absolute/run
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen compose-gif --run-dir /absolute/run --out-dir /absolute/run/previews
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen inspect --run-dir /absolute/run
+```
+
+The runtime consumes `manifest.json.frame_layout`; it does not infer a grid from alpha. AI operates only at generation. Frame cleanup and atlas assembly remain deterministic. [architecture](architecture.md) explains these boundaries. [subject-profiles](subject-profiles.md) covers effects and sparse subjects. [breathing](breathing.md) and [recolor](recolor.md) own optional post-processing; neither is an extra default question for every sprite request.
+
+
+ succeeded in 1570ms:
+# Image and sprite requests
+
+This document owns the conversation flow. `sprite_gen/workflow/catalog.py` owns the two journeys and their choices; `workflow` derives questions and engine steps from it.
+
+## Start with the user's request
+
+| Request | Choices |
+|---|---|
+| Make sprites | Base image provider (GPT or Grok), then motion method (Grok video or GPT image rows) |
+| Make an image | Image provider (GPT or Grok) |
+
+Inspect the request before asking anything. Pass choices already named by the user as explicit arguments. An existing sprite base image skips base-image generation and its provider question. An image request may still attach references to `gen --ref` for editing.
+
+The command is read-only: it checks available credentials, reads defaults and returns JSON. `status` is `ready`, `needs-input` or `blocked`; exit 0 means ready and exit 2 means read the questions or blockers.
+
+1. Check the returned access state and explain only what needs the user's attention.
+2. Ask the missing generation choices in `questions`, using their labels rather than CLI identifiers. For sprites, explain that the first provider creates the base drawing, while the motion method animates it. Until it is answered, `questions` also holds `codex_unavailable` ("지피티(codex)를 쓸 수 없을 때 — 로그인이 없거나 사용량을 다 썼을 때 — 어떻게 할까요?": stop and ask, Grok, or the OpenAI API billed per call). It is asked once: save the answer at once with `defaults save --codex-unavailable <answer> --expected-revision <settings_revision>` (the question's `save: general`, no `--kind`), and it is not asked again.
+3. Run `workflow` again with the answers. Request choices override saved values without modifying them. When choices came from saved defaults, briefly announce them and do not ask again.
+4. Gather only missing creative inputs: subject, style, requested motions and output needs. Lock the base before motion generation.
+5. Only when the start stage returns `status: ready`, run the returned pipeline through the existing tools. A populated `pipeline` is a proposal, not permission to ignore unresolved questions or blockers. Always pass its explicit provider to `gen`/`gen-set`; do not rely on the low-level CLI's omitted-provider resolution. No availability-driven provider switch is allowed in this workflow.
+6. Complete the pipeline's QA and deliver the output files. Raw images are evidence, not replacements for extracted sprite frames. Follow [atlas-workflow](atlas-workflow.md), [video-pipeline](video-pipeline.md) or [gen](gen.md), as returned by the guide.
+
+```bash
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen workflow --kind sprite \
+  --base-image /absolute/base.png --motion-method gpt-rows --confirmed-access codex
+```
+
+## Authentication and subscriptions
+
+Login, subscription and quota are separate facts. Codex uses `codex login status`; Grok uses the shared image/video credential reader, without rewriting its auth file. Neither probe proves the current media entitlement or remaining quota: those fields remain `unknown`. When access has not independently been established for the current account and request, ask the user once and pass `--confirmed-access codex` or `--confirmed-access grok`. An explicit account/access statement already in the conversation can answer this question; never manufacture confirmation from a saved provider preference. Known failed/missing credentials remain blocked even with confirmation. A successful generation is not a permanent entitlement cache.
+
+The guide names the separate API-credit billing and requires `--confirm-api-billing` from an explicit user choice before that route becomes ready.
+
+Native token parsing and shared credential priority stay owned by [video](video.md).
+
+## Finish after delivering files
+
+Call the finish stage with the actual generation choices, including the existing base when one was used, and an existing result path. Finish does not repeat authentication probes or generation.
+
+```bash
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen workflow --kind image --stage finish \
+  --image-provider codex --result /absolute/output.png
+```
+
+Ask whether to open the curation view only when `curation` is not already selected or saved. Apply `open` or `skip`, then call finish again with `--curation open|skip`. Use [curation](curation.md) to open the correct result: sprite run, video-derived frames, or a standalone image candidate set. Deliver files before opening the view; skipping it is a valid completed request. If the user edits their picks, export from the updated curation state.
+
+When the profile has no saved defaults, finish then offers: "이번 선택을 다음 작업에도 기본으로 사용할까요?" Save only after an affirmative answer. Once a profile exists, ordinary one-off overrides do not prompt to replace it; changing defaults requires the user's explicit request. Creative content, prompts, paths and one-off actions are never part of defaults.
+
+## One settings owner
+
+`preferences.json` in `~/.config/sprite-gen/` owns the `sprite` and `image` profiles separately, and beside them the `general` settings every profile shares: so far `codex_unavailable` (`ask`, `grok` or `openai`; what a call that names no provider does when codex cannot run — the rule is [gen](gen.md#when-codex-cannot-run--ask-or-what-you-chose)'s). `SPRITE_GEN_CONFIG_DIR` explicitly relocates that directory. A profile may be partial, for example saving only motion and curation when an existing base skipped image-provider selection. Missing fields prompt when needed. This storage is independent of a project or run; a run's numeric recipe and curation edits keep their existing owners.
+
+```bash
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen defaults show
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen defaults save --kind sprite \
+  --image-provider codex --motion-method grok-video --curation open \
+  --expected-revision REVISION_FROM_SHOW
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen defaults clear --kind image \
+  --expected-revision REVISION_FROM_SHOW
+$SPRITE_GEN_ROOT/.venv/bin/sprite-gen defaults save --codex-unavailable ask \
+  --expected-revision REVISION_FROM_SHOW
+```
+
+Use the exact `settings_revision` from the guide, or `revision` from show (`missing` for no file).
+
+Two writers with the same revision cannot overwrite each other: the first committed write wins; the second fails and must reread/reconfirm.
+
+
+ succeeded in 3217ms:
+.git
+.githooks
+.github
+.venv
+docs
+scripts
+sprite_gen
+sprite_gen.egg-info
+tests
+.gitignore
+.gitleaks.toml
+CHANGELOG.md
+CONTRIBUTORS.md
+LICENSE
+NOTICE
+pyproject.toml
+README.es.md
+README.fr.md
+README.ja.md
+README.ko.md
+README.md
+README.zh-Hans.md
+SECURITY.md
+SKILL.md
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Location; Get-ChildItem -File | Select-Object Name,Length' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-ChildItem -Name 'C:/Users/User/.codex/skills/sprite-gen/.venv'; Get-ChildItem -Name 'C:/Users/User/.codex/skills/sprite-gen/.venv/Scripts'; Get-Command py,node,magick,ffmpeg -ErrorAction SilentlyContinue | Select-Object Name,Source" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1604ms:
+
+Path                                                                                            
+----                                                                                            
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+
+Name   : BRIEF.md
+Length : 2301
+
+
+Name   : FORMAT_fox_shot_sheet.png
+Length : 61866
+
+
+Name   : ref_elephant.png
+Length : 81314
+
+
+Name   : ref_monkey.png
+Length : 87444
+
+
+Name   : ref_turtle.png
+Length : 86502
+
+
+
+
+ exited 1 in 3205ms:
+Lib
+Scripts
+.gitignore
+.lock
+CACHEDIR.TAG
+pyvenv.cfg
+activate
+activate.bat
+activate.csh
+activate.fish
+activate.nu
+activate.ps1
+activate.xsh
+activate_this.py
+deactivate.bat
+f2py.exe
+numpy-config.exe
+pydoc.bat
+python.exe
+pythonw.exe
+sprite-gen.exe
+
+Name     Source                          
+----     ------                          
+node.exe C:\Program Files\nodejs\node.exe
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& 'C:/Users/User/.codex/skills/sprite-gen/.venv/Scripts/python.exe' -c \"from PIL import Image; from pathlib import Path; print([(p.name,Image.open(p).size,Image.open(p).mode) for p in Path('.').glob('*.png')])\"" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& 'C:/Users/User/.codex/skills/sprite-gen/.venv/Scripts/sprite-gen.exe' workflow --kind sprite --base-image ref_elephant.png --motion-method gpt-rows" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ exited 1 in 856ms:
+Unable to create process using '"C:\Users\User\.codex\skills\sprite-gen\.venv\Scripts\python.exe" -c "from PIL import Image; from pathlib import Path; print([(p.name,Image.open(p).size,Image.open(p).mode) for p in Path('.').glob('*.png')])"': Access is denied.
+
+
+ exited 1 in 863ms:
+Unable to create process using '"C:\Users\User\.codex\skills\sprite-gen\.venv\Scripts\python.exe" "C:\Users\User\.codex\skills\sprite-gen\.venv\Scripts\sprite-gen.exe" workflow --kind sprite --base-image ref_elephant.png --motion-method gpt-rows': Access is denied.
+
+
+codex
+ผมจะเริ่มจากช้างก่อน เครื่องมือในสกิลเปิดไม่ได้เพราะระบบปฏิเสธการเข้าถึง ผมจะใช้สกิล imagegen สร้างภาพท่าหลัก แล้วจัดพิกเซลกับตรวจตำแหน่งเท้าในโฟลเดอร์นี้ครับ
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:/Users/User/.codex/skills/.system/imagegen/SKILL.md'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath 'C:/Users/User/.codex/skills/sprite-gen/.venv/pyvenv.cfg'; node -p \"process.version\"; Get-Command uv,pwsh,powershell -ErrorAction SilentlyContinue | Select-Object Name,Source" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1442ms:
+---
+name: "imagegen"
+description: "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas."
+---
+
+# Image Generation Skill
+
+Generates or edits images for the current project (for example website assets, game assets, UI mockups, product mockups, wireframes, logo design, photorealistic images, or infographics).
+
+## Top-level modes and rules
+
+This skill has exactly two top-level modes:
+
+- **Default built-in tool mode (preferred):** built-in `image_gen` tool for image generation, editing, and transparent-image requests. Does not require `OPENAI_API_KEY`.
+- **Fallback CLI mode:** `scripts/image_gen.py` CLI. Use when the user explicitly asks for or confirms the CLI/API/model path. Requires `OPENAI_API_KEY`.
+
+Within CLI fallback, the CLI exposes three subcommands:
+
+- `generate`
+- `edit`
+- `generate-batch`
+
+Rules:
+- Use the built-in `image_gen` tool by default for normal image generation and editing requests.
+- Do not switch to CLI fallback for ordinary quality, size, or file-path control.
+- For transparent images, ask built-in `image_gen` for a transparent background and preserve the generated alpha.
+- Never silently switch from built-in `image_gen` or CLI `gpt-image-2` to CLI `gpt-image-1.5`; ask the user first unless they explicitly requested `gpt-image-1.5`.
+- The word `batch` by itself does not mean CLI fallback. If the user asks for many assets or says to batch-generate assets without explicitly asking for CLI/API/model controls, stay on the built-in path and issue one built-in call per requested asset or variant.
+- If the built-in tool fails or is unavailable, tell the user the CLI fallback exists and that it requires `OPENAI_API_KEY`. Proceed only if the user explicitly asks for that fallback.
+- If the user explicitly asks for CLI mode, use the bundled `scripts/image_gen.py` workflow. Do not create one-off SDK runners.
+- Never modify `scripts/image_gen.py`. If something is missing, ask the user before doing anything else.
+
+Built-in save-path policy:
+- In built-in tool mode, Codex saves generated images under `$CODEX_HOME/*` by default.
+- Do not describe or rely on OS temp as the default built-in destination.
+- Do not describe or rely on a destination-path argument (if any) on the built-in `image_gen` tool. If a specific location is needed, generate first and then move or copy the selected output from `$CODEX_HOME/generated_images/...`.
+- Save-path precedence in built-in mode:
+  1. If the user names a destination, move or copy the selected output there.
+  2. If the image is meant for the current project, move or copy the final selected image into the workspace before finishing.
+  3. If the image is only for preview or brainstorming, render it inline; the underlying file can remain at the default `$CODEX_HOME/*` path.
+- Never leave a project-referenced asset only at the default `$CODEX_HOME/*` path.
+- Do not overwrite an existing asset unless the user explicitly asked for replacement; otherwise create a sibling versioned filename such as `hero-v2.png` or `item-icon-edited.png`.
+
+Shared prompt guidance for both modes lives in `references/prompting.md` and `references/sample-prompts.md`.
+
+Fallback-only docs/resources for CLI mode:
+- `references/cli.md`
+- `references/image-api.md`
+- `references/codex-network.md`
+- `scripts/image_gen.py`
+
+## When to use
+- Generate a new image (concept art, product shot, cover, website hero)
+- Generate a new image using one or more reference images for style, composition, or mood
+- Edit an existing image (inpainting, lighting or weather transformations, background replacement, object removal, compositing, transparent background)
+- Produce many assets or variants for one task
+
+## When not to use
+- Extending or matching an existing SVG/vector icon set, logo system, or illustration library inside the repo
+- Creating simple shapes, diagrams, wireframes, or icons that are better produced directly in SVG, HTML/CSS, or canvas
+- Making a small project-local asset edit when the source file already exists in an editable native format
+- Any task where the user clearly wants deterministic code-native output instead of a generated bitmap
+
+## Decision tree
+
+Think about two separate questions:
+
+1. **Intent:** is this a new image or an edit of an existing image?
+2. **Execution strategy:** is this one asset or many assets/variants?
+
+Intent:
+- If the user wants to modify an existing image while preserving parts of it, treat the request as **edit**.
+- If the user provides images only as references for style, composition, mood, or subject guidance, treat the request as **generate**.
+- If the user provides no images, treat the request as **generate**.
+
+Built-in edit semantics:
+- Built-in edit mode is for images already visible in the conversation context, such as attached images or images generated earlier in the thread.
+- If the user wants to edit a local image file with the built-in tool, first load it with built-in `view_image` tool so the image is visible in the conversation context, then proceed with the built-in edit flow.
+- Do not promise arbitrary filesystem-path editing through the built-in tool.
+- If a local file still needs direct file-path control, masks, or other explicit CLI-only parameters, use the explicit CLI fallback only when the user asks for it.
+- For edits, preserve invariants aggressively and save non-destructively by default.
+
+Execution strategy:
+- In the built-in default path, produce many assets or variants by issuing one `image_gen` call per requested asset or variant.
+- In the CLI fallback path, use the CLI `generate-batch` subcommand only when the user explicitly chose CLI mode and needs many prompts/assets.
+- For many distinct assets, do not use `n` as a substitute for separate prompts. `n` is for variants of one prompt; distinct assets need distinct built-in calls or distinct CLI `generate-batch` jobs.
+
+Assume the user wants a new image unless they clearly ask to change an existing one.
+
+## Workflow
+1. Decide the top-level mode: built-in by default, including transparent-output requests; fallback CLI only if explicitly requested or confirmed.
+2. Decide the intent: `generate` or `edit`.
+3. Decide whether the output is preview-only or meant to be consumed by the current project.
+4. Decide the execution strategy: single asset vs repeated built-in calls vs CLI `generate-batch`.
+5. Collect inputs up front: prompt(s), exact text (verbatim), constraints/avoid list, and any input images.
+6. For every input image, label its role explicitly:
+   - reference image
+   - edit target
+   - supporting insert/style/compositing input
+7. If the edit target is only on the local filesystem and you are staying on the built-in path, inspect it with `view_image` first so the image is available in conversation context.
+8. If the user asked for a photo, illustration, sprite, product image, banner, or other explicitly raster-style asset, use `image_gen` rather than substituting SVG/HTML/CSS placeholders. If the request is for an icon, logo, or UI graphic that should match existing repo-native SVG/vector/code assets, prefer editing those directly instead.
+9. Augment the prompt based on specificity:
+   - If the user's prompt is already specific and detailed, normalize it into a clear spec without adding creative requirements.
+   - If the user's prompt is generic, add tasteful augmentation only when it materially improves output quality.
+10. Use the built-in `image_gen` tool by default.
+11. For transparent-output requests, ask built-in `image_gen` for a transparent background and preserve the generated alpha channel.
+12. Inspect outputs and validate: subject, style, composition, text accuracy, and invariants/avoid items.
+13. Iterate with a single targeted change, then re-check.
+14. For preview-only work, render the image inline; the underlying file may remain at the default `$CODEX_HOME/generated_images/...` path.
+15. For project-bound work, move or copy the selected artifact into the workspace and update any consuming code or references. Never leave a project-referenced asset only at the default `$CODEX_HOME/generated_images/...` path.
+16. For batches or multi-asset requests, persist every requested deliverable final in the workspace unless the user explicitly asked to keep outputs preview-only. Discarded variants do not need to be kept unless requested.
+17. If the user explicitly chooses or confirms the CLI fallback, then use the fallback-only docs for model, quality, size, `input_fidelity`, masks, output format, output paths, and network setup.
+18. Always report the final saved path(s) for any workspace-bound asset(s), plus the final prompt or prompt set and whether the built-in tool or fallback CLI mode was used.
+
+## Transparent image requests
+
+Ask built-in `image_gen` for a genuinely transparent background and preserve its alpha.
+
+## Prompt augmentation
+
+Reformat user prompts into a structured, production-oriented spec. Make the user's goal clearer and more actionable, but do not blindly add detail.
+
+Treat this as prompt-shaping guidance, not a closed schema. Use only the lines that help, and add a short extra labeled line when it materially improves clarity.
+
+### Specificity policy
+
+Use the user's prompt specificity to decide how much augmentation is appropriate:
+
+- If the prompt is already specific and detailed, preserve that specificity and only normalize/structure it.
+- If the prompt is generic, you may add tasteful augmentation when it will materially improve the result.
+
+Allowed augmentations:
+- composition or framing hints
+- polish level or intended-use hints
+- practical layout guidance
+- reasonable scene concreteness that supports the stated request
+
+Not allowed augmentations:
+- extra characters or objects that are not implied by the request
+- brand names, slogans, palettes, or narrative beats that are not implied
+- arbitrary side-specific placement unless the surrounding layout supports it
+
+## Use-case taxonomy (exact slugs)
+
+Classify each request into one of these buckets and keep the slug consistent across prompts and references.
+
+Generate:
+- photorealistic-natural — candid/editorial lifestyle scenes with real texture and natural lighting.
+- product-mockup — product/packaging shots, catalog imagery, merch concepts.
+- ui-mockup — app/web interface mockups and wireframes; specify the desired fidelity.
+- infographic-diagram — diagrams/infographics with structured layout and text.
+- scientific-educational — classroom explainers, scientific diagrams, and learning visuals with required labels and accuracy constraints.
+- ads-marketing — campaign concepts and ad creatives with audience, brand position, scene, and exact tagline/copy.
+- productivity-visual — slide, chart, workflow, and data-heavy business visuals.
+- logo-brand — logo/mark exploration, vector-friendly.
+- illustration-story — comics, children’s book art, narrative scenes.
+- stylized-concept — style-driven concept art, 3D/stylized renders.
+- historical-scene — period-accurate/world-knowledge scenes.
+
+Edit:
+- text-localization — translate/replace in-image text, preserve layout.
+- identity-preserve — try-on, person-in-scene; lock face/body/pose.
+- precise-object-edit — remove/replace a specific element (including interior swaps).
+- lighting-weather — time-of-day/season/atmosphere changes only.
+- background-extraction — transparent background / clean cutout. Ask built-in `image_gen` for actual transparency.
+- style-transfer — apply reference style while changing subject/scene.
+- compositing — multi-image insert/merge with matched lighting/perspective.
+- sketch-to-render — drawing/line art to photoreal render.
+
+## Shared prompt schema
+
+Use the following labeled spec as shared prompt scaffolding for both top-level modes:
+
+```text
+Use case: <taxonomy slug>
+Asset type: <where the asset will be used>
+Primary request: <user's main prompt>
+Input images: <Image 1: role; Image 2: role> (optional)
+Scene/backdrop: <environment>
+Subject: <main subject>
+Style/medium: <photo/illustration/3D/etc>
+Composition/framing: <wide/close/top-down; placement>
+Lighting/mood: <lighting + mood>
+Color palette: <palette notes>
+Materials/textures: <surface details>
+Text (verbatim): "<exact text>"
+Constraints: <must keep/must avoid>
+Avoid: <negative constraints>
+```
+
+Notes:
+- `Asset type` and `Input images` are prompt scaffolding, not dedicated CLI flags.
+- `Scene/backdrop` refers to the visual setting. It is not the same as the fallback CLI `background` parameter, which controls output transparency behavior.
+- Fallback-only execution notes such as `Quality:`, `Input fidelity:`, masks, output format, and output paths belong in the CLI path only. Do not treat them as built-in `image_gen` tool arguments.
+
+Augmentation rules:
+- Keep it short.
+- Add only the details needed to improve the prompt materially.
+- For edits, explicitly list invariants (`change only X; keep Y unchanged`).
+- If any critical detail is missing and blocks success, ask a question; otherwise proceed.
+
+## Examples
+
+### Generation example (hero image)
+```text
+Use case: product-mockup
+Asset type: landing page hero
+Primary request: a minimal hero image of a ceramic coffee mug
+Style/medium: clean product photography
+Composition/framing: wide composition with usable negative space for page copy if needed
+Lighting/mood: soft studio lighting
+Constraints: no logos, no text, no watermark
+```
+
+### Edit example (invariants)
+```text
+Use case: precise-object-edit
+Asset type: product photo background replacement
+Primary request: replace only the background with a warm sunset gradient
+Constraints: change only the background; keep the product and its edges unchanged; no text; no watermark
+```
+
+## Prompting best practices
+- Structure prompt as scene/backdrop -> subject -> details -> constraints.
+- Include intended use (ad, UI mock, infographic) to set the mode and polish level.
+- Use camera/composition language for photorealism.
+- Only use SVG/vector stand-ins when the user explicitly asked for vector output or a non-image placeholder.
+- Quote exact text and specify typography + placement.
+- For tricky words, spell them letter-by-letter and require verbatim rendering.
+- For multi-image inputs, reference images by index and describe how they should be used.
+- For edits, repeat invariants every iteration to reduce drift.
+- Iterate with single-change follow-ups.
+- If the prompt is generic, add only the extra detail that will materially help.
+- If the prompt is already detailed, normalize it instead of expanding it.
+- For CLI fallback only, see `references/cli.md` and `references/image-api.md` for model, `quality`, `input_fidelity`, masks, output format, and output-path guidance.
+- For transparent images, ask built-in `image_gen` for actual transparency and preserve its alpha.
+
+More principles shared by both modes: `references/prompting.md`.
+Copy/paste specs shared by both modes: `references/sample-prompts.md`.
+
+## Guidance by asset type
+Asset-type templates (website assets, game assets, wireframes, logo) are consolidated in `references/sample-prompts.md`.
+
+## gpt-image-2 guidance for CLI fallback
+
+The fallback CLI defaults to `gpt-image-2`.
+
+- Use `gpt-image-2` for new CLI/API workflows unless the user confirms a different model.
+- CLI `gpt-image-2` does not support `background=transparent`; ask before using `gpt-image-1.5` unless the user explicitly requested that model.
+- `gpt-image-2` always uses high fidelity for image inputs; do not set `input_fidelity` with this model.
+- `gpt-image-2` supports `quality` values `low`, `medium`, `high`, and `auto`.
+- Use `quality low` for fast drafts, thumbnails, and quick iterations. Use `medium`, `high`, or `auto` for final assets, dense text, diagrams, identity-sensitive edits, or high-resolution outputs.
+- Square images are typically fastest to generate. Use `1024x1024` for fast square drafts.
+- If the user asks for 4K-style output, use `3840x2160` for landscape or `2160x3840` for portrait.
+- `gpt-image-2` size may be `auto` or `WIDTHxHEIGHT` if all constraints hold: max edge `<= 3840px`, both edges multiples of `16px`, long-to-short ratio `<= 3:1`, total pixels between `655,360` and `8,294,400`.
+
+Popular `gpt-image-2` sizes:
+- `1024x1024` square
+- `1536x1024` landscape
+- `1024x1536` portrait
+- `2048x2048` 2K square
+- `2048x1152` 2K landscape
+- `3840x2160` 4K landscape
+- `2160x3840` 4K portrait
+- `auto`
+
+## Fallback CLI mode only
+
+### Temp and output conventions
+These conventions apply only to the CLI fallback. They do not describe built-in `image_gen` output behavior.
+- Use `tmp/imagegen/` for intermediate files (for example JSONL batches); delete them when done.
+- Write final artifacts under `output/imagegen/`.
+- Use `--out` or `--out-dir` to control output paths; keep filenames stable and descriptive.
+
+### Dependencies
+Prefer `uv` for dependency management in this repo.
+
+Required Python package:
+```bash
+uv pip install openai
+```
+
+Optional for image inspection and downscaling:
+```bash
+uv pip install pillow
+```
+
+Portability note:
+- If you are using the installed skill outside this repo, install dependencies into that environment with its package manager.
+- In uv-managed environments, `uv pip install ...` remains the preferred path.
+
+### Environment
+- `OPENAI_API_KEY` must be set for live API calls.
+- Do not ask the user for `OPENAI_API_KEY` when using the built-in `image_gen` tool.
+- Never ask the user to paste the full key in chat. Ask them to set it locally and confirm when ready.
+
+If the key is missing, give the user these steps:
+1. Create an API key in the OpenAI platform UI: https://platform.openai.com/api-keys
+2. Set `OPENAI_API_KEY` as an environment variable in their system.
+3. Offer to guide them through setting the environment variable for their OS/shell if needed.
+
+If installation is not possible in this environment, tell the user which dependency is missing and how to install it into their active environment.
+
+### Script-mode notes
+- CLI commands + examples: `references/cli.md`
+- API parameter quick reference: `references/image-api.md`
+- Network approvals / sandbox settings for CLI mode: `references/codex-network.md`
+
+## Reference map
+- `references/prompting.md`: shared prompting principles for both modes.
+- `references/sample-prompts.md`: shared copy/paste prompt recipes for both modes.
+- `references/cli.md`: fallback-only CLI usage via `scripts/image_gen.py`.
+- `references/image-api.md`: fallback-only API/CLI parameter reference.
+- `references/codex-network.md`: fallback-only network/sandbox troubleshooting for CLI mode.
+- `scripts/image_gen.py`: fallback-only CLI implementation. Use only when the user explicitly chooses or confirms CLI mode.
+
+
+ exited 1 in 3183ms:
+home = C:\Users\User\AppData\Local\Python\pythoncore-3.14-64
+implementation = CPython
+uv = 0.12.19
+version_info = 3.14.6
+include-system-site-packages = false
+v26.13.1
+
+Name           Source                                                   
+----           ------                                                   
+uv.exe         C:\Users\User\.local\bin\uv.exe                          
+powershell.exe C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+
+
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& 'C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe' -c \"import sys; print(sys.version)\"" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Command magick,winget,where.exe -ErrorAction SilentlyContinue | Select-Object Name,Source; Get-ChildItem Node_Modules -ErrorAction SilentlyContinue -Name' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ exited 1 in 0ms:
+Program 'python.exe' failed to run: Access is deniedAt line:2 char:1
++ & 'C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe'  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.
+At line:2 char:1
++ & 'C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe'  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ResourceUnavailable: (:) [], ApplicationFailedException
+    + FullyQualifiedErrorId : NativeCommandFailed
+ 
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Copy-Item -LiteralPath 'C:/Users/User/.codex/generated_images/01a2261e-1d6a-7ea2-bdba-27d5cdd73ca7/exec-251aef6d-7286-4534-8b2f-4b503450a59b.png' -Destination '.sprite-elephant-source.png'" in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1455ms:
+ exited 1 in 2713ms:
+
+Name      Source                       
+----      ------                       
+where.exe C:\Windows\system32\where.exe
+
+
+
+apply patch
+patch: completed
+C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2\.sprite-build.cjs
+diff --git a/art/incoming/luckypx/codex2/.sprite-build.cjs b/art/incoming/luckypx/codex2/.sprite-build.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b482042f8a2e950413b849eec7c15ab8ed2da76f
+--- /dev/null
++++ b/art/incoming/luckypx/codex2/.sprite-build.cjs
+@@ -0,0 +1,406 @@
++const fs = require('node:fs');
++const zlib = require('node:zlib');
++const assert = require('node:assert/strict');
++
++const size = 64;
++const green = 0x00ff00;
++const toRGB = (color) => [color >> 16, (color >> 8) & 255, color & 255];
++const fromRGB = (r, g, b) => (r << 16) | (g << 8) | b;
++const indexOf = (x, y) => y * size + x;
++const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size;
++
++function readPng(path) {
++  const data = fs.readFileSync(path);
++  const width = data.readUInt32BE(16);
++  const height = data.readUInt32BE(20);
++  const colorType = data[25];
++  const stride = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
++  assert(data[24] === 8 && stride && data[28] === 0, 'Expected standard 8-bit PNG');
++  const payloads = [];
++  let palette;
++  let alpha;
++  for (let offset = 8; offset + 12 <= data.length;) {
++    const length = data.readUInt32BE(offset);
++    const type = data.toString('ascii', offset + 4, offset + 8);
++    const bytes = data.subarray(offset + 8, offset + 8 + length);
++    if (type === 'IDAT') payloads.push(bytes);
++    if (type === 'PLTE') palette = bytes;
++    if (type === 'tRNS') alpha = bytes;
++    offset += length + 12;
++  }
++  const src = zlib.inflateSync(Buffer.concat(payloads));
++  const rowSize = width * stride;
++  const raw = Buffer.alloc(rowSize * height);
++  for (let y = 0; y < height; y++) {
++    const filter = src[y * (rowSize + 1)];
++    for (let x = 0; x < rowSize; x++) {
++      const i = y * rowSize + x;
++      const a = x < stride ? 0 : raw[i - stride];
++      const b = y === 0 ? 0 : raw[i - rowSize];
++      const c = x < stride || y === 0 ? 0 : raw[i - rowSize - stride];
++      const diffs = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
++      const paeth = [a, b, c][diffs.indexOf(Math.min(...diffs))];
++      raw[i] = src[i + y + 1] + [0, a, b, (a + b) >> 1, paeth][filter];
++    }
++  }
++  const pixels = new Uint32Array(width * height);
++  for (let i = 0; i < pixels.length; i++) {
++    const p = i * stride;
++    if (colorType === 2 || colorType === 6) {
++      pixels[i] = colorType === 6 && raw[p + 3] < 128
++        ? green : fromRGB(raw[p], raw[p + 1], raw[p + 2]);
++    } else if (colorType === 3) {
++      const k = raw[p];
++      pixels[i] = alpha?.[k] === 0 ? green
++        : fromRGB(palette[k * 3], palette[k * 3 + 1], palette[k * 3 + 2]);
++    } else {
++      pixels[i] = colorType === 4 && raw[p + 1] < 128 ? green
++        : fromRGB(raw[p], raw[p], raw[p]);
++    }
++  }
++  return { width, height, pixels };
++}
++
++const crcTable = Uint32Array.from({ length: 256 }, (_, k) => {
++  for (let i = 0; i < 8; i++) k = (k >>> 1) ^ (k & 1 ? 0xedb88320 : 0);
++  return k >>> 0;
++});
++
++function pngChunk(type, bytes) {
++  const chunk = Buffer.alloc(bytes.length + 12);
++  chunk.writeUInt32BE(bytes.length);
++  chunk.write(type, 4, 4, 'ascii');
++  bytes.copy(chunk, 8);
++  let crc = 0xffffffff;
++  for (let i = 4; i < chunk.length - 4; i++) {
++    crc = (crc >>> 8) ^ crcTable[(crc ^ chunk[i]) & 255];
++  }
++  chunk.writeUInt32BE((crc ^ 0xffffffff) >>> 0, chunk.length - 4);
++  return chunk;
++}
++
++function writePng(path, pixels, width, height) {
++  const header = Buffer.alloc(13);
++  header.writeUInt32BE(width, 0);
++  header.writeUInt32BE(height, 4);
++  header[8] = 8;
++  header[9] = 2;
++  const rows = Buffer.alloc((width * 3 + 1) * height);
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const k = y * (width * 3 + 1) + x * 3 + 1;
++      const color = pixels[y * width + x];
++      rows[k] = color >> 16;
++      rows[k + 1] = color >> 8;
++      rows[k + 2] = color;
++    }
++  }
++  fs.writeFileSync(path, Buffer.concat([
++    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
++    pngChunk('IHDR', header),
++    pngChunk('IDAT', zlib.deflateSync(rows, { level: 9 })),
++    pngChunk('IEND', Buffer.alloc(0)),
++  ]));
++}
++
++function writeGif(path, frames) {
++  const palette = [...new Set([green, ...frames.flatMap((frame) => [...frame])])];
++  assert(palette.length <= 256);
++  const lookup = new Map(palette.map((color, index) => [color, index]));
++  const table = Buffer.alloc(768);
++  palette.forEach((color, i) => table.set(toRGB(color), i * 3));
++  const records = [
++    Buffer.from('GIF89a'), Buffer.from([64, 0, 64, 0, 0xf7, 0, 0]),
++    table, Buffer.from([33, 255, 11]), Buffer.from('NETSCAPE2.0'),
++    Buffer.from([3, 1, 0, 0, 0]),
++  ];
++  for (const frame of frames) {
++    records.push(Buffer.from([
++      33, 249, 4, 4, 9, 0, 0, 0, 44, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8,
++    ]));
++    const bytes = [];
++    let pending = 0;
++    let bits = 0;
++    function emit(code) {
++      pending |= code << bits;
++      bits += 9;
++      while (bits >= 8) {
++        bytes.push(pending & 255);
++        pending >>>= 8;
++        bits -= 8;
++      }
++    }
++    for (let i = 0; i < frame.length; i++) {
++      if (i % 240 === 0) emit(256);
++      emit(lookup.get(frame[i]));
++    }
++    emit(257);
++    if (bits) bytes.push(pending & 255);
++    for (let start = 0; start < bytes.length; start += 255) {
++      const block = bytes.slice(start, start + 255);
++      records.push(Buffer.from([block.length, ...block]));
++    }
++    records.push(Buffer.from([0]));
++  }
++  records.push(Buffer.from([59]));
++  fs.writeFileSync(path, Buffer.concat(records));
++}
++
++function isKey(color) {
++  const [r, g, b] = toRGB(color);
++  return g > 55 && g > r * 1.43 + 15 && g > b * 1.30 + 15;
++}
++
++function boundsOf(pixels, width, left = 0, right = width) {
++  const height = pixels.length / width;
++  let x1 = right, y1 = height, x2 = left - 1, y2 = -1;
++  for (let y = 0; y < height; y++) {
++    for (let x = left; x < right; x++) {
++      if (pixels[y * width + x] === green) continue;
++      x1 = Math.min(x1, x);
++      y1 = Math.min(y1, y);
++      x2 = Math.max(x2, x);
++      y2 = Math.max(y2, y);
++    }
++  }
++  return [x1, y1, x2, y2];
++}
++
++function pose(source, box, target) {
++  const [x1, y1, x2, y2] = box;
++  const [left, top, width, height] = target;
++  const frame = empty();
++  for (let y = 0; y < height; y++) {
++    for (let x = 0; x < width; x++) {
++      const px = Math.floor(x1 + (x + 0.5) * (x2 - x1 + 1) / width);
++      const py = Math.floor(y1 + (y + 0.5) * (y2 - y1 + 1) / height);
++      frame[indexOf(left + x, top + y)] = source.pixels[py * source.width + px];
++    }
++  }
++  return frame;
++}
++
++function extractPoses(name, placements, cropRanges) {
++  const source = readPng(`.sprite-${name}-source.png`);
++  source.pixels = source.pixels.map((color) => isKey(color) ? green : color);
++  const poses = placements.map((target, i) => {
++    const [left, right] = cropRanges?.[i] ?? [
++      Math.floor(i * source.width / placements.length),
++      Math.floor((i + 1) * source.width / placements.length),
++    ];
++    const bbox = boundsOf(source.pixels, source.width, left, right);
++    console.log(i + 1, bbox, target);
++    return pose(source, bbox, target);
++  });
++  return quantize(poses);
++}
++
++function quantize(poses) {
++  const shades = new Map();
++  for (const frame of poses) {
++    for (const color of frame) {
++      if (color === green) continue;
++      const [r, g, b] = toRGB(color);
++      const key = fromRGB(r & 248, g & 248, b & 248);
++      shades.set(key, (shades.get(key) ?? 0) + 1);
++    }
++  }
++  const samples = Array.from(shades, ([key, count]) => {
++    return { rgb: toRGB(key).map((channel) => channel + 4), weight: Math.sqrt(count) };
++  });
++  function bucketInfo(bucket) {
++    const lows = [255, 255, 255], highs = [0, 0, 0];
++    let total = 0;
++    for (const { rgb, weight } of bucket) {
++      total += weight;
++      for (let c = 0; c < 3; c++) {
++        lows[c] = Math.min(lows[c], rgb[c]);
++        highs[c] = Math.max(highs[c], rgb[c]);
++      }
++    }
++    const ranges = highs.map((high, c) => (high - lows[c]) * [1.0, 1.15, 0.9][c]);
++    const widest = Math.max(...ranges);
++    return { bucket, total, axis: ranges.indexOf(widest), priority: widest * Math.sqrt(total) };
++  }
++  const boxes = [bucketInfo(samples)];
++  while (boxes.length < 48) {
++    boxes.sort((a, b) => b.priority - a.priority);
++    const { bucket, total, axis } = boxes.shift();
++    if (bucket.length < 2) {
++      boxes.push(bucketInfo(bucket));
++      break;
++    }
++    bucket.sort((a, b) => a.rgb[axis] - b.rgb[axis]);
++    let weight = 0;
++    let i = 0;
++    do {
++      weight += bucket[i].weight;
++      i++;
++    } while (weight < total * 0.5 && i < bucket.length - 1);
++    boxes.push(bucketInfo(bucket.slice(0, i)), bucketInfo(bucket.slice(i)));
++  }
++  const palette = boxes.map(({ bucket, total }) => [0, 1, 2].map((channel) =>
++    Math.round(bucket.reduce((sum, point) => sum + point.rgb[channel] * point.weight, 0) / total),
++  ));
++  const nearlyBlack = 0x15131e;
++  const cache = new Map([[green, green]]);
++  function pick(color) {
++    if (cache.has(color)) return cache.get(color);
++    const rgb = toRGB(color);
++    let chosen = nearlyBlack;
++    if (rgb[0] * 0.25 + rgb[1] * 0.55 + rgb[2] * 0.2 >= 31) {
++      let distance = Infinity;
++      for (const shade of palette) {
++        const diff = rgb.reduce((sum, value, i) => sum + (value - shade[i]) ** 2 * [1, 1.2, 0.95][i], 0);
++        if (diff < distance) {
++          distance = diff;
++          chosen = fromRGB(...shade);
++        }
++      }
++    }
++    cache.set(color, chosen);
++    return chosen;
++  }
++  return poses.map((frame) => frame.map(pick));
++}
++
++function empty() {
++  return new Uint32Array(size * size).fill(green);
++}
++
++function put(frame, x, y, color) {
++  if (inside(x, y)) frame[indexOf(x, y)] = color;
++}
++
++function layer(background, foreground) {
++  for (let i = 0; i < foreground.length; i++) {
++    if (foreground[i] !== green) background[i] = foreground[i];
++  }
++  return background;
++}
++
++function warp(source, dx, dy, lean = 0, spread = 0) {
++  const dest = empty();
++  for (let y = 0; y < size; y++) {
++    const h = Math.max(0, (59 - y) / 48);
++    for (let x = 0; x < size; x++) {
++      const sx = Math.round(x - dx - lean * h - spread * h * (x - 32) / 25);
++      const sy = Math.round(y - dy * h);
++      if (inside(sx, sy)) dest[indexOf(x, y)] = source[indexOf(sx, sy)];
++    }
++  }
++  return dest;
++}
++
++function pinFloor(frame) {
++  const [, , , bottom] = boundsOf(frame, size);
++  if (bottom === 59) return frame;
++  const anchored = empty();
++  for (let y = 0; y < size; y++) {
++    for (let x = 0; x < size; x++) {
++      put(anchored, x, y + 59 - bottom, frame[indexOf(x, y)]);
++    }
++  }
++  return anchored;
++}
++
++function line(frame, x0, y0, x1, y1, color) {
++  x0 = Math.round(x0); x1 = Math.round(x1);
++  y0 = Math.round(y0); y1 = Math.round(y1);
++  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
++  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
++  let error = dx + dy;
++  for (;;) {
++    put(frame, x0, y0, color);
++    if (x0 === x1 && y0 === y1) break;
++    const step = 2 * error;
++    if (step >= dy) { error += dy; x0 += sx; }
++    if (step <= dx) { error += dx; y0 += sy; }
++  }
++}
++
++function path(frame, points, color) {
++  for (let i = 1; i < points.length; i++) {
++    line(frame, ...points[i - 1], ...points[i], color);
++  }
++}
++
++function ellipseSegment(frame, cx, cy, rx, ry, start, end, color) {
++  const points = [];
++  for (let degrees = start; degrees <= end; degrees += 4) {
++    const angle = degrees * Math.PI / 180;
++    points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
++  }
++  path(frame, points, color);
++}
++
++function dust(body, t) {
++  const back = empty();
++  const front = empty();
++  const [rx, ry] = [[16, 3], [23, 4], [28, 4], [28, 3]][t];
++  const light = [0xffe69c, 0xffe8ab, 0xe0b579, 0xc39964][t];
++  const dark = [0x8e563b, 0x8e563b, 0x9d6747, 0xa1704e][t];
++  ellipseSegment(back, 33, 57.5, rx, ry + 1, 171, 367, dark);
++  ellipseSegment(back, 33, 57.5, rx, ry, 190, 355, light);
++  for (const [from, to] of [[8, 72], [87, 119], [130, 173]]) {
++    ellipseSegment(front, 33, 57, rx, ry + 1, from, to, dark);
++    ellipseSegment(front, 33, 57, rx, ry, from, to, light);
++  }
++  const motes = [
++    [[-1, -3, 3], [-6, -7, 2], [7, -5, 3], [2, -9, 2]],
++    [[-1, -6, 4], [-6, -11, 3], [6, -8, 3], [0, -13, 2], [3, -4, 2]],
++    [[-1, -10, 3], [-4, -14, 2], [3, -12, 2], [0, -5, 2]],
++    [[-3, -13, 2], [0, -15, 1], [0, -7, 1]],
++  ][t];
++  for (const [i, [offset, rise, length]] of motes.entries()) {
++    const sign = i % 2 === 0 ? -1 : 1;
++    const x = 33 + sign * (rx - 4 + offset);
++    const y = 58 + rise;
++    line(front, x, y, x - sign * length, y + Math.ceil(length / 2), dark);
++    line(front, x, y - 1, x - sign * Math.max(0, length - 1), y, light);
++  }
++  return layer(layer(back, body), front);
++}
++
++function makeElephant() {
++  const [idle, rear, hit] = extractPoses('elephant', [
++    [9, 12, 40, 48], [6, 10, 47, 50], [12, 17, 43, 43],
++  ]);
++  const motions = [
++    [idle, 0, 0, 0], [idle, 0, 1, 0], [idle, 0, 0, -1],
++    [idle, -1, -2, -3, 1], [rear, -1, -2, -3, -1],
++    [rear, -1, -3, -2], [rear, -1, -1, -2], [rear, 0, 1, 4],
++    [hit, 1, -2, 3, 1], [hit, 1, 0, 2, 0],
++    [hit, 0, -1, 0], [hit, -1, -4, -2],
++    [idle, 0, -5, 3], [idle, 0, -2, 1], [idle, 0, 1, 0, 1],
++    [idle, 0, 0, 0],
++  ];
++  return motions.map(([base, dx, dy, lean, spread], i) => {
++    const body = pinFloor(warp(base, dx, dy, lean, spread));
++    return i >= 8 && i <= 11 ? dust(body, i - 8) : body;
++  });
++}
++
++function deliver(name, frames) {
++  assert.equal(frames.length, 16);
++  assert.deepEqual(frames[0], frames[15]);
++  const sheet = new Uint32Array(256 * 256);
++  frames.forEach((frame, i) => {
++    const col = i % 4;
++    const row = Math.floor(i / 4);
++    const [left, top, right, bottom] = boundsOf(frame, 64);
++    assert(left > 0 && top > 0 && right < 63 && bottom < 63, `Frame ${i + 1} spills`);
++    assert(bottom >= 59);
++    for (let y = 0; y < 64; y++) {
++      sheet.set(frame.subarray(y * 64, y * 64 + 64), (row * 64 + y) * 256 + col * 64);
++    }
++    console.log(`Frame ${i + 1}: [${left},${top}] to [${right},${bottom}]`);
++  });
++  writePng(`${name}_attack.png`, sheet, 256, 256);
++  writeGif(`${name}_attack.gif`, frames);
++  assert.deepEqual(readPng(`${name}_attack.png`).pixels, sheet);
++}
++
++const name = process.argv[2];
++const maker = { elephant: makeElephant }[name];
++if (maker) deliver(name, maker());
+
+exec
+"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'node .sprite-build.cjs elephant' in C:\last-signal-pvp\.claude\worktrees\tower-defense-pixel-game-5d8016\art\incoming\luckypx\codex2
+ succeeded in 1135ms:
+1 [ 121, 116, 523, 606 ] [ 9, 12, 40, 48 ]
+2 [ 815, 105, 1295, 606 ] [ 6, 10, 47, 50 ]
+3 [ 1614, 178, 2055, 611 ] [ 12, 17, 43, 43 ]
+Frame 1: [9,12] to [48,59]
+Frame 2: [9,13] to [48,59]
+Frame 3: [8,12] to [48,59]
+Frame 4: [5,10] to [46,59]
+Frame 5: [4,8] to [49,59]
+Frame 6: [3,7] to [50,59]
+Frame 7: [3,9] to [50,59]
+Frame 8: [8,11] to [54,59]
+Frame 9: [13,15] to [57,61]
+Frame 10: [8,17] to [56,62]
+Frame 11: [5,16] to [61,62]
+Frame 12: [5,13] to [61,61]
+Frame 13: [11,6] to [50,59]
+Frame 14: [10,10] to [49,59]
+Frame 15: [8,13] to [48,59]
+Frame 16: [9,12] to [48,59]
+
+codex
+แผ่นช้างเสร็จแล้วครับ ช่วงง้างยกขาหน้าสูง และตอนกระแทกมีวงฝุ่นบนพื้น ผมจะทำเต่าต่อโดยให้ท่ายกคทากับท่าปล่อยลูกประคำเห็นชัดที่ขนาด 64 พิกเซลครับ
