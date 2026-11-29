@@ -106,11 +106,11 @@ if (LOOK2D) {
     shark_wave: '#4fc8ff', bear_quake: '#ff9a3a', rhino_charge: '#ffe08a', whitetiger_moon: '#e8eaff', fennec_mirage: '#ffd04a', otter_bang: '#ff8a2a',
     phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
   function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
-    if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = Math.max(SKD, f.dur || SKD);
-    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 164 : 90) * (f.sks || 1), cx = f.x, cy = f.y - s * (glow ? 0.22 : 0.3) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
-    if (!f.shook) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
+    if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = f.hit ? f.dur : Math.max(SKD, f.dur || SKD);
+    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 164 : 90) * (f.sks || 1), cx = f.x, cy = f.y - (f.hit ? 0 : s * (glow ? 0.22 : 0.3)) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
+    if (!f.shook && !f.hit) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
     const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
-    if (e > 0 && e < 1) {                                                             // shockwave ring under the effect
+    if (e > 0 && e < 1 && !f.hit) {                                                   // shockwave ring under the effect (not for normal hits)
       lg.save(); lg.globalAlpha = 1 - e; lg.strokeStyle = col; lg.lineWidth = 4 * (1 - e) + 0.6;
       lg.beginPath(); lg.ellipse(f.x, f.y - 2, 10 + 48 * e * (f.sks || 1), (10 + 48 * e * (f.sks || 1)) * 0.42, 0, 0, TAU); lg.stroke();
       lg.strokeStyle = '#ffffff'; lg.lineWidth = 1.2 * (1 - e); lg.stroke(); lg.restore();

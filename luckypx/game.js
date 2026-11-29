@@ -342,7 +342,7 @@ function doHit(B, u) {
   if (Math.abs(t.x - u.x) > 3) u.face = t.x < u.x ? -1 : 1;
   const sx = u.x + u.face * 12, sy = u.y - 24;
   if (d.atk === 'melee') {
-    hitOne(B, u, t, true); slashFx(B, u, t);
+    const r = hitOne(B, u, t, true); slashFx(B, u, t); hitFx(B, u, t.x, t.y - t.sp.hgt * 0.45, r.crit, t.boss);
     if (u.k === 'monkey') { const dm = unitDmg(B, u) * 0.6; for (const m of near(B, t.x, t.y, 28)) if (m !== t) hurt(B, m, dm, u); }
     if (u.k === 'mantis' && u.mir > 0) { u.mir--; const o = inRange(B, u, d.rg).find(m => m !== t); if (o) { hitOne(B, u, o, false); slashFx(B, u, o); } }
   } else if (d.atk === 'shot') {
@@ -352,14 +352,16 @@ function doHit(B, u) {
     const big = u.k === 'otter' && u.cnt % 5 === 0; if (big) powerUp(u, 0.4);
     B.shots.push({ x: sx, y: sy, sx, sy, m: t, tx: t.x, ty: t.y - 4, pj: d.pj, u, lob: true, T: 0.42, t: 0, big, mul: 1 });
   } else if (d.atk === 'line') {
-    lineHit(B, u, t, 1, u.k === 'dragon' ? 'fire' : 'water');
+    lineHit(B, u, t, 1, u.k === 'dragon' ? 'fire' : 'water'); hitFx(B, u, t.x, t.y - t.sp.hgt * 0.45, false, t.boss);
     if (u.k === 'dragon') pool(B, { kind: 'fire', x: t.x, y: t.y, r: 16, T: 3, dps: unitDmg(B, u) * 0.25, u });
   } else if (d.atk === 'cone') {
     const ang = Math.atan2(t.y - u.y, t.x - u.x);
     for (const m of inRange(B, u, d.rg)) { let a = Math.atan2(m.y - u.y, m.x - u.x) - ang; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 0.9) hitOne(B, u, m, m === t); }
+    hitFx(B, u, t.x, t.y - t.sp.hgt * 0.45, false, t.boss);
     B.fx.push({ code: 'crescent', x: u.x, y: u.y - 14, ang, r: Math.min(d.rg, Math.sqrt(d2(u, t)) + 8), t: 0, dur: 0.22, col: '#e8f6ff' });
   } else if (d.atk === 'area') {
     for (const m of near(B, t.x, t.y, d.r)) hitOne(B, u, m, m === t);
+    hitFx(B, u, t.x, t.y - t.sp.hgt * 0.3, false, t.boss);
     B.fx.push(u.k === 'elephant' ? { fx: 'pvfx:smoke/dust-puff', x: t.x, y: t.y + 2, t: 0 } : { fx: 'pvfx:impacts/punch-hit', x: t.x, y: t.y - 12, t: 0, flip: u.face < 0 });
   }
   addMana(B, u);
@@ -391,6 +393,14 @@ function hitOne(B, u, m, primary) {
   const r = roll(B, u, m);
   hurt(B, m, r.d, u, { crit: r.crit, num: u.tier >= 3 || r.crit });
   onHitKind(B, u, m, primary, r.d);
+  return r;
+}
+// a normal hit shows the unit's own hit effect (Google Flow, 2D look: art/luckypx/2d/fx_glow_hit_<unit>; owner 2026-11-29
+// "เจนวิดีโอไปทำสกิลหรืออะไรที่ค้าง"): a crit = the crit burst, half the hits on a boss = the boss hit; at most 20 a board
+function hitFx(B, u, x, y, crit, boss) {
+  if (!u || u.ghost) return; let n = 0; for (const f of B.fx) if (f.hit && ++n >= 20) return;
+  const k = crit ? 'crit' : boss && (u.cnt & 1) ? 'bosshit' : u.k;   // no R(): looks never change the game's dice
+  B.fx.push({ sk: 'hit_' + k, hit: 1, x, y, t: 0, dur: crit ? 0.42 : 0.36, sks: crit ? 0.42 : 0.3, flip: u.face < 0 });
 }
 function onHitKind(B, u, m, primary, dmg) {
   switch (u.k) {
@@ -417,6 +427,7 @@ function hurt(B, m, dmg, u, o = {}) {
 }
 function kill(B, m, u) {
   m.dead = true; m.dy = 0; m.hp = 0; B.kills++;
+  { let n = 0; for (const f of B.fx) if (f.hit) n++; if (n < 24) B.fx.push({ sk: m.boss || m.elite ? 'hit_gold' : 'hit_kill', hit: 1, x: m.x, y: m.y - m.sp.hgt * 0.4, t: 0, dur: 0.45, sks: m.boss ? 0.6 : m.elite ? 0.42 : 0.32 }); }
   let coins = m.val;
   for (const c of B.cells) if (c.k === 'turtle') for (const t of c.us) if (d2(t, m) < t.d.rg * t.d.rg) { coins++; break; }
   B.coins += coins;
@@ -479,7 +490,7 @@ function shotLand(B, s) {
   if (!m || m.dead) return;
   const r = roll(B, u, m);
   hurt(B, m, r.d * s.mul, u, { crit: r.crit, num: u.tier >= 3 || r.crit });
-  onHitKind(B, u, m, true, r.d);
+  onHitKind(B, u, m, true, r.d); hitFx(B, u, m.x, m.y - m.sp.hgt * 0.45, r.crit, m.boss);
   if (s.pj === 'ring') { for (const o of near(B, m.x, m.y, 16)) if (o !== m) hurt(B, o, r.d * 0.5, u); }
   B.parts.push({ code: 'spark', x: m.x, y: m.y - 10, vx: 0, vy: 0, t: 0, T: 0.14, col: PJCOL[s.pj] || '#fff' });
   if (s.bounce > 0) {
@@ -496,6 +507,7 @@ function lobLand(B, s) {
     const r = s.big ? 36 : u.d.r;
     for (const m of near(B, x, y, r)) { const q = roll(B, u, m); hurt(B, m, q.d * (s.big ? 2 : 1), u, { crit: q.crit, num: s.big || q.crit }); if (s.big) knock(m, 25); }
     B.fx.push(s.big ? { fx: 'pvfx:explosions/big-explosion', x, y: y + 2, t: 0, sk: 'otter_bang', dur: SKD } : { fx: 'pvfx:explosions/small-explosion', x, y: y + 2, t: 0 });
+    if (!s.big) hitFx(B, u, x, y - 8, false, false);
   } else if (u.k === 'raccoon') {
     for (const m of near(B, x, y, u.d.r)) { const q = roll(B, u, m); hurt(B, m, q.d, u, { crit: q.crit }); }
     pool(B, { kind: 'acid', x, y, r: 20, T: 3, dps: dm * 0.4, u }); B.fx.push({ fx: 'pvfx:nature/acid-splash', x, y: y + 2, t: 0, sk: 'raccoon_puddle', sks: 0.7, dur: SKD });
