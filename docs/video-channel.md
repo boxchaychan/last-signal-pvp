@@ -95,6 +95,25 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   best in the owner's own Chrome through Claude in Chrome (the built-in pane loses Google sign-ins).
 - Soft natural colours: ChatGPT's pictures come out glaring; ask for soft natural colours + gentle cinematic light and soften in code.
 
+## Upload log
+- EP.1 "ทำไมสีผิวคนเราไม่เหมือนกัน? | รู้ไว้ใกล้ตัว กับ ปั๊กโบ้ EP.1": public 2026-11-30, https://youtu.be/j8hhirCithk,
+  playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้". Files `art/incoming/story/skin2/`.
+
+## How uploading works (owner 2026-11-30: "ทำเองดิ ต่อไปฉันไปทำงานใครจะทำ", "ต่อไปไม่มีใครกดอนุญาตให้นะ")
+- The ปั๊กโบ้ channel is on the Google account char2555, signed in to the BUILT-IN browser pane only. The owner's Chrome has
+  myboxser20 (channel "bsjshhd shhdhdh") and boxchaychan100 (channel "มือเป้า"): wrong channels for this series.
+- The pane has no file-upload tool. What worked with no clicks from the owner: push the file to `main`, then in the Studio page
+  `fetch('https://raw.githubusercontent.com/boxchaychan/last-signal-pvp/main/<path>')` -> `File` -> `DataTransfer` -> set
+  `input.files` + dispatch `change` (used for the cover). The video itself was picked by the owner this time.
+- To make it fully automatic: sign char2555 in to Chrome once (then Flow + YouTube both run in Chrome with `file_upload`), or
+  push each film to the repo and use the same raw-fetch trick for the video (about 15 MB per episode in git).
+- Studio steps that worked: Create -> อัปโหลดวิดีโอ; title / description are contenteditable `#textbox`; made-for-kids radio
+  `VIDEO_MADE_FOR_KIDS_NOT_MFK`; playlist dropdown -> เพลย์ลิสต์ใหม่ -> เพลย์ลิสต์ใหม่; "แสดงเพิ่มเติม" -> paid promotion NO,
+  `VIDEO_HAS_ALTERED_CONTENT_NO`, tags input `#text-input[aria-label=แท็ก]` (type then Enter), category -> การศึกษา (was เกม);
+  Next x3; radio `PUBLIC`; `#done-button` "เผยแพร่". Check `https://www.youtube.com/oembed?url=<watch url>` afterwards.
+- Publishing a video is outward-facing: each upload still needs the owner's word in chat ("อัปโหลด"), which can be one short
+  message sent from the phone; everything before that (pictures, clips, film, cover, filling Studio) runs on its own.
+
 ## Open questions for the owner
 1. Which concept (A / B / C, or A + B as recommended)?
 2. Use the existing ปั๊กโบ้ channel or open a new one?

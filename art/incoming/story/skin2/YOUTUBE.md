@@ -1,4 +1,7 @@
-# YouTube upload draft (pug remake) - NOT uploaded; the owner OKs title / description / thumbnail and says upload first
+# YouTube upload (pug remake): PUBLISHED 2026-11-30 21:33, PUBLIC, https://youtu.be/j8hhirCithk (owner "ทำปกแล้วอัปโหลด")
+Cover = `thumbnail_v2.jpg` (ChatGPT, owner "เจนปกเลย" after asking for a cover with the title that makes people want to watch);
+the code-made `thumbnail.jpg` was replaced. Playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้" created (public). Paid promotion: No; AI
+question: No (cartoon, not realistic); description in Thai only (owner "ภาษาไทยดิ ให้คนไทยดู"), citation written in Thai.
 
 Channel: ปั๊กโบ้. Visibility: Public. Audience: No, not made for kids. Category: Education. Language: Thai (burned-in Thai subtitles).
 Format: 16:9 normal video, 36.5 s (under 3 min, so YouTube may also show it as a Short). Playlist: the series name (owner picks;
@@ -28,4 +31,4 @@ the description says AI helped anyway.
 ปั๊กโบ้, รู้ไว้ใกล้ตัว, สีผิว, เมลานิน, ทำไมสีผิวไม่เหมือนกัน, ความรู้รอบตัว, วิทยาศาสตร์, การ์ตูนความรู้, ร่างกายมนุษย์, วิตามินดี, ผิวคล้ำ, melanin, skin color
 
 ## Thumbnail
-Not made yet: a frame of shot 5 (everyone waving) + big Thai text "ทำไมสีผิวไม่เหมือนกัน?" (free, code).
+`thumbnail_v2.jpg` (raw `thumbnail_gpt_raw.png`): ChatGPT drew the Thai text correctly in one try.
