@@ -93,6 +93,11 @@ narration carries the video, so it is not an "image slideshow with minimal narra
 - First film that PASSED (owner "ผ่าน", 2026-11-30): `art/incoming/story/skin2/` = the recipe to copy: pug sheet once, 5 start
   pictures in one ChatGPT chat, ~7 s narration per shot, 5 Flow clips with real action (50 credits), `make_film.py`. Flow runs
   best in the owner's own Chrome through Claude in Chrome (the built-in pane loses Google sign-ins).
+- COVER STYLE (owner 2026-11-30 "รอบหน้าเห็นตัวหนังดูปกไว้เป็นตัวอย่าง แต่ภาษาไทยนะ"): copy the look of
+  `art/incoming/story/ref/cover_style_owner.png` (the channel's own pug cover) in THAI: huge bold title on top (white +
+  yellow, thick dark outline), the pug big in the middle holding / showing the topic's object, many small sticker labels and
+  callouts with arrows around him, small icon panels for the key facts, the channel badge, bright busy colours. Ask ChatGPT for
+  the whole cover with the Thai text and check the spelling (it drew Thai correctly for EP.1).
 - Soft natural colours: ChatGPT's pictures come out glaring; ask for soft natural colours + gentle cinematic light and soften in code.
 
 ## Upload log
