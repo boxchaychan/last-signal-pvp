@@ -93,6 +93,13 @@ narration carries the video, so it is not an "image slideshow with minimal narra
 - First film that PASSED (owner "ผ่าน", 2026-11-30): `art/incoming/story/skin2/` = the recipe to copy: pug sheet once, 5 start
   pictures in one ChatGPT chat, ~7 s narration per shot, 5 Flow clips with real action (50 credits), `make_film.py`. Flow runs
   best in the owner's own Chrome through Claude in Chrome (the built-in pane loses Google sign-ins).
+- EPISODE STYLE (owner 2026-11-30, sending his own Short https://www.youtube.com/shorts/pdjzNHFEoLg "ดูคลิปตัวอย่าง อันนี้สวย ...
+  รอบต่อไปทำแบบนี้แต่เราใช้ภาษาไทย"; frames `art/incoming/story/ref/owner_coffee_short_frames.jpg`): VERTICAL 9:16 Shorts about
+  30 s; ONE cosy setting that fits the topic (a café for coffee) in warm soft cinematic light; Pug-Bo is the only character and
+  ACTS the topic out in close-ups (sleepy, wide awake, explaining, dizzy); the science appears as glowing hologram graphics next to
+  him (a brain, a molecule, a label); props carry the yellow paw logo. Make it in Thai (labels, narration, subtitles). Not checked
+  yet: whether the pug talks with lip movement in that Short (the frames were looked at muted): ask the owner before the next one.
+  `make_film.py` still needs its 9:16 mode for this.
 - COVER STYLE (owner 2026-11-30 "รอบหน้าเห็นตัวหนังดูปกไว้เป็นตัวอย่าง แต่ภาษาไทยนะ"): copy the look of
   `art/incoming/story/ref/cover_style_owner.png` (the channel's own pug cover) in THAI: huge bold title on top (white +
   yellow, thick dark outline), the pug big in the middle holding / showing the topic's object, many small sticker labels and
