@@ -1,0 +1,91 @@
+# AI cartoon explainer channel: plan (start here on "ช่อง YouTube" / "ทำคลิป")
+
+Owner 2026-11-30: wants a YouTube channel that earns money, Claude plans the concept, AI tools make the videos.
+Status: TALK ONLY. Nothing built, nothing uploaded. Build / generate only on the owner's "ทำเลย"; every upload or publish needs the owner's
+explicit OK first. Recipe test that worked: `art/incoming/story/skin/` (40 s skin-colour clip, see the STORY VIDEO TEST line in
+`docs/action-game.md`).
+
+## Owner's choices so far
+- Look: cute glossy 3D cartoon, bright colours (ChatGPT desktop pictures). Voice: Microsoft th-TH-NiwatNeural as it is.
+- YouTube settings: "No, not made for kids" (knowledge for everyone), Public, Category Education, one playlist per series name,
+  the title starts with the series name, the description says AI helped make it.
+- Existing channel "ปั๊กโบ้" (about 1,229 subscribers, pug-themed knowledge cartoon Shorts) is signed in in the built-in browser.
+
+## YouTube rules (checked on YouTube's own pages 2026-11-30)
+- Ad money (full YPP): 1,000 subscribers + 4,000 public watch hours in 12 months, or 1,000 + 10M Shorts views in 90 days
+  (support.google.com/youtube/answer/72851).
+- FROM 2027-02-01 new channels need 1,000 subscribers + 8,000 watch hours in 365 days, or 20M Shorts views in 90 days
+  (answer/12843009). Channels already in YPP keep their status. Plan with the NEW numbers: we cannot reach 4,000 hours by Jan 31.
+- Fan funding tier (Super Thanks, memberships, Shopping; no ad money): 500 subscribers + 3,000 hours or 3M Shorts views in 90 days, unchanged.
+- Always: 2-Step Verification on, one AdSense account linked, no active Community Guidelines strike, a YPP country (check Thailand
+  in the list when applying). Meeting the numbers = may apply; YouTube reviews the channel by hand.
+- Shorts money: a monthly Creator Pool, creator keeps 45 % (answer/12504220). Shorts feed views do NOT count as watch hours.
+- "Inauthentic content" (renamed from "repetitious", 2025-07-15, answer/1311392): NOT paid = templated / mass-produced videos,
+  "image slideshows ... with minimal or no narrative", "AI-generated content made with generic or unoriginal templates",
+  characters put in the same situation again and again. ALLOWED = same intro / outro, a series where each video has its own story,
+  "using AI to visualize a unique character and narrative you invented". The whole channel is judged, not one video.
+- AI label (answer/14328491, YouTube blog 2026-05-27): disclosure is required only for REALISTIC altered / synthetic content;
+  YouTube may add a label itself (its own detection, C2PA, Veo); "a disclosure label alone does not change how a video is
+  recommended" nor whether it earns money.
+- Made for kids (COPPA): if children are the main audience it MUST be set "made for kids" (fines otherwise); YouTube also decides
+  by itself. Made for kids = no personalised ads (much less money), no comments, no notifications, no end screens. Animated /
+  cartoon characters that appeal to children are one of the factors.
+- Money to expect: Thai viewers are low-paying, roughly 0.37 USD (~12 baht) per 1,000 views blended (Dynamoi data, connected
+  channels, not official); Shorts pay roughly 3-14 % of long videos (AIR Media-Tech, 274 channels). Real money also comes from
+  sponsors / affiliate links once the channel is big.
+
+## Three concepts (proposed 2026-11-30, owner has not picked)
+A. "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้": the pug host answers one everyday "why" question per clip (ทำไมหาวแล้วติดกัน, ทำไมหัวหอมทำให้
+   น้ำตาไหล, ทำไมเห็นฟ้าแลบก่อนได้ยินฟ้าร้อง). Shorts 9:16, 45-60 s, 4 a week. Grows: question titles match what Thais search,
+   a host people recognise = our own character (allowed by YouTube's own example), "next time" hook at the end, fits ปั๊กโบ้.
+B. "ปั๊กโบ้พาไขความลับร่างกาย" (body / science, long): 16:9, 6-8 min, 1 a week, each cut into 2-3 Shorts. Organs and cells as
+   our own cute characters (our designs, nothing from existing anime). Grows: long videos are the realistic road to the 8,000
+   watch hours, evergreen search, teachers share them.
+C. "ย้อนที่มา" (origin stories of everyday things: ทำไมสัปดาห์มี 7 วัน, ใครคิดส้วม, ทำไมรถชิดซ้าย): 16:9, 8-10 min, every
+   2 weeks + Shorts. Grows: a real story with a beginning and an end per video (clearly not templated), wide audience. Animals
+   ("สัตว์โลกสุดพิลึก") are the spare topic.
+Claude's recommendation: ONE channel, ONE host: A (Shorts, growth + subscribers) + B (long, watch hours) on the existing ปั๊กโบ้
+channel, which already passes the 1,000-subscriber bar. C later as a second series / playlist.
+Rough target for 8,000 hours: a 6-min video watched ~2.5 min on average needs ~190,000 long views a year (~3,700 per weekly video).
+20M Shorts views in 90 days = ~220,000 a day: only a viral run gets there.
+
+## Staying clear of "inauthentic content"
+- A real script every time: one question, 2+ trusted sources (WHO, NASA, universities, textbooks, Thai ministries), listed in
+  the description. Change the shape between episodes (Q&A, myth vs fact, little story, quiz), not one fixed template.
+- The host has a personality (jokes, catchphrase, opinions), the narration voice stays the same; the owner's own voice is the
+  strongest "authentic" signal if they ever want to record.
+- Quality over count: a few good clips a week, the owner watches every clip before upload, no mass uploads.
+- Description line: "ภาพและวิดีโอสร้างด้วย AI ... เสียงบรรยายเป็นเสียง AI". Answer the AI question honestly in the upload flow.
+
+## Production recipe per episode
+Shorts (A), 45-60 s:
+1. Claude: topic list once a month; script 110-140 Thai words, 5-6 beats, hook in the first 2 s, sources (`SHOTS.md` like the test).
+2. ChatGPT desktop: the host's character sheet ONCE (reused for every episode), then 5-6 start pictures 9:16.
+3. Google Flow (Veo 3.1 Lite, 720p, 8 s, 10 credits a clip, frames mode, "NO speech, no text"): 5 clips = 50 credits = one
+   free account's day. NEVER the account myboxser20 in Flow.
+4. Voice: edge-tts Niwat for tests; for the paid channel move to Azure AI Speech free tier F0 (same Niwat voice, 0.5M neural
+   characters a month free, real licence; a Short is ~400 characters). edge-tts uses Edge's read-aloud service: licence unclear.
+5. Subtitles + code-made tune + `tools/story/make_film.py` (needs a 9:16 mode first: small code job) + cover picture.
+6. Owner watches and OKs, Claude fills YouTube Studio, owner OKs the publish.
+Cost: 50 Flow credits + ~6 ChatGPT pictures + 0 baht for voice, music, joining. The biggest real cost is Claude's tokens driving
+ChatGPT / Flow by computer use: make a week's clips in one batch.
+Long (B / C), 6-10 min: script 1,000-1,500 Thai words; 30-45 pictures (ChatGPT, Gemini as backup); Flow only for 5-10 key
+moments (50-100 credits = 1-2 account-days); the rest = stills moved by code (slow zoom / pan, labels, maps, diagrams). The
+narration carries the video, so it is not an "image slideshow with minimal narrative".
+
+## Risks
+- Copyright: no clips, pictures or music from others; no look-alikes of famous characters; music made by code or the YouTube
+  Audio Library; facts in our own words.
+- Made for kids: our cartoons are cute, so write for teens / adults on purpose (everyday-life topics, adult humour, adult or
+  animal cast, never "for kids" in titles). If a series is really for children it must be set "made for kids" (less money).
+- Facts: every claim checked on the web with a source before pictures are made; health topics must match health authorities
+  (YouTube medical-misinformation policy), no medical advice. A wrong fact = fix the description / re-upload.
+- Monetisation rules: thresholds rise 2027-02-01; inauthentic-content reviews; Thai ad rates are low, so this is a slow build,
+  not quick money.
+- Account: 2-Step Verification on, never share the password; uploads only after the owner's OK.
+
+## Open questions for the owner
+1. Which concept (A / B / C, or A + B as recommended)?
+2. Use the existing ปั๊กโบ้ channel or open a new one?
+3. Voice: Niwat through Azure free tier, or the owner's own voice?
+4. How many clips a week (limited by Flow's 50 free credits a day per account)?
