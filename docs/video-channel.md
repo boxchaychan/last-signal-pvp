@@ -97,7 +97,8 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   รอบต่อไปทำแบบนี้แต่เราใช้ภาษาไทย"; frames `art/incoming/story/ref/owner_coffee_short_frames.jpg`): VERTICAL 9:16 Shorts about
   30 s; ONE cosy setting that fits the topic (a café for coffee) in warm soft cinematic light; Pug-Bo is the only character and
   ACTS the topic out in close-ups (sleepy, wide awake, explaining, dizzy); the science appears as glowing hologram graphics next to
-  him (a brain, a molecule, a label); props carry the yellow paw logo. Make it in Thai (labels, narration, subtitles). Not checked
+  him (a brain, a molecule, a label); props carry the yellow paw logo. PERSONALITY (owner "คาแรคเตอร์ตลกกวน"): Pug-Bo is funny and cheeky: big
+  exaggerated faces, playful teasing lines and small jokes in the narration, a cheeky ending. Make it in Thai (labels, narration, subtitles). Not checked
   yet: whether the pug talks with lip movement in that Short (the frames were looked at muted): ask the owner before the next one.
   `make_film.py` still needs its 9:16 mode for this.
 - COVER STYLE (owner 2026-11-30 "รอบหน้าเห็นตัวหนังดูปกไว้เป็นตัวอย่าง แต่ภาษาไทยนะ"): copy the look of
