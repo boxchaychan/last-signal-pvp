@@ -122,6 +122,16 @@ narration carries the video, so it is not an "image slideshow with minimal narra
 - EP.1 "ทำไมสีผิวคนเราไม่เหมือนกัน? | รู้ไว้ใกล้ตัว กับ ปั๊กโบ้ EP.1": public 2026-11-30, https://youtu.be/j8hhirCithk,
   playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้". Files `art/incoming/story/skin2/`.
 
+## Everything runs in Chrome now (2026-11-30 night)
+- Chrome profile "Default" ("Person 1") is the one Claude in Chrome controls. It holds ChatGPT (signed in, same account as the
+  desktop app), Google accounts myboxser20 (never in Flow), boxchaychan100, myboxser19, myboxser18, myboxser17 (Flow 50 credits a
+  day each) and char2555 (YouTube Studio opens the ปั๊กโบ้ channel). Other Chrome profiles exist (Profile 1 char2555, Profile 2
+  boxchaychan100, Profile 3 myboxser19, made by mistake): Claude cannot see them. When the owner adds an account, Chrome asks
+  "Switch to existing Chrome profile?": press Cancel. Open pages in the right profile with
+  `Start-Process chrome.exe -ArgumentList '--profile-directory="Default"','<url>'`.
+- So pictures (chatgpt.com), clips (Flow), the cover and the upload (Studio, `file_upload` on its file inputs) all run in background
+  tabs: the owner can play games or be at work. The ChatGPT DESKTOP app needs mouse control and is blocked while a Riot game runs.
+
 ## How uploading works (owner 2026-11-30: "ทำเองดิ ต่อไปฉันไปทำงานใครจะทำ", "ต่อไปไม่มีใครกดอนุญาตให้นะ")
 - The ปั๊กโบ้ channel is on the Google account char2555, signed in to the BUILT-IN browser pane only. The owner's Chrome has
   myboxser20 (channel "bsjshhd shhdhdh") and boxchaychan100 (channel "มือเป้า"): wrong channels for this series.
