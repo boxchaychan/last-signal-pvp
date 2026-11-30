@@ -4,6 +4,7 @@
 // painted from the painted textures / props of art/action, the owner's own 26 chibi pictures moved by code (breathing, wind-up,
 // lunge, pop) and the painted cute monsters of art/horde/mobs. Art list: art/luckypx/pack2d.json (tools/art/luckypx_pack2d.py).
 'use strict';
+const FX_SHEET = new URLSearchParams(location.search).get('fx') === 'sheet';
 let P2D = null;
 async function boot2d(pack) {
   P2D = await (await fetch('art/luckypx/pack2d.json?v=' + (window.LPX_V || 1))).json();
@@ -13,7 +14,7 @@ async function boot2d(pack) {
   for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; const job = () => loadSafe(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); }); if (mapMobs.has(k)) jobs.push(job()); else LATE.push(job); }   // the chosen map's monsters first, the rest later
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadSafe('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadSafe('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
-  for (const k in (P2D.fx || {})) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // heavy: after the title; drawFx uses the pixel effect until both are in
+  if (FX_SHEET) for (const k in (P2D.fx || {})) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // ?fx=sheet = old cut sheets; default = crisp cel-shaded fx2d.js (saves 29 MB)
   for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg(artV('art/luckypx/2d/' + n + '.png')).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadSafe('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
@@ -302,6 +303,8 @@ if (LOOK2D) {
   }
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
   drawFx = function (f) {
+    if (f.t < 0) return;
+    if (!FX_SHEET && window.LPXFX2D && (f.sk || f.fx) && LPXFX2D.draw(lg, f, VT)) return;
     if (f.sk && P2D.fxswap && P2D.fxswap[f.sk] && IMG['fx2_' + P2D.fxswap[f.sk]]) { f.col0 = f.col0 || FXCOL[f.sk]; f.sk = P2D.fxswap[f.sk]; }
     if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);
     if (f.sk && f.sk.startsWith('ult_')) f.sk = null;   // no 2D ultimate art yet: the pixel one                 // cartoon skill effect (Google Flow)
@@ -609,14 +612,22 @@ if (LOOK2D) {
   }
   ambient = function () {
     const r = rnd(3), snow = MAP.id === 'snow';
-    if (snow) for (let i = 0; i < 70; i++) { const sp = 10 + r() * 16, ph = r() * 6.3, x = ((r() * W + Math.sin(VT * 0.9 + ph) * 8 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5, y = (r() * H + VT * sp) % H; disc(lg, x, y, i % 4 === 0 ? 1.4 : 0.8, 'rgba(255,255,255,.95)'); }
-    else for (let i = 0; i < 16; i++) { const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.6 + Math.sin(VT * 1.3 + i) * 6) % H); if (i % 3 === 0) { if (((VT * 2 + i) | 0) % 3) disc(lg, x, y, 1, 'rgba(255,250,170,.9)'); } else { lg.save(); lg.translate(x, y); lg.rotate(VT * 2 + i); ell(lg, 0, 0, 1.8, 0.9, i % 2 ? '#ffc0d8' : '#ffe6f0'); lg.restore(); } }
+    if (snow) for (let i = 0; i < 70; i++) { const sp = 10 + r() * 16, ph = r() * 6.3, x = ((r() * W + Math.sin(VT * 0.9 + ph) * 8 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5, y = (r() * H + VT * sp) % H; disc(lg, x, y, i % 4 === 0 ? 1.5 : 0.85, 'rgba(255,255,255,.95)'); }
+    else for (let i = 0; i < 22; i++) { const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.6 + Math.sin(VT * 1.3 + i) * 6) % H); if (i % 3 === 0) { if (((VT * 2 + i) | 0) % 3) disc(lg, x, y, 1.2, 'rgba(255,250,170,.92)'); } else { lg.save(); lg.translate(x, y); lg.rotate(VT * 2 + i); ell(lg, 0, 0, 2.3, 1.1, i % 2 ? '#ff9ec4' : '#ffe6f0'); lg.restore(); } }
     for (const B of G.boards) {
-      const { x0, y0, bw, bh } = B; lg.save(); lg.globalCompositeOperation = 'lighter';
-      [[x0 + 7, y0 + 16], [x0 + bw - 7, y0 + 16], [x0 + 7, y0 + bh - 2], [x0 + bw - 7, y0 + bh - 2]].forEach(([lx, ly], j) => {
-        const f = 0.75 + 0.25 * Math.sin(VT * 7.3 + j * 1.9) * Math.sin(VT * 3.1 + j), gy2 = ly - 13, gr2 = lg.createRadialGradient(lx, gy2, 1, lx, gy2, 18 + 3 * f);
-        gr2.addColorStop(0, 'rgba(255,214,120,' + (0.55 * f).toFixed(3) + ')'); gr2.addColorStop(0.35, 'rgba(255,160,60,' + (0.18 * f).toFixed(3) + ')'); gr2.addColorStop(1, 'rgba(255,140,40,0)');
+      const { x0, y0, bw, bh, gx, gy, gw, gh } = B; lg.save(); lg.globalCompositeOperation = 'lighter';
+      const pts = USE3D ? [[x0 + 6, y0 + 2], [x0 + bw - 6, y0 + 2], [x0 + 6, y0 + bh - 11], [x0 + bw - 6, y0 + bh - 11]] : [[x0 + 7, y0 + 3], [x0 + bw - 7, y0 + 3], [x0 + 7, y0 + bh - 15], [x0 + bw - 7, y0 + bh - 15]];
+      pts.forEach(([lx, gy2], j) => {
+        const f = 0.75 + 0.25 * Math.sin(VT * 7.3 + j * 1.9) * Math.sin(VT * 3.1 + j), gr2 = lg.createRadialGradient(lx, gy2, 1, lx, gy2, 20 + 3 * f);
+        gr2.addColorStop(0, 'rgba(255,220,130,' + (0.58 * f).toFixed(3) + ')'); gr2.addColorStop(0.35, 'rgba(255,165,60,' + (0.20 * f).toFixed(3) + ')'); gr2.addColorStop(1, 'rgba(255,140,40,0)');
         lg.fillStyle = gr2; lg.beginPath(); lg.arc(lx, gy2, 22, 0, TAU); lg.fill(); });
+      if (USE3D) {
+        // Subtle 60fps shimmer on the 4 corner obelisk crystals
+        [[gx - 3.5, gy - 10], [gx + gw + 3.5, gy - 10], [gx - 3.5, gy + gh - 3], [gx + gw + 3.5, gy + gh - 3]].forEach(([ox, oy], j) => {
+          const p = 0.5 + 0.5 * Math.sin(VT * 4 + j * 1.6);
+          disc(lg, ox, oy + Math.sin(VT * 3 + j) * 0.6, 4.5 * p + 1.5, snow ? 'rgba(130,235,255,.38)' : 'rgba(255,230,110,.38)');
+        });
+      }
       lg.restore();
     }
     const rb = riverBand();
