@@ -18,9 +18,14 @@ def speech_end(p):   # time the last word ends (start of the trailing silence), 
     err = subprocess.run(['ffmpeg', '-i', p, '-af', 'silencedetect=n=-40dB:d=0.15', '-f', 'null', '-'], capture_output=True, text=True).stderr
     st = [float(x) for x in re.findall(r'silence_start: ([0-9.]+)', err)]; ln = dur(p)
     return st[-1] if st and st[-1] > ln - 1.5 else ln
+# --clip-audio (owner 2026-11-30 "ใช้เสียง Flow"): keep each Flow clip's own sound (Pug-Bo speaks the Thai line himself, lips in
+# sync) instead of the narration files; a shot is cut 0.45 s after the clip's speech ends (or runs the whole clip).
+CLIPAUDIO = '--clip-audio' in sys.argv[2:]
 voice, shots = [], []
 for i in range(1, N + 1):
-    v = os.path.join(D, 'voice', 'line%d.mp3' % i)
+    v, c = os.path.join(D, 'voice', 'line%d.mp3' % i), os.path.join(D, 'clip%d.mp4' % i)
+    if CLIPAUDIO and os.path.exists(c):
+        shots.append(min(dur(c), max(3.0, speech_end(c) + TAIL))); voice.append(None); continue
     talk = speech_end(v) if os.path.exists(v) else 4.0
     shots.append(min(MAXSHOT, max(3.0, LEAD + talk + TAIL))); voice.append((v, talk) if os.path.exists(v) else None)
 starts = [sum(shots[:k]) for k in range(N)]; TOTAL = sum(shots)
@@ -28,11 +33,14 @@ parts, stills = [], []
 for i in range(1, N + 1):
     clip, pic, out, S = os.path.join(D, 'clip%d.mp4' % i), os.path.join(D, PIC % i), os.path.join(tmp, 'p%d.mp4' % i), shots[i - 1]
     if os.path.exists(clip):
-        run(['-i', clip, '-t', str(S), '-vf', 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,tpad=stop_mode=clone:stop_duration=%g' % (W, H, W, H, FPS, S), '-t', str(S), '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out])
+        aud = ['-af', 'aresample=44100,apad', '-c:a', 'aac', '-ac', '2', '-b:a', '192k'] if CLIPAUDIO else ['-an']
+        run(['-i', clip, '-t', str(S), '-vf', 'scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,tpad=stop_mode=clone:stop_duration=%g' % (W, H, W, H, FPS, S), '-t', str(S)] + aud + ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out])
         print('shot', i, 'video clip %.2f s' % S)
     else:   # still picture, slow push-in so it is not frozen
         frames = int(S * FPS); stills.append(i)
-        run(['-loop', '1', '-i', pic, '-vf', "scale=%d:%d,zoompan=z='1+0.08*on/%d':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=%d:s=%dx%d:fps=%d" % (W * 2, H * 2, frames, frames, W, H, FPS), '-frames:v', str(frames), '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out])
+        sil = ['-f', 'lavfi', '-t', str(S), '-i', 'anullsrc=r=44100:cl=stereo'] if CLIPAUDIO else []
+        aud = ['-map', '0:v', '-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-shortest'] if CLIPAUDIO else ['-an']
+        run(['-loop', '1', '-i', pic] + sil + ['-vf', "scale=%d:%d,zoompan=z='1+0.08*on/%d':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=%d:s=%dx%d:fps=%d" % (W * 2, H * 2, frames, frames, W, H, FPS), '-frames:v', str(frames)] + aud + ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out])
         print('shot', i, 'STILL picture (no clip yet) %.2f s' % S)
     parts.append(out)
 lst = os.path.join(tmp, 'list.txt'); open(lst, 'w').write(''.join("file '%s'\n" % os.path.abspath(p).replace('\\', '/') for p in parts))
@@ -49,10 +57,11 @@ for i, line in enumerate(LINES):
 open(os.path.join(tmp, 'subs.ass'), 'w', encoding='utf-8').write('\n'.join(ass) + '\n')
 # sound: narration lines at their shot starts + the tune under them
 ins, flt, k = [], [], 0
+if CLIPAUDIO: flt.append('[0:a]aresample=44100,volume=1.0[v0]'); k = 1   # the clips' own voices, already in place
 for i, vt in enumerate(voice):
     if not vt: continue
     s0 = int((starts[i] + LEAD) * 1000); ins += ['-i', vt[0]]; flt.append('[%d:a]aresample=44100,adelay=%d|%d,volume=1.6[v%d]' % (k + 1, s0, s0, k)); k += 1
-music = os.path.join(D, 'voice', 'music.wav'); mi = k + 1; hasm = os.path.exists(music)
+music = os.path.join(D, 'voice', 'music.wav'); mi = len(ins) // 2 + 1; hasm = os.path.exists(music)
 if hasm: ins += ['-i', music]; flt.append('[%d:a]aresample=44100,volume=0.16,afade=t=out:st=%g:d=1[m]' % (mi, max(0, TOTAL - 1)))
 names = ''.join('[v%d]' % j for j in range(k)) + ('[m]' if hasm else '')
 flt.append('%samix=inputs=%d:normalize=0:duration=longest,atrim=0:%g[a]' % (names, k + (1 if hasm else 0), TOTAL))
