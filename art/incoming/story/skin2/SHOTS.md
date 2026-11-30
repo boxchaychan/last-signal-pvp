@@ -39,6 +39,11 @@ Save as `clip1.mp4` ... `clip5.mp4`, then `python tools/story/make_film.py art/i
 Voice made with `python -m edge_tts --voice th-TH-NiwatNeural --text "<line>" --write-media voice/lineN.mp3` (edge-tts installed
 with `pip install --target <scratch>`; a line sometimes comes back empty (0.12 s): run it again).
 
-## Status 2026-11-30 night
-Pictures + voice + joiner done; Flow clips NOT made: the only Google account signed in to the browser pane (char2555) has 0 Flow
-credits until 19:47 (daily refill); the other accounts are signed out of the pane (the owner has to sign in again).
+## Status 2026-11-30 night: FILM DONE (`film.mp4`, 36.5 s, local only, git-ignored), NOT uploaded
+- All 5 Flow clips made in the owner's own Chrome through Claude in Chrome (installed + signed in that night), account
+  boxchaychan100 (50 free credits a day, refill 12:36); the built-in browser pane had lost every Google account but char2555.
+- Clip 4 failed once ("สร้างเสียงไม่สำเร็จ" = Flow's audio failed, credits refunded); the retry with "Sound: only soft ocean
+  waves." worked. Clip 4 shows the laugh well, the tan line only faintly.
+- Upload trick in Flow (no file picker): override `HTMLInputElement.prototype.click` in the page to catch the file input, click
+  "อัปโหลดสื่อ" by script, then `file_upload` on the caught input. Download: right-click the video card -> ดาวน์โหลด -> 720p
+  (lands in ~/Downloads with a descriptive name).
