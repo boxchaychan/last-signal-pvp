@@ -25,6 +25,7 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7), look = proces
     const dims = await pg.evaluate(() => ({ N: LPX.N, W: LPX.W, H: LPX.H, L: LPX.LY() }));
     log.push(`screen ${dims.W} x ${dims.H} art px, ${dims.N} device px each; cells ${dims.L.cw} x ${dims.L.ch}`);
     await shot('01_title');
+    const tl = Date.now(); await pg.waitForFunction(() => LPX.late === 0, null, { timeout: 60000 }); log.push('background effect pictures all in ' + (Date.now() - tl) + ' ms after the title');
     await click('play', 400); let s = await S(); ok(s.scr === 'game' && s.mode === 'play', 'title -> game (' + s.scr + ')');
     for (let i = 0; i < 5; i++) await click('summon', 90);
     s = await S(); ok(s.pop === 5, 'five summon taps -> ' + s.pop + ' units, coins left ' + s.coins); await pg.waitForTimeout(500); await shot('02_summoned');

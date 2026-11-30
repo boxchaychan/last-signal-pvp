@@ -14,24 +14,54 @@ const FONT = 'Kanit, "Leelawadee UI", Tahoma, sans-serif';
 
 // ---------- loading ----------
 function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img ' + src)); i.src = src; }); }
+// 2026-11-30 owner "เกมส์เปิดไม่ได้": the page used to wait for ~48 MB (every skill effect) on a black screen, and raising LPX_V
+// threw away every picture the phone had kept. Now: a loading bar at once; a picture that fails is tried again and then left
+// blank (the game opens anyway); pictures carry LPX_ART (raise it ONLY when art files change, LPX_V is for code); the heavy
+// skill-effect sheets load after the title is up (LATE), the game shows the small pixel effects until they are in.
+const LOADP = { n: 0, d: 0 }, LATE = []; let LATE_LEFT = 0;
+const artV = src => src + (src.includes('?') ? '&' : '?') + 'v=' + (window.LPX_ART || window.LPX_V || 1);
+function loadSafe(src, tries = 2) {
+  LOADP.n++;
+  return new Promise(ok => {
+    const go = left => loadImg(left < tries ? src + (src.includes('?') ? '&' : '?') + 'r=' + left : src).then(i => { LOADP.d++; ok(i); },
+      () => { if (left > 0) setTimeout(() => go(left - 1), 500); else { console.warn('missing picture ' + src); LOADP.d++; ok(mkCanvas(1, 1)); } });
+    go(tries);
+  });
+}
+function lateLoad() { // background loads, 4 at a time, after the title is up
+  let busy = 0; LATE_LEFT = LATE.length; const next = () => { while (busy < 4 && LATE.length) { const j = LATE.shift(); busy++; Promise.resolve().then(j).catch(() => { }).then(() => { busy--; LATE_LEFT--; next(); }); } };
+  next();
+}
+function drawLoading() { // the first thing on screen while the pictures come in
+  if (UI.scr !== 'load') return;
+  const s = cv.width / W, w = cv.width, h = cv.height, k = LOADP.n ? LOADP.d / LOADP.n : 0, cx = w / 2, cy = h * 0.46, bw = Math.min(w * 0.72, 300 * s), bh = 14 * s;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, w, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.font = '800 ' + Math.round(30 * s) + 'px ' + FONT; g.lineWidth = 6 * s; g.strokeStyle = '#4a1606'; g.strokeText('ศึกสัตว์นำโชค', cx, cy - 46 * s); g.fillStyle = '#ffd84a'; g.fillText('ศึกสัตว์นำโชค', cx, cy - 46 * s);
+  g.fillStyle = '#07080f'; g.fillRect(cx - bw / 2 - 3 * s, cy - bh / 2 - 3 * s, bw + 6 * s, bh + 6 * s); g.fillStyle = '#d9a640'; g.fillRect(cx - bw / 2 - 1.5 * s, cy - bh / 2 - 1.5 * s, bw + 3 * s, bh + 3 * s);
+  g.fillStyle = '#1d2234'; g.fillRect(cx - bw / 2, cy - bh / 2, bw, bh); g.fillStyle = '#45c766'; g.fillRect(cx - bw / 2, cy - bh / 2, bw * k, bh); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(cx - bw / 2, cy - bh / 2, bw * k, bh * 0.35);
+  g.font = '600 ' + Math.round(13 * s) + 'px ' + FONT; g.fillStyle = '#c9d2ff'; g.fillText('กำลังโหลด ' + Math.round(k * 100) + '%', cx, cy + 26 * s);
+  requestAnimationFrame(drawLoading);
+}
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function tint(img, col, mode = 'source-in') { const c = mkCanvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = mode; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }
 async function boot() {
-  resize();
+  resize(); requestAnimationFrame(drawLoading);
   const pack = await (await fetch('art/luckypx/pack.json?v=' + (window.LPX_V || 1))).json();
   initData(pack);
   const jobs = [];
   if (LOOK2D) jobs.push(boot2d(pack));
-  if (!LOOK2D) for (const k in pack.units) jobs.push(loadImg('art/luckypx/u_' + k + '.png').then(i => { IMG['u_' + k] = i; IMG['uw_' + k] = tint(i, '#ffffff'); IMG['ud_' + k] = tint(i, 'rgba(20,24,60,.55)', 'source-atop'); IMG['ug_' + k] = tint(i, 'rgba(150,215,255,.45)', 'source-atop'); }));
-  if (!LOOK2D) for (const k in pack.mobs) jobs.push(loadImg('art/luckypx/m_' + k + '.png').then(i => { IMG['m_' + k] = i; IMG['mw_' + k] = tint(i, '#ffffff'); IMG['mi_' + k] = tint(i, 'rgba(120,210,255,.62)', 'source-atop'); }));
+  if (!LOOK2D) for (const k in pack.units) jobs.push(loadSafe('art/luckypx/u_' + k + '.png').then(i => { IMG['u_' + k] = i; IMG['uw_' + k] = tint(i, '#ffffff'); IMG['ud_' + k] = tint(i, 'rgba(20,24,60,.55)', 'source-atop'); IMG['ug_' + k] = tint(i, 'rgba(150,215,255,.45)', 'source-atop'); }));
+  if (!LOOK2D) for (const k in pack.mobs) jobs.push(loadSafe('art/luckypx/m_' + k + '.png').then(i => { IMG['m_' + k] = i; IMG['mw_' + k] = tint(i, '#ffffff'); IMG['mi_' + k] = tint(i, 'rgba(120,210,255,.62)', 'source-atop'); }));
   const seen = {};
-  for (const k in pack.fx) { const f = pack.fx[k]; if (!seen[f.img]) { seen[f.img] = 1; jobs.push(loadImg(f.img).then(i => { IMG[f.img] = i; })); } }
+  for (const k in pack.fx) { const f = pack.fx[k]; if (!seen[f.img]) { seen[f.img] = 1; jobs.push(loadSafe(f.img).then(i => { IMG[f.img] = i; })); } }
   const fonts = document.fonts ? Promise.all([document.fonts.load('800 20px Kanit', 'ศึกA1'), document.fonts.load('600 20px Kanit', 'ศึกA1')]).catch(() => {}) : Promise.resolve();
   await Promise.all(jobs.concat([fonts]));
   resize(true);
   toTitle();
   if (Q.get('play') === '1') startGame();
   requestAnimationFrame(frame);
+  lateLoad();
 }
 
 // ---------- screen ----------
@@ -989,4 +1019,5 @@ window.LPX = {
   wave(w) { G.wave = w - 1; G.waveT = 0.01; if (G.phase === 'prep') G.phase = 'wave'; },
   summary() { const A = G.boards[0]; return { map: MAP.id, mode: G.mode, scr: UI.scr, wave: G.wave, phase: G.phase, count: count(A), coins: A.coins, stones: A.stones, pop: pop(A), cells: A.cells.map(c => c.k ? c.k + 'x' + c.us.length : ''), result: G.result, mons: A.mons.length, partner: count(G.boards[1]), boss: A.boss ? { k: A.boss.k, hp: Math.round(A.boss.hp), mhp: A.boss.mhp, dead: A.boss.dead } : null }; },
   sim: simRun,
+  get late() { return LATE_LEFT; },   // background pictures not in yet (0 = all in)
 };

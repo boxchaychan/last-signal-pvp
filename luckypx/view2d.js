@@ -8,13 +8,14 @@ let P2D = null;
 async function boot2d(pack) {
   P2D = await (await fetch('art/luckypx/pack2d.json?v=' + (window.LPX_V || 1))).json();
   const jobs = [];
-  for (const k in P2D.units) jobs.push(loadImg('art/luckypx/2d/u_' + k + '.png').then(i => { IMG['u2_' + k] = i; IMG['uw2_' + k] = tint(i, '#ffffff'); IMG['ud2_' + k] = tint(i, 'rgba(20,24,60,.5)', 'source-atop'); IMG['ug2_' + k] = tint(i, 'rgba(140,210,255,.5)', 'source-atop'); }));
-  for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; jobs.push(loadImg(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); })); }
-  for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadImg('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
-  for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadImg('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
-  for (const k in (P2D.fx || {})) { jobs.push(loadImg(P2D.fx[k].img + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fx2_' + k] = i; })); if (P2D.fx[k].add) jobs.push(loadImg(P2D.fx[k].add + '?v=' + (window.LPX_V || 1)).then(i => { IMG['fxa_' + k] = i; })); }
-  for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg('art/luckypx/2d/' + n + '.png?v=' + (window.LPX_V || 1)).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
-  for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadImg('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
+  for (const k in P2D.units) jobs.push(loadSafe('art/luckypx/2d/u_' + k + '.png').then(i => { IMG['u2_' + k] = i; IMG['uw2_' + k] = tint(i, '#ffffff'); IMG['ud2_' + k] = tint(i, 'rgba(20,24,60,.5)', 'source-atop'); IMG['ug2_' + k] = tint(i, 'rgba(140,210,255,.5)', 'source-atop'); }));
+  const mapMobs = new Set(); { const d = (MAPS[UI.map] || MAPS[0]).d2 || {}; for (const z of d.zones || []) for (const k of z) mapMobs.add(k); for (const o of [d.elites, d.bosses]) for (const w in o || {}) mapMobs.add(o[w].k || o[w]); }
+  for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; const job = () => loadSafe(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); }); if (mapMobs.has(k)) jobs.push(job()); else LATE.push(job); }   // the chosen map's monsters first, the rest later
+  for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadSafe('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
+  for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadSafe('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
+  for (const k in (P2D.fx || {})) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // heavy: after the title; drawFx uses the pixel effect until both are in
+  for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg(artV('art/luckypx/2d/' + n + '.png')).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
+  for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadSafe('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
   // snow versions of the textures for map 2 (recoloured by brightness, free)
   IMG['tx_snow'] = recolor(IMG.tx_sand, [204, 220, 244], [255, 255, 255], 1.4);
@@ -381,14 +382,14 @@ if (LOOK2D) {
   const ATK = {};
   function atkSheet(k) {
     const A = P2D.units[k].atk; if (!A) return null;
-    if (ATK[k] === undefined) { ATK[k] = null; loadImg(A.img + '?v=' + (window.LPX_V || 1)).then(i => { ATK[k] = i; }).catch(() => { }); }
+    if (ATK[k] === undefined) { ATK[k] = null; loadImg(artV(A.img)).then(i => { ATK[k] = i; }).catch(() => { }); }
     return ATK[k] ? A : null;
   }
   // drawn SKILL moves (GPT sheets, owner 2026-11-29 "อยากให้มีสกิลออกจากตัวละคร"): loaded the first time, 16 frames over SKA s
   const SKS = {};
   function sklSheet(k) {
     const A = P2D.units[k] && P2D.units[k].skl; if (!A) return null;
-    if (SKS[k] === undefined) { SKS[k] = null; loadImg(A.img + '?v=' + (window.LPX_V || 1)).then(i => { SKS[k] = i; }).catch(() => { }); }
+    if (SKS[k] === undefined) { SKS[k] = null; loadImg(artV(A.img)).then(i => { SKS[k] = i; }).catch(() => { }); }
     return SKS[k] ? A : null;
   }
   function drawSkill(A, u, x, y, flip) {
