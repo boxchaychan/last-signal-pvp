@@ -17,3 +17,6 @@ new account asks "สิทธิ์ในการใช้รูปภาพ�
 - clip1_thaivoice.mp4: TEST, Veo says the Thai line itself (its own voice and lip sync) for the owner to compare
 - clip2 snoring + party brain "REM", clip3 dream chase + body locked + ghost, clip4 wink, talks, flops asleep
 Join: `python tools/story/make_film.py art/incoming/story/ep2_dream --vertical`.
+
+PUBLISHED 2026-11-30 22:45 (owner "อัปโหลด"): https://youtube.com/shorts/nqYyCAGV7RQ, public, playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้",
+cover `cover.jpg`, category Education, not made for kids, AI question No, Thai tags.

@@ -121,6 +121,10 @@ narration carries the video, so it is not an "image slideshow with minimal narra
 ## Upload log
 - EP.1 "ทำไมสีผิวคนเราไม่เหมือนกัน? | รู้ไว้ใกล้ตัว กับ ปั๊กโบ้ EP.1": public 2026-11-30, https://youtu.be/j8hhirCithk,
   playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้". Files `art/incoming/story/skin2/`.
+- EP.2 "ทำไมเราถึงฝัน? แล้วผีอำมีจริงไหม? | รู้ไว้ใกล้ตัว กับ ปั๊กโบ้ EP.2": public Short 2026-11-30, 0:28,
+  https://youtube.com/shorts/nqYyCAGV7RQ, same playlist, sticker cover. Files `art/incoming/story/ep2_dream/`. Uploaded fully
+  by Claude in Chrome (char2555 in the Default profile): `file_upload` takes at most ~10 MB per call, so the film is
+  re-encoded to `film_upload.mp4` (crf 23, maxrate 2.6 Mbit/s, 7 MB for 27 s) before upload.
 
 ## Everything runs in Chrome now (2026-11-30 night)
 - Chrome profile "Default" ("Person 1") is the one Claude in Chrome controls. It holds ChatGPT (signed in, same account as the
