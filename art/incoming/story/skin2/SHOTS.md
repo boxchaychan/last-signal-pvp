@@ -39,7 +39,7 @@ Save as `clip1.mp4` ... `clip5.mp4`, then `python tools/story/make_film.py art/i
 Voice made with `python -m edge_tts --voice th-TH-NiwatNeural --text "<line>" --write-media voice/lineN.mp3` (edge-tts installed
 with `pip install --target <scratch>`; a line sometimes comes back empty (0.12 s): run it again).
 
-## Status 2026-11-30 night: FILM DONE (`film.mp4`, 36.5 s, local only, git-ignored), NOT uploaded
+## Status 2026-11-30 night: FILM DONE, OWNER APPROVED ("ผ่าน") (`film.mp4`, 36.5 s, local only, git-ignored), NOT uploaded
 - All 5 Flow clips made in the owner's own Chrome through Claude in Chrome (installed + signed in that night), account
   boxchaychan100 (50 free credits a day, refill 12:36); the built-in browser pane had lost every Google account but char2555.
 - Clip 4 failed once ("สร้างเสียงไม่สำเร็จ" = Flow's audio failed, credits refunded); the retry with "Sound: only soft ocean

@@ -90,6 +90,9 @@ narration carries the video, so it is not an "image slideshow with minimal narra
 - Normal videos are 16:9 ("คลิปปกติ").
 - NO dead air: narration runs the whole time (`tools/story/make_film.py` cuts each shot 0.45 s after the speech ends).
 - NO still pictures and nobody standing silent: every shot is a Flow clip with real action.
+- First film that PASSED (owner "ผ่าน", 2026-11-30): `art/incoming/story/skin2/` = the recipe to copy: pug sheet once, 5 start
+  pictures in one ChatGPT chat, ~7 s narration per shot, 5 Flow clips with real action (50 credits), `make_film.py`. Flow runs
+  best in the owner's own Chrome through Claude in Chrome (the built-in pane loses Google sign-ins).
 - Soft natural colours: ChatGPT's pictures come out glaring; ask for soft natural colours + gentle cinematic light and soften in code.
 
 ## Open questions for the owner
