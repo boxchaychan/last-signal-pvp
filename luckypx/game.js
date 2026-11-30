@@ -53,12 +53,13 @@ function pathPos(B, d) {
 function mkBoard(me) {
   return { me, bot: !me, cells: Array.from({ length: 18 }, () => ({ k: null, us: [] })), mons: [], shots: [], fx: [], pools: [], warns: [], clones: [], nums: [], parts: [],
     coins: ECO.startCoins, stones: ECO.startStones, sumN: 0, enh: [0, 0, 0, 0, 0], limitBonus: 0, shields: 0, relief: [], shellT: 0, kills: 0, dmgBy: {},
-    down: false, spawnLeft: 0, spawnCD: 0, spawnInt: 0.5, eliteQ: null, boss: null, botT: 0, made: { mythic: 0, legend: 0 } };
+    down: false, spawnLeft: 0, spawnCD: 0, spawnInt: 0.5, eliteQ: null, boss: null, botT: 0, made: { mythic: 0, legend: 0 },
+    bn: { dm: 0, as: 0, crit: 0, mana: 0, luck: 0, int: 0, intMax: 0, stw: 0, stAcc: 0, myth: 0, ultSp: 0 }, boons: [] };
 }
 function newGame(opt = {}) {
   SEED = opt.seed != null ? opt.seed : (Date.now() & 0xffffff); MAP = MAPS[opt.map | 0] || MAPS[0]; if (typeof LOOK2D !== 'undefined' && LOOK2D && MAP.d2) MAP = Object.assign({}, MAP, MAP.d2); MAP.idx = MAPS.findIndex(m => m.id === MAP.id);
-  Object.assign(G, { mode: 'play', t: 0, wave: 0, waveT: PREP_T, waveDur: PREP_T, phase: 'prep', ev: [], q: [], result: null, uid: 1, auto: !!opt.auto, cut: null, flash: 0,
-    stats: { summons: 0, merges: 0, mythics: 0, ults: 0, bossKills: 0 } });
+  Object.assign(G, { mode: 'play', t: 0, wave: 0, waveT: PREP_T, waveDur: PREP_T, phase: 'prep', ev: [], q: [], result: null, uid: 1, auto: !!opt.auto, cut: null, flash: 0, pick: null,
+    stats: { summons: 0, merges: 0, mythics: 0, ults: 0, bossKills: 0, boons: 0 } });
   const A = mkBoard(true), B = mkBoard(false);
   G.boards = [A, B];
   const L = opt.L || layout(390, 844); G.L = L;
@@ -109,7 +110,7 @@ function rollTier(B) {
   const o = ECO.odds[B.enh[4]]; let r = R() * 100, t = 0;
   for (; t < 3; t++) { if (r < o[t]) break; r -= o[t]; }
   let fen = 0; for (const c of B.cells) if (c.k === 'fennec') fen += c.us.length;
-  if (t < 3 && R() < Math.min(0.15, fen * 0.05)) t++;
+  if (t < 3 && R() < Math.min(0.15, fen * 0.05) + B.bn.luck) t++;
   return t;
 }
 function summon(B) {
@@ -178,7 +179,11 @@ function startWave(w) {
   G.phase = s.boss ? 'boss' : 'wave'; G.waveT = G.waveDur = s.boss ? BOSS_T : WAVE_T;
   for (const B of G.boards) {
     if (B.down) continue;
-    if (w > 1) B.coins += ECO.waveBonus(w);
+    if (w > 1) { // reward cards: interest on the coins kept, the stone mine
+      if (B.bn.int > 0) { const n = Math.min(B.bn.intMax, Math.floor(B.coins * B.bn.int)); if (n > 0) { B.coins += n; ev('interest', B, { n }); } }
+      if (B.bn.stw > 0) { B.bn.stAcc += B.bn.stw; const n = Math.floor(B.bn.stAcc + 1e-6); if (n > 0) { B.bn.stAcc -= n; B.stones += n; } }
+      B.coins += ECO.waveBonus(w);
+    }
     for (const c of B.cells) for (const u of c.us) { u.frenzy = 0; if (u.k === 'turtle') B.stones += 1; }
     B.spawnLeft = s.n; B.spawnCD = 0.3; B.spawnInt = Math.min(0.6, 11 / Math.max(1, s.n));
     B.eliteQ = s.elite ? 2.5 : null; B.boss = null;
@@ -194,7 +199,7 @@ function spawnMob(B, k, hp, o = {}) {
   B.mons.push(m); return m;
 }
 function step(dt) {
-  if (G.mode !== 'play') return;
+  if (G.mode !== 'play' || G.pick) return;   // the game waits while the player picks a reward card
   G.t += dt; G.waveT -= dt; if (G.flash > 0) G.flash -= dt;
   if (G.phase === 'prep') { if (G.waveT <= 0) startWave(1); }
   else {
@@ -276,7 +281,7 @@ function bossRoar(B, m) {
 const d2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function auras(B) {
   const us = units(B);
-  for (const u of us) { u.bf.as = (u.haste > 0 ? 1.15 : 1) * (1 + 0.05 * u.frenzy); u.bf.dm = 1; u.bf.crit = 0; u.bf.mana = 1; }
+  for (const u of us) { u.bf.as = (u.haste > 0 ? 1.15 : 1) * (1 + 0.05 * u.frenzy) * (1 + B.bn.as); u.bf.dm = 1; u.bf.crit = 0; u.bf.mana = 1; }
   for (const a of us) {
     if (a.k === 'fennec') for (const u of us) if (d2(a, u) < a.d.rg * a.d.rg) { u.bf.as *= 1.2; u.bf.crit += 0.1; }
     if (a.k === 'bear') for (const u of us) if (u !== a && d2(a, u) < a.d.rg * a.d.rg) u.bf.mana *= 1.1;
@@ -298,7 +303,8 @@ function strongest(B, u, rg) { let best = null; for (const m of inRange(B, u, rg
 function densest(list) { let best = null, bn = -1; for (const m of list) { let n = 0; for (const o of list) if (d2(m, o) < 36 * 36) n++; if (n > bn) { bn = n; best = m; } } return best; }
 function near(B, x, y, r) { const out = []; for (const m of B.mons) if (!m.dead && (m.x - x) ** 2 + (m.y - y) ** 2 <= r * r) out.push(m); return out; }
 
-function unitDmg(B, u) { return BASE_DMG[u.tier] * u.d.dm * enhMul(B, u.tier) * u.bf.dm * (u.ghost ? u.gm : 1); }
+const boonMul = (B, t) => (1 + B.bn.dm) * (t === 4 ? 1 + B.bn.myth : 1);   // reward cards: whole army / mythics
+function unitDmg(B, u) { return BASE_DMG[u.tier] * u.d.dm * enhMul(B, u.tier) * boonMul(B, u.tier) * u.bf.dm * (u.ghost ? u.gm : 1); }
 function unitStep(B, u, dt) {
   if (u.sp > 0) u.sp -= dt;
   if (u.castT > 0) u.castT -= dt;
@@ -328,7 +334,7 @@ function hitFrac(k) {
 }
 function roll(B, u, m) {
   let d = unitDmg(B, u), crit = false;
-  let cc = 0.05 + u.bf.crit, cm = 1.8;
+  let cc = 0.05 + u.bf.crit + B.bn.crit, cm = 1.8;
   if (u.k === 'snowleopard') { cc += 0.3; cm = 2.5; }
   if (R() < cc) { d *= cm; crit = true; }
   if (u.k === 'shark' && m.hp < m.mhp * 0.5) d *= 1.5;
@@ -369,7 +375,7 @@ function doHit(B, u) {
 }
 function addMana(B, u) {
   if (u.ghost || !u.d.sk.some(s => s.t === 'M')) return;
-  u.mana += 10 * u.bf.mana;
+  u.mana += 10 * u.bf.mana * (1 + B.bn.mana);
   if (u.mana >= 100) { u.mana = 0; if (u.tier >= 2) startSkill(B, u); else castM(B, u); }
 }
 // owner 2026-11-29 "อยากให้เห็นมันออกจากตัวละคร": epic and up charge on the character first; skills aimed at a monster fly out of
@@ -438,7 +444,8 @@ function kill(B, m, u) {
     if (has(B, 'phoenix')) B.limitBonus += 5;
     B.fx.push({ fx: 'pvfx:explosions/firework-burst', x: m.x, y: m.y - 30, t: 0 }, { fx: 'pvfx:explosions/big-explosion', x: m.x, y: m.y + 6, t: 0 });
     ev('bossDown', B, {}); if (B.me && G.wave >= WAVES) later(B, 1.2, () => { if (G.mode === 'play') win(); });
-  } else if (m.elite) { B.stones += 2; ev('eliteDown', B, {}); B.fx.push({ fx: 'pvfx:explosions/small-explosion', x: m.x, y: m.y + 4, t: 0 }); }
+    if (G.wave < WAVES) later(B, 1.0, () => offerBoons(B, 'boss'));   // the explosion plays first, then the cards
+  } else if (m.elite) { B.stones += 2; ev('eliteDown', B, {}); B.fx.push({ fx: 'pvfx:explosions/small-explosion', x: m.x, y: m.y + 4, t: 0 }); later(B, 0.6, () => offerBoons(B, 'elite')); }
   if (m.poi > 0) { // gecko venom spreads
     const n = near(B, m.x, m.y, 50).filter(o => o !== m).slice(0, 2); for (const o of n) poison(B, o, Math.ceil(m.poi / 2), m.poiSrc);
   }
@@ -544,7 +551,7 @@ function timers(B, u, dt) {
   if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
-  if (d.ult && G.phase !== 'prep') { u.ult -= dt; if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); u.skAn = 0; later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
+  if (d.ult && G.phase !== 'prep') { u.ult -= dt * (1 + B.bn.ultSp); if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); u.skAn = 0; later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }
 }
 function powerUp(u, T) { if (T >= (u.castT || 0)) { u.castT = T; u.castD = T; } if (u.an < 0) u.vAn = 0; }   // a shorter power-up never cuts a longer one short   // visual only: the view plays the attack frames, the unit's attacks are not held up   // a skill: the character powers up (drawn by the view)
 function castM(B, u) {
@@ -628,6 +635,69 @@ function castU(B, u) {
     }
     case 'turtle': B.fx.push({ fx: 'new:turtleshield', x: B.gx + B.gw / 2, y: B.gy + B.gh / 2 + 20, t: 0, sk: 'ult_turtleshield', sks: 2.4, dur: 1.8 }); B.shellT = 10; break;
   }
+}
+
+// ---------- reward cards (pick 1 of 3 after a boss / an elite; table BOONS in data.js) ----------
+function enhRow(B) { // the enhance row of the tier the board has the most units of (mythics count x3), -1 = none can rise
+  const n = [0, 0, 0, 0]; for (const c of B.cells) if (c.k) { const t = UD[c.k].tier, r = t <= 1 ? 0 : t - 1; n[r] += c.us.length * (t >= 3 ? 3 : 1); }
+  let best = -1; for (let r = 0; r < 4; r++) if (n[r] && B.enh[r] < ENH[r].max && (best < 0 || n[r] > n[best])) best = r; return best;
+}
+function dealBoons(B, big, avoid = []) {
+  const pool = []; let tot = 0;
+  for (const id in BOONS) { const b = BOONS[id]; if (avoid.includes(id) || (b.ok && !b.ok(B, big))) continue; pool.push(id); tot += b.w; }
+  const out = [];
+  while (out.length < 3 && pool.length) {
+    let r = R() * tot, i = 0; for (; i < pool.length - 1; i++) { r -= BOONS[pool[i]].w; if (r < 0) break; }
+    const id = pool.splice(i, 1)[0], b = BOONS[id]; tot -= b.w;
+    const v = b.v(big, B), o = { id, v, big, th: b.th, val: b.val(v), d: b.d(v, B, big), ic: b.ic, st: b.st };
+    if (id === 'gift') { o.k = pick(KINDS_BY_TIER[v]); o.th = UD[o.k].th; }
+    if (id === 'enh') o.r = enhRow(B);
+    if (id === 'cheap' && v < 4) continue;
+    out.push(o);
+  }
+  return out;
+}
+function offerBoons(B, kind) {
+  if (G.mode !== 'play' || B.down) return;
+  const big = kind === 'boss', opts = dealBoons(B, big); if (!opts.length) return;
+  if (!B.me || G.auto) return takeBoon(B, opts[botBoon(B, opts)]);
+  G.pick = { B, kind, big, opts, rr: 0 }; ev('pick', B, { kind });
+}
+function chooseBoon(i) { const p = G.pick; if (!p || !p.opts[i]) return null; G.pick = null; return takeBoon(p.B, p.opts[i]); }
+function rerollBoons() { // once a pick, 1 stone: three new cards, none of the three shown
+  const p = G.pick; if (!p || p.rr || p.B.stones < 1) return false;
+  const opts = dealBoons(p.B, p.big, p.opts.map(o => o.id)); if (!opts.length) return false;
+  p.B.stones--; p.rr = 1; p.opts = opts; ev('reroll', p.B, {}); return true;
+}
+function takeBoon(B, o) {
+  const bn = B.bn, v = o.v;
+  switch (o.id) {
+    case 'dmg': bn.dm += v / 100; break;
+    case 'as': bn.as += v / 100; break;
+    case 'crit': bn.crit += v / 100; break;
+    case 'mana': bn.mana += v / 100; break;
+    case 'coins': B.coins += v; break;
+    case 'stones': B.stones += v; break;
+    case 'gift': { if (!addUnit(B, o.k)) B.stones += 2 * v; break; }   // no room after all: stones instead
+    case 'limit': B.limitBonus += v; break;
+    case 'cheap': B.sumN = Math.max(0, B.sumN - (o.big ? 40 : 20)); break;
+    case 'luck': bn.luck += v / 100; break;
+    case 'enh': { const r = o.r != null ? o.r : enhRow(B); if (r >= 0) B.enh[r] = Math.min(ENH[r].max, B.enh[r] + v); break; }
+    case 'int': bn.int += v / 100; bn.intMax += o.big ? 80 : 40; break;
+    case 'stw': bn.stw += v; break;
+    case 'myth': bn.myth += v / 100; bn.ultSp += o.big ? 0.2 : 0.1; break;
+  }
+  B.boons.push(o.id); if (B.me) G.stats.boons++;
+  ev('boon', B, { o, both: true });
+  return o;
+}
+// the bot's pick: units it can hold first, then what lifts the whole army; room when the field is filling up
+function botBoon(B, opts) {
+  const pref = ['gift', 'myth', 'dmg', 'as', 'luck', 'enh', 'stw', 'mana', 'crit', 'int', 'stones', 'coins', 'limit', 'cheap'];
+  const full = count(B) > limit(B) * 0.7;
+  let best = 0, bs = -1e9;
+  opts.forEach((o, i) => { const s = (full && o.id === 'limit' ? 100 : 0) + (o.id === 'gift' && o.v >= 3 ? 50 : 0) - pref.indexOf(o.id); if (s > bs) { bs = s; best = i; } });
+  return best;
 }
 
 // ---------- bot (partner, and our board in auto / sim) ----------

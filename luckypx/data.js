@@ -101,6 +101,33 @@ const ENH = [
   { th: 'ดวงอัญเชิญ', tiers: [], cur: 'coin', cost: l => 80 + 70 * l, max: 5 },
 ];
 
+// reward cards, pick 1 of 3 (2026-11-30, the boss-clear pick of the Lucky Defense comparison; our own cards): after a boss
+// (waves 10, 20: big = boss values) and after an elite (waves 5, 15, 25). The game waits while the player picks; the partner
+// bot and the auto player pick at once (botBoon in game.js). v(big, B) = the number on the card, st = the card's colour,
+// w = how often it is dealt, ok(B) = may be dealt now. Effects stack. They are applied by takeBoon in game.js.
+const BOONS = {
+  dmg: { th: 'พลังทั้งทัพ', ic: 'sword', st: 'red', w: 10, v: b => b ? 12 : 6, val: v => '+' + v + '%', d: () => 'ยูนิตทุกตัว แรงขึ้นถาวร' },
+  as: { th: 'กลองศึก', ic: 'bolt', st: 'gold', w: 10, v: b => b ? 10 : 5, val: v => '+' + v + '%', d: () => 'ยูนิตทุกตัว ตีเร็วขึ้นถาวร' },
+  crit: { th: 'ตาเหยี่ยว', ic: 'star', st: 'purple', w: 8, v: b => b ? 10 : 5, val: v => '+' + v + '%', d: () => 'โอกาสคริติคอล ของทุกตัว' },
+  mana: { th: 'สายธารมานา', ic: 'drop', st: 'blue', w: 8, v: b => b ? 30 : 15, val: v => '+' + v + '%', d: () => 'มานาเต็มเร็วขึ้น สกิลออกบ่อยขึ้น' },
+  coins: { th: 'ถุงทอง', ic: 'coin', st: 'gold', w: 9, v: b => Math.round((b ? 32 : 16) * (G.wave + 4) / 10) * 10, val: v => '+' + v, d: () => 'ได้เหรียญทันที' },
+  stones: { th: 'หินนำโชค', ic: 'stone', st: 'green', w: 9, v: b => b ? 6 : 3, val: v => '+' + v, d: () => 'ได้หินนำโชคทันที ไว้เสี่ยงดวง' },
+  gift: { th: 'ของขวัญ', ic: 'gift', st: 'purple', w: 7, v: b => b ? 3 : 2, val: v => TIERS[v].th, d: () => 'ได้ยูนิตตัวนี้ทันที',
+    ok: B => B.cells.some(c => !c.k) && pop(B) < ECO.popCap },
+  limit: { th: 'ปราการไม้', ic: 'shield', st: 'blue', w: 7, v: b => b ? 12 : 6, val: v => '+' + v, d: () => 'มอนบนสนามได้มากขึ้น ก่อนแพ้' },
+  cheap: { th: 'ส่วนลดอัญเชิญ', ic: 'tag', st: 'gold', w: 7, v: (b, B) => sumCost(B) - (ECO.sumBase + Math.floor(ECO.sumStep * Math.max(0, B.sumN - (b ? 40 : 20)))), val: v => '-' + v,
+    d: () => 'ค่าอัญเชิญ ถูกลงทันที', ok: (B, b) => B.sumN >= (b ? 20 : 12) },
+  luck: { th: 'ดวงดี', ic: 'dice', st: 'green', w: 7, v: b => b ? 8 : 4, val: v => '+' + v + '%', d: () => 'อัญเชิญได้ขั้นสูงขึ้น บ่อยขึ้น', ok: B => B.bn.luck < 0.2 },
+  enh: { th: 'ตำราลับ', ic: 'up', st: 'blue', w: 8, v: b => b ? 5 : 3, val: v => '+' + v + ' ระดับ', d: (v, B) => 'เสริมพลังขั้น' + ENH[enhRow(B)].th + ' ให้ฟรี',
+    ok: B => enhRow(B) >= 0 },
+  int: { th: 'ดอกเบี้ยทอง', ic: 'sack', st: 'gold', w: 6, v: b => b ? 15 : 8, val: v => v + '%', d: (v, B, b) => 'ต้นคลื่นได้เพิ่ม จากเหรียญที่เก็บไว้ (สูงสุด ' + (b ? 80 : 40) + ')',
+    ok: () => G.wave <= 22 },
+  stw: { th: 'เหมืองหิน', ic: 'stone', st: 'green', w: 6, v: b => b ? 1 : 0.5, val: v => v >= 1 ? '+1/คลื่น' : '+1/2 คลื่น', d: v => v >= 1 ? 'ได้หินนำโชค ทุกคลื่น' : 'ได้หินนำโชค ทุก 2 คลื่น',
+    ok: () => G.wave <= 22 },
+  myth: { th: 'พลังเทพ', ic: 'crown', st: 'red', w: 12, v: b => b ? 25 : 15, val: v => '+' + v + '%', d: () => 'ยูนิตขั้นเทพแรงขึ้น ท่าสุดยอดมาเร็วขึ้น',
+    ok: B => B.cells.some(c => c.k && UD[c.k].tier === 4) },
+};
+
 const WAVES = 30, WAVE_T = 20, BOSS_T = 60, PREP_T = 6, LIMIT = 100;
 // maps: map 1 = the flower meadow (normal), map 2 = the snow valley (harder: monsters +25 % life, winter / yokai monsters, own bosses)
 const MAPS = [
@@ -145,7 +172,7 @@ function waveSpec(w) {
   return {
     w, boss, elite, n, hp, spd: 30 + Math.min(10, w * 0.35), armor: Math.min(0.25, w * 0.008),
     zone: MAP.zones[Math.min(2, Math.floor((w - 1) / 10))],
-    bossHp: boss ? Math.round(hp * [0, 18, 21, 25][w / 10]) : 0,
+    bossHp: boss ? Math.round(hp * [0, 18, 22, 32][w / 10]) : 0,
     eliteHp: elite ? hp * 14 : 0,
   };
 }
