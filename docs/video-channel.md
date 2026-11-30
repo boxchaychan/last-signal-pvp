@@ -103,6 +103,8 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   on the next episode (one 10-credit clip each): (a) Flow prompt "the pug talks to the camera, mouth moving as if speaking" with
   our Niwat narration laid over (same voice every time, lips only roughly in time); (b) Flow makes the pug say the Thai line itself
   (real lip sync, but Veo's voice may change between clips and Thai quality is unknown).
+  RESULT EP.2 (owner 2026-11-30 "คลิปทดสอบพูดชัดดี"): Veo speaking the Thai line itself (`ep2_dream/clip1_thaivoice.mp4`)
+  sounds clear: way (b) is the favourite; check that the voice stays the same across clips (same voice description in every prompt).
   `make_film.py` still needs its 9:16 mode for this.
 - ONE LOOK PER VIDEO (owner 2026-11-30 about EP.1: "ปั๊กโบ้ดูไม่กลืนกับฉาก โดยเฉพาะตอนอยู่กับคน เหมือนภาพคนละชนิด"): in EP.1
   ChatGPT drew the pug with soft realistic fur but the people as smooth toy-like cartoon figures, so they looked pasted
