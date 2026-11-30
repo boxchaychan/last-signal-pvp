@@ -101,6 +101,11 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   exaggerated faces, playful teasing lines and small jokes in the narration, a cheeky ending. Make it in Thai (labels, narration, subtitles). Not checked
   yet: whether the pug talks with lip movement in that Short (the frames were looked at muted): ask the owner before the next one.
   `make_film.py` still needs its 9:16 mode for this.
+- ONE LOOK PER VIDEO (owner 2026-11-30 about EP.1: "ปั๊กโบ้ดูไม่กลืนกับฉาก โดยเฉพาะตอนอยู่กับคน เหมือนภาพคนละชนิด"): in EP.1
+  ChatGPT drew the pug with soft realistic fur but the people as smooth toy-like cartoon figures, so they looked pasted
+  together. From now on: Pug-Bo alone in the scene (like the coffee Short) whenever possible; if other characters are needed,
+  ask for them "in exactly the same rendering style, fur / skin detail and lighting as Pug-Bo" and check one test picture
+  before making the rest; the background gets the same light and depth of field as the pug.
 - COVER STYLE (owner 2026-11-30 "รอบหน้าเห็นตัวหนังดูปกไว้เป็นตัวอย่าง แต่ภาษาไทยนะ"): copy the look of
   `art/incoming/story/ref/cover_style_owner.png` (the channel's own pug cover) in THAI: huge bold title on top (white +
   yellow, thick dark outline), the pug big in the middle holding / showing the topic's object, many small sticker labels and
