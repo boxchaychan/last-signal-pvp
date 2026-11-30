@@ -14,7 +14,7 @@ async function boot2d(pack) {
   for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; const job = () => loadSafe(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); }); if (mapMobs.has(k)) jobs.push(job()); else LATE.push(job); }   // the chosen map's monsters first, the rest later
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadSafe('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadSafe('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
-  if (FX_SHEET) for (const k in (P2D.fx || {})) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // ?fx=sheet = old cut sheets; default = crisp cel-shaded fx2d.js (saves 29 MB)
+  for (const k in (P2D.fx || {})) if (k.startsWith('glow_')) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // the owner's Gemini / Flow skill + hit sheets (cleaned by tools/art/luckypx_fx_clean.py)
   for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg(artV('art/luckypx/2d/' + n + '.png')).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadSafe('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
@@ -304,9 +304,9 @@ if (LOOK2D) {
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
   drawFx = function (f) {
     if (f.t < 0) return;
-    if (!FX_SHEET && window.LPXFX2D && (f.sk || f.fx) && LPXFX2D.draw(lg, f, VT)) return;
     if (f.sk && P2D.fxswap && P2D.fxswap[f.sk] && IMG['fx2_' + P2D.fxswap[f.sk]]) { f.col0 = f.col0 || FXCOL[f.sk]; f.sk = P2D.fxswap[f.sk]; }
-    if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);
+    if (f.sk && IMG['fx2_' + f.sk]) return flowFx(f);   // owner 2026-11-30: the original drawn skills stay
+    if (!FX_SHEET && window.LPXFX2D && (f.sk || f.fx) && LPXFX2D.draw(lg, f, VT)) return;   // code-drawn only while a sheet loads / for old pixel fx
     if (f.sk && f.sk.startsWith('ult_')) f.sk = null;   // no 2D ultimate art yet: the pixel one                 // cartoon skill effect (Google Flow)
     if (!f.sk && (f.fx === 'pvfx:arcane/teleport-in' || f.fx === 'pvfx:ui/level-up')) return summonBeam(f, f.fx === 'pvfx:ui/level-up');
     if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
