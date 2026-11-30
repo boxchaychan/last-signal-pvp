@@ -98,8 +98,11 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   30 s; ONE cosy setting that fits the topic (a café for coffee) in warm soft cinematic light; Pug-Bo is the only character and
   ACTS the topic out in close-ups (sleepy, wide awake, explaining, dizzy); the science appears as glowing hologram graphics next to
   him (a brain, a molecule, a label); props carry the yellow paw logo. PERSONALITY (owner "คาแรคเตอร์ตลกกวน"): Pug-Bo is funny and cheeky: big
-  exaggerated faces, playful teasing lines and small jokes in the narration, a cheeky ending. Make it in Thai (labels, narration, subtitles). Not checked
-  yet: whether the pug talks with lip movement in that Short (the frames were looked at muted): ask the owner before the next one.
+  exaggerated faces, playful teasing lines and small jokes in the narration, a cheeky ending. Make it in Thai (labels, narration, subtitles). TALKING (owner 2026-11-30 "คลิปที่แล้วปากแทบไม่ขยับเลย"): Pug-Bo
+  must TALK with his mouth moving; EP.1 used "no lip movement" in the Flow prompts and the owner did not like it. Options to test
+  on the next episode (one 10-credit clip each): (a) Flow prompt "the pug talks to the camera, mouth moving as if speaking" with
+  our Niwat narration laid over (same voice every time, lips only roughly in time); (b) Flow makes the pug say the Thai line itself
+  (real lip sync, but Veo's voice may change between clips and Thai quality is unknown).
   `make_film.py` still needs its 9:16 mode for this.
 - ONE LOOK PER VIDEO (owner 2026-11-30 about EP.1: "ปั๊กโบ้ดูไม่กลืนกับฉาก โดยเฉพาะตอนอยู่กับคน เหมือนภาพคนละชนิด"): in EP.1
   ChatGPT drew the pug with soft realistic fur but the people as smooth toy-like cartoon figures, so they looked pasted
