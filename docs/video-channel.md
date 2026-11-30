@@ -116,6 +116,8 @@ narration carries the video, so it is not an "image slideshow with minimal narra
   the whole cover with the Thai text and check the spelling (it drew Thai correctly for EP.1).
 - Soft natural colours: ChatGPT's pictures come out glaring; ask for soft natural colours + gentle cinematic light and soften in code.
 
+- EP.1 stays online as it is (owner "ไม่เป็นไร เริ่มแก้ที่ EP 2"): every rule above starts with EP.2.
+
 ## Upload log
 - EP.1 "ทำไมสีผิวคนเราไม่เหมือนกัน? | รู้ไว้ใกล้ตัว กับ ปั๊กโบ้ EP.1": public 2026-11-30, https://youtu.be/j8hhirCithk,
   playlist "รู้ไว้ใกล้ตัว กับ ปั๊กโบ้". Files `art/incoming/story/skin2/`.
