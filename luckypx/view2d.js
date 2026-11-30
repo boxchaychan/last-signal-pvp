@@ -90,10 +90,16 @@ if (LOOK2D) {
       case 'shield': lg.moveTo(-4.5, -4.5); lg.lineTo(4.5, -4.5); lg.lineTo(4.5, 0); lg.quadraticCurveTo(4, 4, 0, 5.5); lg.quadraticCurveTo(-4, 4, -4.5, 0); lg.closePath(); fill('#5aa8ff', '#0d1a3a'); break;
       case 'ppl': lg.arc(0, -2.6, 2.3, 0, TAU); fill('#cfe3ff', '#14172a'); lg.beginPath(); lg.moveTo(-4.5, 5); lg.quadraticCurveTo(-4.5, 0.5, 0, 0.5); lg.quadraticCurveTo(4.5, 0.5, 4.5, 5); lg.closePath(); fill('#cfe3ff', '#14172a'); break;
       case 'bolt': lg.moveTo(1.5, -5); lg.lineTo(-3, 1); lg.lineTo(0, 1); lg.lineTo(-1.5, 5); lg.lineTo(3, -1); lg.lineTo(0, -1); lg.closePath(); fill('#ffe14a', '#3a2006'); break;
+      case 'star': for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.3 : 5.2; i ? lg.lineTo(Math.cos(a) * r, Math.sin(a) * r + 0.4) : lg.moveTo(Math.cos(a) * r, Math.sin(a) * r + 0.4); } lg.closePath(); fill('#ffe14a', '#4a2a06'); lg.fillStyle = 'rgba(255,255,255,.55)'; lg.beginPath(); lg.arc(-0.9, -1.2, 1, 0, TAU); lg.fill(); break;
+      case 'drop': lg.moveTo(0, -5.4); lg.bezierCurveTo(2, -2.4, 4.4, 0, 4.4, 1.8); lg.arc(0, 1.8, 4.4, 0, Math.PI); lg.bezierCurveTo(-4.4, 0, -2, -2.4, 0, -5.4); lg.closePath(); fill('#4fb0ff', '#0d1a3a'); lg.fillStyle = 'rgba(255,255,255,.7)'; lg.beginPath(); lg.ellipse(-1.6, 1.2, 0.9, 1.7, -0.3, 0, TAU); lg.fill(); break;
+      case 'tag': lg.moveTo(-5, -1); lg.lineTo(-1.6, -4.4); lg.lineTo(5, -4.4); lg.lineTo(5, 2.4); lg.lineTo(-1.6, 2.4); lg.closePath(); lg.rotate(0.35); fill('#ffd84a', '#5a3006'); lg.fillStyle = '#5a3006'; lg.beginPath(); lg.arc(-1.4, -1, 0.9, 0, TAU); lg.fill(); break;
+      case 'sack': lg.moveTo(-1.6, -3.2); lg.quadraticCurveTo(-5.2, 0, -4.6, 3.2); lg.quadraticCurveTo(-4, 5.2, 0, 5.2); lg.quadraticCurveTo(4, 5.2, 4.6, 3.2); lg.quadraticCurveTo(5.2, 0, 1.6, -3.2); lg.lineTo(3, -5); lg.lineTo(-3, -5); lg.closePath(); fill('#d39a4a', '#3a2006'); lg.fillStyle = '#ffe14a'; lg.beginPath(); lg.arc(0, 1.6, 1.8, 0, TAU); lg.fill(); lg.strokeStyle = '#8a5a20'; lg.lineWidth = 0.7; lg.stroke(); break;
+      case 'gift': RR(lg, -4.6, -2, 9.2, 7, 1.2); fill('#9b62ff', '#1e0b3a'); lg.fillStyle = '#ffd84a'; lg.fillRect(-0.8, -2, 1.6, 7); lg.fillRect(-4.6, -0.2, 9.2, 1.4); lg.beginPath(); lg.ellipse(-1.8, -3.2, 1.8, 1.1, 0.5, 0, TAU); lg.ellipse(1.8, -3.2, 1.8, 1.1, -0.5, 0, TAU); lg.fill(); break;
       default: lg.arc(0, 0, 4, 0, TAU); fill('#ffffff');
     }
     lg.restore();
   };
+  inset = function (x, y, w, h, col) { lg.fillStyle = col; RR(lg, x, y, w, h, 7); lg.fill(); lg.strokeStyle = 'rgba(255,255,255,.1)'; lg.lineWidth = 1; RR(lg, x + 0.5, y + 0.5, w - 1, h - 1, 7); lg.stroke(); };
   const _drawFx = drawFx; // pvfx sheets stay crisp until the Gemini cartoon effects replace them
   drawFx = function (f) {
     if (f.sk && P2D.fxswap && P2D.fxswap[f.sk] && IMG['fx2_' + P2D.fxswap[f.sk]]) { f.col0 = f.col0 || FXCOL[f.sk]; f.sk = P2D.fxswap[f.sk]; }

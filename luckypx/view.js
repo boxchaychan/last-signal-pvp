@@ -74,6 +74,11 @@ const ICON = {
   clock: [['..ddddd..', '.dwwwwwd.', 'dwwwdwwwd', 'dwwwdwwwd', 'dwwwddwwd', 'dwwwwwwwd', 'dwwwwwwwd', '.dwwwwwd.', '..ddddd..'], { d: '#14172a', w: '#fff6d8' }],
   sword: [['.......dd', '......dwd', '.....dwd.', '....dwd..', '.d.dwd...', '.ddwd....', '..dd.....', '.dbdd....', 'dbd......'], { d: '#1a1020', w: '#e8f0ff', b: '#c98a3a' }],
   bolt: [['...ddd', '..dyd.', '.dyd..', 'dyyyd.', '.dyd..', 'dyd...', 'dd....'], { d: '#3a2006', y: '#ffe14a' }],
+  star: [['....d....', '...dwd...', 'ddddyyddd', 'dyyyyyyyd', '.dyyyyyd.', '..dyyyd..', '.dyyoyyd.', '.dyd.dod.', '.dd...dd.'], { d: '#4a2a06', y: '#ffe14a', w: '#fff7c4', o: '#e0951a' }],
+  drop: [['....d....', '...dbd...', '...dbd...', '..dbbbd..', '.dbwbbbd.', '.dbwbbbd.', 'dbbbbbbkd', 'dbbbbbbkd', '.dbbbbkd.', '..ddddd..'], { d: '#0d1a3a', b: '#4fb0ff', w: '#dff4ff', k: '#1f5fb4' }],
+  tag: [['...dddddd', '..dyyyyyd', '.dykyyyyd', 'dyyyyyyod', '.dyyyyyod', '..doooood', '...dddddd'], { d: '#5a3006', y: '#ffd84a', o: '#e0951a', k: '#5a3006' }],
+  sack: [['..dd.dd..', '...ddd...', '...dbd...', '..dbbbd..', '.dbbcbbd.', 'dbbcccbbd', 'dbbbcbbbd', 'dbbbbbbod', '.dbbbbod.', '..ddddd..'], { d: '#3a2006', b: '#d39a4a', o: '#8a5a20', c: '#ffe14a' }],
+  gift: [['..dd.dd..', '.drrdrrd.', 'ddddrdddd', 'dyyyryyyd', 'dyyyryyyd', 'dyyyryyyd', 'dyyyryyyd', 'ddddddddd'], { d: '#1e0b3a', y: '#9b62ff', r: '#ffd84a' }],
 };
 function icon(n, x, y, s = 1) { const [r, p] = ICON[n]; if (s === 1) return bm(lg, r, p, x, y); for (let j = 0; j < r.length; j++) for (let i = 0; i < r[j].length; i++) { const ch = r[j][i]; if (ch !== '.') { lg.fillStyle = p[ch]; lg.fillRect(Math.round(x) + i * s, Math.round(y) + j * s, s, s); } } }
 const BS = {
@@ -341,6 +346,7 @@ function events(dt) {
   if (UI.cut) { UI.cut.t += dt; if (UI.cut.t > 1.25) UI.cut = null; }
   if (UI.feed) UI.feed.t += dt;
   if (UI.gam) { UI.gam.t += dt; if (UI.gam.t > 1.4) UI.gam = null; }
+  if (G.pick) UI.pickT = (UI.pickT || 0) + dt;
   if (G.mode === 'over' && UI.scr === 'game') { UI.overT += dt; if (UI.overT > 1.3) { UI.scr = 'over'; UI.panel = null; UI.sel = null; sfx(G.result.win ? 'win' : 'lose'); } }
   for (const e of G.ev) {
     const name = e.k ? UD[e.k].th : '', T0 = e.tier != null ? TIERS[e.tier] : null;
@@ -358,6 +364,10 @@ function events(dt) {
       case 'roar': if (e.B.me) { G.shake = 0.3; sfx('roar'); feed('บอสคำราม! ยูนิตในวงแดงมึน', '#ff9aa8'); } break;
       case 'shield': if (e.B.me) feed('กำแพงโล่ +1 (กันนับมอน)', '#8fc8ff'); break;
       case 'partnerDown': banner('คู่หูล้มแล้ว!', 'สู้ต่อคนเดียว', '#ff9aa8', 2.4); break;
+      case 'pick': UI.panel = null; UI.sel = null; UI.drag = null; UI.press = null; UI.pickT = 0; sfx('rare'); break;
+      case 'reroll': UI.pickT = 0; sfx('merge'); break;
+      case 'boon': { const o = e.o; if (e.B.me) { banner('ได้รับ ' + o.th + ' ' + o.val, o.d, BS[boonSt(o)].m, 2.2, true); sfx('mythic'); G.flash = 0.18; } else feed('คู่หูเลือกรางวัล ' + o.th + ' ' + o.val, '#9fd0ff'); break; }
+      case 'interest': if (e.B.me) feed('ดอกเบี้ยทอง +' + e.n + ' เหรียญ', '#ffe27a'); break;
     }
   }
   G.ev.length = 0;
@@ -382,6 +392,7 @@ function render(dt) {
   if (G.flash > 0 && UI.scr === 'game') { g.fillStyle = 'rgba(255,240,200,' + Math.min(0.55, G.flash * 1.6) + ')'; g.fillRect(0, 0, W * N, H * N); }
   if (game) { cutin(); drawBanners(); layer(); }             // call-outs over the boards
   if (game && UI.panel) { drawPanel(); layer(); }            // a panel dims everything under it, text included
+  if (UI.scr === 'game' && G.pick) { pickPanel(); layer(); }  // reward cards after a boss / an elite (the game waits)
   if (game && UI.paused) { pauseMenu(); layer(); }
   if (UI.scr === 'over') { overScreen(); layer(); }
   if (UI.scr === 'title') { title(); layer(); }
@@ -678,7 +689,7 @@ function card() {
   T(d.th, x0 + 74, y0 + 15, 14, '#ffffff', 'left', 800, 0.3);
   const tw2 = twid(T0.th, 9) + 12; pbox(x0 + 74, y0 + 25, tw2, 12, { o: '#07080f', f: T0.col, l: T0.glow, k: T0.dk, m: T0.col }, 1); T(T0.th, x0 + 74 + tw2 / 2, y0 + 30, 9, '#ffffff', 'center', 800, 0.32, T0.dk);
   T('x' + c.us.length, x0 + 82 + tw2, y0 + 30, 11, '#ffe27a', 'left');
-  const u = c.us[0], dm = Math.round(BASE_DMG[d.tier] * d.dm * enhMul(B, d.tier));
+  const u = c.us[0], dm = Math.round(BASE_DMG[d.tier] * d.dm * enhMul(B, d.tier) * boonMul(B, d.tier));
   icon('sword', x0 + 74, y0 + 42); T(dm, x0 + 86, y0 + 47, 10, '#ffffff', 'left', 700);
   icon('bolt', x0 + 120, y0 + 43); T(d.as.toFixed(2) + '/วิ', x0 + 130, y0 + 47, 10, '#ffffff', 'left', 700);
   T('ระยะ ' + Math.round(d.rg / B.cw * 10) / 10, x0 + 172, y0 + 47, 10, '#ffffff', 'left', 700);
@@ -755,6 +766,51 @@ function pauseMenu() {
   const w = 220, h = 210, x = (W - w) / 2, y = (H - h) / 2; panel(x, y, w, h, 'พักเกม');
   const items = [['เล่นต่อ', 'gold', () => { UI.paused = false; }], ['เริ่มใหม่', 'blue', () => { startGame(); }], [MUTE ? 'เสียง: ปิด' : 'เสียง: เปิด', 'dark', () => { MUTE = !MUTE; localStorage.setItem('lpx_mute', MUTE ? '1' : '0'); }], ['หน้าแรก', 'red', () => { toTitle(); }]];
   items.forEach(([s, st, fn], i) => { const b = btn('pm' + i, x + 20, y + 26 + i * 44, w - 40, 36, st, () => { sfx('click'); fn(); }); T(s, b.x + b.w / 2, b.y + b.h / 2, 13, '#fff'); });
+  const bs = G.boards[0] ? G.boards[0].boons : []; if (!bs.length) return;   // the reward cards picked so far
+  const n = {}; for (const id of bs) n[id] = (n[id] || 0) + 1; const ids = Object.keys(n), rw = Math.min(W - 20, 40 + ids.length * 36), rx = (W - rw) / 2, ry = y + h + 14;
+  panel(rx, ry, rw, 58); T('รางวัลที่เลือก', W / 2, ry + 14, 10, '#ffd96a', 'center', 800, 0.28);
+  ids.forEach((id, i) => { const ix = rx + 20 + i * 36, r = ICON[BOONS[id].ic][0]; icon(BOONS[id].ic, ix + 14 - r[0].length, ry + 26, 2); if (n[id] > 1) T('x' + n[id], ix + 28, ry + 44, 9, '#ffffff', 'center'); });
+}
+// ---------- reward cards: pick 1 of 3 after a boss / an elite (game.js offerBoons; the game waits) ----------
+function inset(x, y, w, h, col) { P(x, y, w, h, col); }   // a dark window inside a card (rounded in the 2D look)
+function wrap(s, maxw, sz, wt = 600) { // Thai has no spaces between words: lines break only at the spaces written in the text
+  const out = []; let cur = '';
+  for (const wd of String(s).split(' ')) { const t2 = cur ? cur + ' ' + wd : wd; if (cur && twid(t2, sz, wt) > maxw) { out.push(cur); cur = wd; } else cur = t2; }
+  if (cur) out.push(cur); return out;
+}
+const boonSt = o => o.id === 'gift' ? (o.v >= 3 ? 'gold' : 'purple') : o.st;
+function pickPanel() {
+  const p = G.pick, A = p.B, t = UI.pickT || 0;
+  P(0, 0, W, H, 'rgba(6,8,16,.74)'); hit('pkbg', 0, 0, W, H, null);
+  const w = Math.min(W - 14, 430), x = Math.round((W - w) / 2), gap = 6, cw = Math.floor((w - 20 - gap * 2) / 3), ch = 180, h = 66 + ch + 50;
+  const y = Math.round(clamp((H - h) / 2 - 10, LY.TB + 16, H - h - 8));
+  if (p.big && LOOK2D) for (let i = 0; i < 10; i++) { const a = VT * 0.4 + i * Math.PI / 5; pline(lg, W / 2, y + 30, W / 2 + Math.cos(a) * 260, y + 30 + Math.sin(a) * 260, 'rgba(255,216,74,.07)', 18); }
+  panel(x, y, w, h, p.big ? 'ปราบบอสแล้ว!' : 'ล้มหัวหน้าได้!');
+  T('เลือกรางวัล 1 จาก 3', x + w / 2, y + 27, 14, p.big ? '#ffe14a' : '#ffffff', 'center', 800, 0.3);
+  T((p.big ? 'รางวัลบอส · ' : '') + 'เกมหยุดรอไว้ · ได้ถึงจบเกม', x + w / 2, y + 45, 9, '#c9d2ff', 'center', 600, 0.25);
+  p.opts.forEach((o, i) => {
+    const k = clamp((t - i * 0.09) / 0.3, 0, 1); if (k <= 0) return; const e = 1 - (1 - k) ** 3;
+    boonCard(o, i, x + 10 + i * (cw + gap), y + 58 + Math.round((1 - e) * 28), cw, ch, e);
+  });
+  const can = !p.rr && A.stones >= 1, bw = 156, by = y + 58 + ch + 8;
+  const b = btn('pkrr', x + (w - bw) / 2, by, bw, 32, can ? 'green' : 'grey', () => { if (!rerollBoons()) sfx('fail'); }, can, 3);
+  if (p.rr) T('สุ่มใหม่ไปแล้ว', b.x + b.w / 2, b.y + b.h / 2, 11, '#e8e8e8');
+  else { T('สุ่มใหม่', b.x + b.w / 2 - 16, b.y + b.h / 2, 12, '#ffffff'); icon('stone', b.x + b.w / 2 + 14, b.y + b.h / 2 - 5); T('x1', b.x + b.w / 2 + 35, b.y + b.h / 2, 11, can ? '#e8ffe0' : '#e0e0e0'); }
+}
+function boonCard(o, i, x, y, w, h, e) {
+  const st = boonSt(o), S = BS[st];
+  lg.save(); lg.globalAlpha = e;
+  const b = btn('pk' + i, x, y, w, h, st, () => { chooseBoon(i); }, true, 4);
+  inset(b.x + 5, b.y + 5, b.w - 10, b.h - 10, 'rgba(12,14,28,.84)');
+  const cx = b.x + b.w / 2, iy = b.y + 40, pul = 1 + 0.05 * Math.sin(VT * 4 + i);
+  disc(lg, cx, iy, Math.round(25 * pul), S.k); disc(lg, cx, iy, Math.round(22 * pul), S.f); disc(lg, cx, iy - 4, 14, S.m);
+  if (o.id === 'gift') { unitCard(o.k, cx - 26, iy - 34); }
+  else { const r = ICON[o.ic][0], sc = 3; icon(o.ic, cx - (r[0].length * sc) / 2, iy - (r.length * sc) / 2, sc); }
+  T(o.th, cx, b.y + 80, o.th.length > 9 ? 11 : 12, '#ffffff', 'center', 800, 0.32, '#07080f');
+  T(o.val, cx, b.y + 103, o.val.length > 7 ? 13 : 18, '#ffe14a', 'center', 800, 0.32, '#3a1d05');
+  wrap(o.d, b.w - 16, 9).slice(0, 4).forEach((ln, j) => T(ln, cx, b.y + 126 + j * 13, 9, '#dfe4ff', 'center', 600, 0.22));
+  const sel = pbox(b.x + 10, b.y + b.h - 26, b.w - 20, 20, S, 2); T('เลือก', cx, sel.y + sel.h / 2 + 1, 10, '#ffffff', 'center', 800, 0.3, '#07080f');
+  lg.restore();
 }
 function cutin() {
   const c = UI.cut; if (!c) return;
@@ -797,7 +853,7 @@ function paradeUnit(k, x, y, i) { // a mythic on the title playing its move
 }
 function title() {
   P(0, 0, W, H, 'rgba(8,10,22,.5)');
-  const C = 104 + 74 + 16 + 12 + 108 + 12 + 105 + 14 + 52;            // content height: title, parade, label, maps, rules, play
+  const C = 104 + 74 + 16 + 12 + 108 + 12 + 122 + 14 + 52;            // content height: title, parade, label, maps, rules, play
   let y = Math.max(LY.TB - 30, Math.round((H - C) * 0.42));
   panel(14, y, W - 28, 104);
   T('ศึกสัตว์นำโชค', W / 2, y + 38, 34, '#ffd84a', 'center', 800, 0.3, '#4a1606');
@@ -821,7 +877,7 @@ function title() {
     if (on) { disc(lg, b.x + b.w - 8, b.y + 8, 6, '#07080f'); disc(lg, b.x + b.w - 8, b.y + 8, 5, '#45c766'); icon('check', b.x + b.w - 11, b.y + 5); }
   });
   y += 108 + 12;
-  const lines = ['แตะ อัญเชิญ เพื่อสุ่มเรียกสัตว์มาประจำช่อง', '3 ตัวเหมือนกันในช่องเดียว → รวมร่างเป็นขั้นสูงขึ้น', 'มีครบ 3 ตัวตามสูตร → ผสมเป็นขั้นเทพ มีท่าสุดยอด', 'อย่าให้มอนสเตอร์บนสนามถึง 100 ตัว · บอสทุก 10 คลื่น', 'รอด 30 คลื่น ล้มบอสสุดท้าย = ชนะ'];
+  const lines = ['แตะ อัญเชิญ เพื่อสุ่มเรียกสัตว์มาประจำช่อง', '3 ตัวเหมือนกันในช่องเดียว → รวมร่างเป็นขั้นสูงขึ้น', 'มีครบ 3 ตัวตามสูตร → ผสมเป็นขั้นเทพ มีท่าสุดยอด', 'อย่าให้มอนสเตอร์บนสนามถึง 100 ตัว · บอสทุก 10 คลื่น', 'ล้มหัวหน้า / บอส → เลือกรางวัล 1 จาก 3', 'รอด 30 คลื่น ล้มบอสสุดท้าย = ชนะ'];
   panel(14, y, W - 28, 20 + lines.length * 17);
   lines.forEach((s2, i) => { P(26, y + 15 + i * 17, 3, 3, '#ffd84a'); T(s2, 36, y + 17 + i * 17, 10, '#ffffff', 'left', 600, 0.25); });
   y += 20 + lines.length * 17 + 14;
@@ -883,7 +939,7 @@ function release(e) {
 }
 cv.addEventListener('pointerup', release);
 cv.addEventListener('pointercancel', () => { UI.press = null; UI.drag = null; });
-addEventListener('keydown', e => { if (UI.scr !== 'game') return; if (e.key === ' ') summon(G.boards[0]); if (e.key === 'Escape') { UI.panel = null; UI.sel = null; } });
+addEventListener('keydown', e => { if (UI.scr !== 'game') return; if (G.pick) { if ('123'.includes(e.key) && e.key) chooseBoon(+e.key - 1); return; } if (e.key === ' ') summon(G.boards[0]); if (e.key === 'Escape') { UI.panel = null; UI.sel = null; } });
 // dragged units follow the finger (drawn last, over everything on the board)
 function dragGhost() {
   const d = UI.drag; if (!d || !d.on) return; const A = G.boards[0], c = A.cells[d.from]; if (!c || !c.k) return;
@@ -922,7 +978,8 @@ function sfx(n) {
 window.LPX = {
   G, UI, UD, get N() { return N; }, get W() { return W; }, get H() { return H; }, LY: () => LY,
   start: o => startGame(o || {}),
-  fast(sec, auto) { const was = G.auto; if (auto != null) G.auto = auto; for (let i = 0; i < sec * 60 && G.mode === 'play'; i++) { step(1 / 60); if (i % 30 === 0) events(0.5); } G.auto = was; },
+  fast(sec, auto) { const was = G.auto; if (auto != null) G.auto = auto; for (let i = 0; i < sec * 60 && G.mode === 'play'; i++) { if (G.pick) chooseBoon(botBoon(G.pick.B, G.pick.opts)); step(1 / 60); if (i % 30 === 0) events(0.5); } G.auto = was; },
+  offer(kind) { offerBoons(G.boards[0], kind || 'boss'); return G.pick && G.pick.opts.map(o => o.id); },
   give(k, n = 1, bi = 0) { const B = G.boards[bi]; let u = null; for (let i = 0; i < n; i++) u = addUnit(B, k); return u && u.cell; },
   money(c, s) { const A = G.boards[0]; A.coins += c || 0; A.stones += s || 0; },
   ui: () => HIT.map(h => ({ id: h.id, x: h.x, y: h.y, w: h.w, h: h.h, en: h.en })),

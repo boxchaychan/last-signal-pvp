@@ -55,6 +55,18 @@ const out = process.argv[2] || '', seed = +(process.argv[3] || 7), look = proces
     await click('mythic', 200); await shot('10_mythic_panel'); await click('mydragon', 400);
     ok((await S()).cells.some(c => c && c.startsWith('dragon')), 'recipe tiger + crab + gecko -> dragon');
     await pg.evaluate(() => { LPX.give('turtle'); LPX.give('monkey'); });
+    // reward cards (pick 1 of 3 after a boss / an elite): the game waits, reroll for a stone, tap a card
+    const deal = await pg.evaluate(() => { LPX.G.auto = false; LPX.money(0, 2); return LPX.offer('boss'); });
+    await pg.waitForTimeout(700); await shot('10b_boss_cards');
+    const tw = await pg.evaluate(() => LPX.G.t); await pg.waitForTimeout(400);
+    ok(deal && deal.length === 3 && await pg.evaluate(t => LPX.G.pick && LPX.G.t === t, tw), 'boss cards dealt ' + JSON.stringify(deal) + ', game waits');
+    const stR = (await S()).stones; await click('pkrr', 700);
+    const deal2 = await pg.evaluate(() => LPX.G.pick.opts.map(o => o.id)); await shot('10c_rerolled');
+    ok((await S()).stones === stR - 1 && deal2.every(id => !deal.includes(id)), 'reroll costs 1 stone, 3 new cards ' + JSON.stringify(deal2));
+    await click('pk1', 300); let bo = await pg.evaluate(() => ({ open: !!LPX.G.pick, boons: LPX.G.boards[0].boons.slice() }));
+    ok(!bo.open && bo.boons.length === 1 && bo.boons[0] === deal2[1], 'tap card 2 -> taken ' + bo.boons[0]); await pg.waitForTimeout(500); await shot('10d_card_taken');
+    await pg.evaluate(() => LPX.offer('elite')); await pg.waitForTimeout(700); await shot('10e_elite_cards'); await click('pk0', 300);
+    ok(await pg.evaluate(() => !LPX.G.pick && LPX.G.boards[0].boons.length === 2), 'elite cards -> second card taken');
     // play: the bot runs our board from here, real time for a while to look at the fight
     await pg.evaluate(() => { LPX.G.auto = true; LPX.UI.speed = 2; });
     await pg.waitForFunction(() => LPX.G.wave >= 2, null, { timeout: 30000 }); await pg.waitForTimeout(2500); await shot('11_fight_w2');
