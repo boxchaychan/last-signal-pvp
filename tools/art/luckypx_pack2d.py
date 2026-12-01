@@ -102,12 +102,11 @@ for d in sorted(glob.glob('art/incoming/luckypx/vfx/glow_*/strip.png')):
 # owner 2026-11-29 picked the brutal cartoon style ("แบบการ์ตูนโหด"): every skill with a glow_<skill> folder plays it
 pack['fxswap'] = {'whitetiger_moon': 'glow_moon_brutal'}
 for n in list(pack['fx']):
-    if n.startswith('glow_') and n[5:] in pack['fx']: pack['fxswap'][n[5:]] = n
-pack['fxswap']['crow_murder'] = 'glow_crow_murder_v2'
+    if n.startswith('glow_'): pack['fxswap'][n[5:]] = n
+if 'glow_crow_murder_v2' in pack['fx'] and 'glow_crow_murder_v3' not in pack['fx']:
+    pack['fxswap']['crow_murder'] = 'glow_crow_murder_v2'
 for n in list(pack['fx']):
-    # the 6 ultimates (brutal Gemini, redone with the frame-lock rules; rhino v2 was muddier: v1 kept) and the normal-attack hits
-    # hit_<unit> / hit_crit / hit_kill / hit_bosshit / hit_gold (Google Flow, owner 2026-11-29)
-    if n.startswith('glow_ult_') or n.startswith('glow_hit_'): pack['fxswap'][n[5:]] = n
+    if n.startswith('glow_v2_'): pack['fxswap'][n[8:]] = n
 pack['tiles'] = [n for n in ['tile_stone', 'tile_snowwood', 'tiles16_stone', 'tiles16_snow'] if os.path.exists('%s/%s.png' % (OUT, n))]   # cell tiles that exist
 json.dump(pack, open('art/luckypx/pack2d.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('units', len(pack['units']), 'median h', med, 'mobs', len(pack['mobs']))

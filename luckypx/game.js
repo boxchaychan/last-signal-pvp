@@ -92,7 +92,7 @@ function addUnit(B, k, prefer) {
   const c = B.cells[ci], u = mkUnit(k); c.k = k; c.us.push(u);
   placeCell(B, ci);
   const [fx, fy] = cellFoot(B, ci); u.dx = fx; u.dy = fy - 16;
-  B.fx.push({ fx: t >= 3 ? 'pvfx:ui/level-up' : 'pvfx:arcane/teleport-in', x: fx, y: fy + 2, t: 0 });
+  B.fx.push({ fx: t >= 3 ? 'pvfx:ui/level-up' : 'pvfx:arcane/teleport-in', x: fx, y: fy + 2, t: 0, sk: t >= 3 ? 'vfx_ascend' : 'vfx_summon', sks: t >= 3 ? 0.92 : 0.68, dur: t >= 3 ? 0.9 : 0.68, noShake: 1 });
   if (t >= 3) B.made.legend++;
   return u;
 }
@@ -129,7 +129,7 @@ function merge(B, ci) {
   if (!canMerge(B, ci)) return null;
   const c = B.cells[ci], t = UD[c.k].tier + 1; c.us.length = 0; c.k = null;
   const k = pick(KINDS_BY_TIER[t]); const u = addUnit(B, k, ci);
-  const [fx, fy] = cellFoot(B, u.cell); B.fx.push({ fx: 'pvfx:explosions/arcane-burst', x: fx, y: fy - 14, t: 0 });
+  const [fx, fy] = cellFoot(B, u.cell); B.fx.push({ fx: 'pvfx:explosions/arcane-burst', x: fx, y: fy + 2, t: 0, sk: t >= 3 ? 'vfx_ascend' : 'vfx_summon', sks: 0.88, dur: 0.85, noShake: 1 });
   if (B.me) G.stats.merges++;
   ev('merge', B, { k, tier: t, cell: u.cell });
   return u;
@@ -141,7 +141,7 @@ function makeMythic(B, k) {
   let prefer = null;
   for (const x of RECIPES[k]) { const ci = B.cells.findIndex(c => c.k === x); removeUnit(B, ci); if (prefer == null && !B.cells[ci].k) prefer = ci; }
   const u = addUnit(B, k, prefer);
-  const [fx, fy] = cellFoot(B, u.cell); B.fx.push({ fx: 'pvfx:holy/holy-smite', x: fx, y: fy + 4, t: 0 });
+  const [fx, fy] = cellFoot(B, u.cell); B.fx.push({ fx: 'pvfx:holy/holy-smite', x: fx, y: fy + 4, t: 0, sk: 'vfx_ascend', sks: 1.35, dur: 1.2 });
   if (B.me) G.stats.mythics++;
   B.made.mythic++;
   ev('mythic', B, { k, tier: 4, cell: u.cell });
@@ -411,14 +411,14 @@ function hitFx(B, u, x, y, crit, boss) {
 }
 function onHitKind(B, u, m, primary, dmg) {
   switch (u.k) {
-    case 'rabbit': if (primary && R() < 0.2) { powerUp(u, 0.35); later(B, 0.12, () => { if (!m.dead) { hurt(B, m, dmg, u, { num: 1, col: '#ffd7f0' }); slashFx(B, u, m, true); } }); } break;
-    case 'boar': if (primary && R() < 0.12) { cc(B, m, 0.6, 'stun'); powerUp(u, 0.35); } break;
-    case 'crow': if (primary && u.cnt % 5 === 0) { m.markT = 3; powerUp(u, 0.35); } break;
+    case 'rabbit': if (primary && R() < 0.2) { powerUp(u, 0.35); B.fx.push({ code: 'none', x: m.x, y: m.y + 2, t: 0, sk: 'rabbit_twincut', sks: 0.68, dur: 0.72, flip: u.face < 0, noShake: 1 }); later(B, 0.12, () => { if (!m.dead) { hurt(B, m, dmg, u, { num: 1, col: '#ffd7f0' }); slashFx(B, u, m, true); } }); } break;
+    case 'boar': if (primary && R() < 0.12) { cc(B, m, 0.6, 'stun'); powerUp(u, 0.35); B.fx.push({ code: 'none', x: m.x, y: m.y + 2, t: 0, sk: 'boar_charge', sks: 0.52, dur: 0.65, flip: u.face < 0, noShake: 1 }); } break;
+    case 'crow': if (primary && u.cnt % 5 === 0) { m.markT = 3; powerUp(u, 0.35); B.fx.push({ code: 'none', x: m.x, y: m.y + 2, t: 0, sk: 'crow_murder', sks: 0.54, dur: 0.68, noShake: 1 }); } break;
     case 'crab': m.crack = Math.min(0.4, m.crack + 0.04); break;
-    case 'whitetiger': if (!m.dead && !m.boss && m.hp < m.mhp * 0.1) { hurt(B, m, m.hp + 1, u, { num: 1, col: '#ff6a6a' }); } break;
-    case 'deer': if (primary && R() < 0.1) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'root', true); B.fx.push({ fx: 'pvfx:nature/vine-snare', x: m.x, y: m.y + 2, t: 0 }); } break;
+    case 'whitetiger': if (!m.dead && !m.boss && m.hp < m.mhp * 0.1) { B.fx.push({ code: 'none', x: m.x, y: m.y + 2, t: 0, sk: 'whitetiger_moon', sks: 0.62, dur: 0.68, flip: u.face < 0, noShake: 1 }); hurt(B, m, m.hp + 1, u, { num: 1, col: '#ff6a6a' }); } break;
+    case 'deer': if (primary && R() < 0.1) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'root', true); B.fx.push({ fx: 'pvfx:nature/vine-snare', x: m.x, y: m.y + 2, t: 0, sk: 'deer_grove', sks: 0.54, dur: 0.7, noShake: 1 }); } break;
     case 'gecko': poison(B, m, 1, u); break;
-    case 'eagle': if (primary && u.cnt % 8 === 0) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'freeze', true); B.fx.push({ fx: 'pvfx:ice/freeze-encase', x: m.x, y: m.y + 2, t: 0 }); } break;
+    case 'eagle': if (primary && u.cnt % 8 === 0) { powerUp(u, 0.35); cc(B, m, m.boss ? 0.3 : 1, 'freeze', true); B.fx.push({ fx: 'pvfx:ice/freeze-encase', x: m.x, y: m.y + 2, t: 0, sk: 'eagle_blizzard', sks: 0.56, dur: 0.72, noShake: 1 }); } break;
     case 'kitsune': burn(m, unitDmg(B, u) * 0.3, 3, u); if (R() < 0.1) m.confT = Math.max(m.confT, m.boss ? 0.3 : 1); break;
   }
 }
@@ -461,7 +461,7 @@ function pierce(B, u, t) {
   const ang = Math.atan2(t.y - 10 - (u.y - 24), t.x - u.x), len = u.d.rg * 1.6, x0 = u.x + u.face * 10, y0 = u.y - 22;
   const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
   for (const m of B.mons) if (!m.dead && segD(m.x, m.y - 10, x0, y0, x1, y1) < 10) { hitOne(B, u, m, m === t); B.fx.push({ fx: 'pvfx:projectiles/arrow-impact', x: m.x, y: m.y - 10, t: 0, flip: u.face < 0 }); }
-  B.fx.push({ code: 'streak', x: x0, y: y0, x1, y1, t: 0, dur: 0.18, col: '#fff3b0' });
+  B.fx.push({ code: 'streak', x: x0, y: y0, x1, y1, t: 0, dur: 0.18, col: '#fff3b0' }, { code: 'none', x: t.x, y: t.y + 2, t: 0, sk: 'fox_pierce', sks: 0.78, dur: 0.8, flip: u.face < 0, noShake: 1 });
 }
 function segD(px, py, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy; let s = l ? ((px - x0) * dx + (py - y0) * dy) / l : 0; s = clamp(s, 0, 1); return Math.hypot(px - x0 - s * dx, py - y0 - s * dy); }
 function lineHit(B, u, t, mul, kind) {
@@ -547,8 +547,8 @@ function timers(B, u, dt) {
   const d = u.d;
   u.t1 -= dt;
   if (u.k === 'hedgehog' && u.t1 <= 0) { u.t1 = 6; const ms = inRange(B, u, 56); if (ms.length) { powerUp(u, 0.45); for (const m of ms) { hurt(B, m, unitDmg(B, u) * 1.5, u, { num: 1, col: '#ffe2a0' }); m.shredT = 3; m.shredV = Math.max(m.shredV, 0.1); } B.fx.push({ fx: 'pvfx:nature/earth-spike', x: u.x, y: u.y + 4, t: 0, sk: 'hedgehog_spikes', dur: SKD }); } else u.t1 = 0.5; }
-  if (u.k === 'mantis' && u.t1 <= 0) { const t = pickTarget(B, u); if (t) { u.t1 = 7; powerUp(u, 0.5); for (let i = 0; i < 6; i++) later(B, i * 0.09, () => { if (!t.dead) { hurt(B, t, unitDmg(B, u) * 0.8, u, { num: 1, col: '#e6ff9a' }); slashFx(B, u, t, i % 2); } }); B.fx.push({ fx: 'pvfx:wind/wind-blade', x: u.x + u.face * 6, y: u.y - 16, t: 0, flip: u.face < 0 }); } else u.t1 = 0.4; }
-  if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y, t: 0, centre: 1 }); ev('shield', B, {}); } }
+  if (u.k === 'mantis' && u.t1 <= 0) { const t = pickTarget(B, u); if (t) { u.t1 = 7; powerUp(u, 0.5); for (let i = 0; i < 6; i++) later(B, i * 0.09, () => { if (!t.dead) { hurt(B, t, unitDmg(B, u) * 0.8, u, { num: 1, col: '#e6ff9a' }); slashFx(B, u, t, i % 2); } }); B.fx.push({ fx: 'pvfx:wind/wind-blade', x: t.x, y: t.y + 2, t: 0, flip: u.face < 0, sk: 'mantis_mirage', sks: 0.65, dur: 0.78, noShake: 1 }); } else u.t1 = 0.4; }
+  if (u.k === 'rhino' && u.t1 <= 0) { u.t1 = 20; const mx = 3 * B.cells.reduce((n, c) => n + (c.k === 'rhino' ? c.us.length : 0), 0); if (B.shields < mx) { B.shields++; B.fx.push({ fx: 'pvfx:holy/barrier-block', x: u.x, y: u.y + 2, t: 0, centre: 1, sk: 'turtle_light', sks: 0.65, dur: 0.8, noShake: 1 }); ev('shield', B, {}); } }
   if (u.k === 'rhino') for (const m of B.mons) if (m.boss && !m.dead && !m.iron && d2(u, m) < d.rg * d.rg) { m.iron = true; B.fx.push({ fx: 'pvfx:impacts/parry', x: m.x, y: m.y - 20, t: 0 }); }
   if (u.k === 'phoenix' && u.t1 <= 0) { u.t1 = 2; const dm = unitDmg(B, u) * 0.3; for (const m of B.mons) if (!m.dead) { hurt(B, m, dm, u, { dot: 1 }); if (R() < 0.3) B.parts.push({ code: 'ember', x: m.x + (R() - 0.5) * 8, y: m.y - 8, vx: 0, vy: -20, t: 0, T: 0.4 }); } }
   if (d.ult && G.phase !== 'prep') { u.ult -= dt * (1 + B.bn.ultSp); if (u.ult <= 0) { const any = B.mons.some(m => !m.dead); if (any) { u.ult = d.ult; powerUp(u, 1.1); u.skAn = 0; later(B, 0.45, () => castU(B, u)); } else u.ult = 0.5; } }

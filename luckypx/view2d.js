@@ -14,7 +14,8 @@ async function boot2d(pack) {
   for (const k in P2D.mobs) { const m = P2D.mobs[k]; pack.mobs[k] = m; const job = () => loadSafe(m.img).then(i => { IMG['m2_' + k] = i; IMG['mw2_' + k] = tint(i, '#ffffff'); IMG['mi2_' + k] = tint(i, 'rgba(120,205,255,.6)', 'source-atop'); }); if (mapMobs.has(k)) jobs.push(job()); else LATE.push(job); }   // the chosen map's monsters first, the rest later
   for (const t of ['grass', 'flowergrass', 'cobble', 'planks', 'water', 'sand']) jobs.push(loadSafe('art/action/ground_hr/' + t + '.png').then(i => { IMG['tx_' + t] = i; }));
   for (const p of ['bush', 'oak', 'pine', 'flowers', 'mossy_rock', 'lantern', 'lotus', 'fern', 'mushrooms', 'rocks', 'stump', 'grass', 'boulder', 'blossom', 'log']) jobs.push(loadSafe('art/action/props_hr/' + p + '.png').then(i => { IMG['pr_' + p] = i; }));
-  for (const k in (P2D.fx || {})) if (k.startsWith('glow_')) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // the owner's Gemini / Flow skill + hit sheets (cleaned by tools/art/luckypx_fx_clean.py)
+  const activeFx = new Set(Object.values(P2D.fxswap || {}));
+  for (const k of activeFx) if (P2D.fx && P2D.fx[k] && k.startsWith('glow_')) LATE.push(() => Promise.all([loadImg(artV(P2D.fx[k].img)), P2D.fx[k].add ? loadImg(artV(P2D.fx[k].add)) : null]).then(([a, b]) => { if (b) IMG['fxa_' + k] = b; IMG['fx2_' + k] = a; }));   // only load active mapped sheets so phones never download superseded versions
   for (const n of (P2D.tiles || ['tile_stone', 'tile_snowwood'])) jobs.push(loadImg(artV('art/luckypx/2d/' + n + '.png')).then(i => { IMG[n] = i; }).catch(() => { }));   // painted cell tiles (Gemini)
   for (const n of ['coin', 'clover', 'skull', 'clock', 'swords', 'gem']) jobs.push(loadSafe('art/lucky2d/ic_' + n + '.png').then(i => { IMG['ic_' + n] = i; }));
   await Promise.all(jobs);
@@ -160,17 +161,28 @@ if (LOOK2D) {
     lg.strokeStyle = 'rgba(8,10,20,.65)'; lg.lineWidth = 1.4; RR(lg, x, y, w, h, 7); lg.stroke();
   };
   drawPortal = function (px, py, t) {
+    const snow = MAP.id === 'snow';
     lg.save();
-    const g0 = lg.createRadialGradient(px, py, 1, px, py, 16);
-    g0.addColorStop(0, 'rgba(216,130,255,.85)'); g0.addColorStop(0.5, 'rgba(122,42,200,.55)'); g0.addColorStop(1, 'rgba(60,12,110,0)');
-    lg.fillStyle = g0; lg.beginPath(); lg.ellipse(px, py, 16, 8, 0, 0, TAU); lg.fill();
-    ell(lg, px, py, 11, 5.2, '#220b38'); ell(lg, px, py, 7.5, 3.5, '#6824b5'); ell(lg, px, py, 3.6, 1.6, '#eabfff');
-    lg.strokeStyle = 'rgba(225,175,255,.75)'; lg.lineWidth = 1.2; lg.setLineDash([4, 4]); lg.lineDashOffset = -t * 14;
-    lg.beginPath(); lg.ellipse(px, py, 12.5, 5.8, 0, 0, TAU); lg.stroke();
+    lg.globalCompositeOperation = 'lighter';
+    const g0 = lg.createRadialGradient(px, py, 1, px, py, 20);
+    g0.addColorStop(0, snow ? 'rgba(170,245,255,.92)' : 'rgba(232,145,255,.92)');
+    g0.addColorStop(0.5, snow ? 'rgba(65,165,245,.55)' : 'rgba(138,48,225,.55)');
+    g0.addColorStop(1, 'rgba(0,0,0,0)');
+    lg.fillStyle = g0; lg.beginPath(); lg.ellipse(px, py, 20, 9.5, 0, 0, TAU); lg.fill();
+    lg.globalCompositeOperation = 'source-over';
+    ell(lg, px, py, 11.8, 5.5, snow ? '#0d223b' : '#220b38');
+    ell(lg, px, py, 8.2, 3.8, snow ? '#2272ba' : '#7428c8');
+    ell(lg, px, py, 4.2, 1.9, snow ? '#dffaff' : '#f4d0ff');
+    lg.strokeStyle = snow ? 'rgba(175,242,255,.85)' : 'rgba(235,185,255,.85)';
+    lg.lineWidth = 1.3; lg.setLineDash([4, 3.5]); lg.lineDashOffset = -t * 16;
+    lg.beginPath(); lg.ellipse(px, py, 13.5, 6.2, 0, 0, TAU); lg.stroke();
+    lg.setLineDash([2, 5]); lg.lineDashOffset = t * 12;
+    lg.beginPath(); lg.ellipse(px, py, 9.6, 4.4, 0, 0, TAU); lg.stroke();
     lg.setLineDash([]);
-    for (let i = 0; i < 5; i++) {
-      const a = t * 2.8 + i * 1.25;
-      disc(lg, px + Math.cos(a) * 11, py + Math.sin(a) * 4.8 - ((t * 12 + i * 4) % 7), 1.3, i % 2 ? '#f3d4ff' : '#a864ff');
+    lg.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const a = t * 3.1 + i * 1.05, lift = (t * 14 + i * 3.5) % 9;
+      disc(lg, px + Math.cos(a) * (11 - lift * 0.35), py + Math.sin(a) * 4.6 - lift, 1.5 - lift * 0.1, snow ? (i % 2 ? '#ffffff' : '#7be8ff') : (i % 2 ? '#fae0ff' : '#c06eff'));
     }
     lg.restore();
   };
@@ -311,14 +323,15 @@ if (LOOK2D) {
     if (!f.sk && (f.fx === 'pvfx:arcane/teleport-in' || f.fx === 'pvfx:ui/level-up')) return summonBeam(f, f.fx === 'pvfx:ui/level-up');
     if (f.code) return codeFx(f); lg.imageSmoothingEnabled = false; _drawFx(f); lg.imageSmoothingEnabled = true;
   };
-  const FXCOL = { deer_grove: '#9dff6a', owl_storm: '#6fd8ff', gecko_spray: '#7dff3a', crow_murder: '#c46bff', boar_charge: '#ffb04a', raccoon_puddle: '#d070ff',
+  const FXCOL = { rabbit_twincut: '#ffb5d8', fox_pierce: '#ffd84a', vfx_summon: '#8fd8ff', vfx_ascend: '#ffd84a',
+    deer_grove: '#9dff6a', owl_storm: '#6fd8ff', gecko_spray: '#7dff3a', crow_murder: '#c46bff', boar_charge: '#ffb04a', raccoon_puddle: '#d070ff',
     eagle_blizzard: '#8fe8ff', snowleopard_pounce: '#a8f0ff', crab_pinch: '#5fd0ff', mantis_mirage: '#7dff4a', panda_cloud: '#ff9ad8', hedgehog_spikes: '#ffb860',
     shark_wave: '#4fc8ff', bear_quake: '#ff9a3a', rhino_charge: '#ffe08a', whitetiger_moon: '#e8eaff', fennec_mirage: '#ffd04a', otter_bang: '#ff8a2a',
     phoenix_wings: '#ffb02a', monkey_clone: '#ffd84a', elephant_stomp: '#c8d8ff', turtle_light: '#ffe86a', kitsune_flames: '#5ab8ff', dragon_fire: '#ff5a2a' };
   function flowFx(f) {   // a skill effect: the drawn frames + a hard impact (white-hot flash, shockwave, speed lines, additive glow) in code
-    if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = f.hit ? f.dur : Math.max(SKD, f.dur || SKD);
-    const glow = !!F.add, k = f.t / T, i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 164 : 90) * (f.sks || 1), cx = f.x, cy = f.y - (f.hit ? 0 : s * (glow ? 0.22 : 0.3)) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
-    if (!f.shook && !f.hit) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
+    if (f.t < 0) return; const F = P2D.fx[f.sk], im = IMG['fx2_' + f.sk], T = f.hit ? f.dur : (f.dur || SKD);
+    const glow = !!F.add, k = f.loopFx ? (f.t % 1.2) / 1.2 : Math.min(0.999, f.t / T), i = Math.min(F.n - 1, Math.floor(k * F.n)), s = (glow ? 168 : 90) * (f.sks || 1), cx = f.x, cy = f.y - (f.hit ? 0 : s * (glow ? 0.22 : 0.3)) - (f.sky || 0), col = FXCOL[f.sk] || f.col0 || '#ffffff';
+    if (!f.shook && !f.hit && !f.noShake) { f.shook = 1; if (VT - (UI.lastShake || 0) > 0.45) { G.shake = Math.max(G.shake || 0, 0.14); UI.lastShake = VT; } }
     const hit = 0.3, e = (k - hit + 0.12) / 0.3;                                   // the impact window
     if (e > 0 && e < 1 && !f.hit) {                                                   // shockwave ring under the effect (not for normal hits)
       lg.save(); lg.globalAlpha = 1 - e; lg.strokeStyle = col; lg.lineWidth = 4 * (1 - e) + 0.6;
@@ -611,28 +624,110 @@ if (LOOK2D) {
     if (!B.me) { X.fillStyle = 'rgba(16,24,48,.12)'; RR(X, x0, y0, bw, bh, 12); X.fill(); }
   }
   ambient = function () {
+    if (USE3D && window.LPX3D && FIELD !== 'stone' && bgc) {
+      bgc = LPX3D.tickLive3D(W, H, N, MAP, G, LY, IMG, riverBand, rnd, VT, bgc);
+    }
     const r = rnd(3), snow = MAP.id === 'snow';
-    if (snow) for (let i = 0; i < 70; i++) { const sp = 10 + r() * 16, ph = r() * 6.3, x = ((r() * W + Math.sin(VT * 0.9 + ph) * 8 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5, y = (r() * H + VT * sp) % H; disc(lg, x, y, i % 4 === 0 ? 1.5 : 0.85, 'rgba(255,255,255,.95)'); }
-    else for (let i = 0; i < 22; i++) { const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.6 + Math.sin(VT * 1.3 + i) * 6) % H); if (i % 3 === 0) { if (((VT * 2 + i) | 0) % 3) disc(lg, x, y, 1.2, 'rgba(255,250,170,.92)'); } else { lg.save(); lg.translate(x, y); lg.rotate(VT * 2 + i); ell(lg, 0, 0, 2.3, 1.1, i % 2 ? '#ff9ec4' : '#ffe6f0'); lg.restore(); } }
+    // Gentle diagonal golden-hour sunbeams (meadow) or glacial aurora rays (snow)
+    lg.save(); lg.globalCompositeOperation = 'lighter';
+    for (let b = 0; b < 3; b++) {
+      const pulse = 0.55 + 0.45 * Math.sin(VT * 0.7 + b * 2.1);
+      const bx0 = -20 + b * (W * 0.36), bw0 = 42 + b * 10;
+      const rg = lg.createLinearGradient(bx0, LY.TB, bx0 + 110, H * 0.68);
+      rg.addColorStop(0, snow ? 'rgba(170,235,255,' + (0.075 * pulse).toFixed(3) + ')' : 'rgba(255,242,175,' + (0.085 * pulse).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      lg.fillStyle = rg;
+      lg.beginPath();
+      lg.moveTo(bx0, LY.TB); lg.lineTo(bx0 + bw0, LY.TB);
+      lg.lineTo(bx0 + bw0 + 125, H * 0.72); lg.lineTo(bx0 + 105, H * 0.72);
+      lg.closePath(); lg.fill();
+    }
+    lg.restore();
+
+    const rb = riverBand();
+    if (rb) {
+      const [y0, y1] = rb, mid = (y0 + y1) / 2;
+      // Rising waterfall mist puffs at left river cliff (x ~ 22) + warm bridge lantern halos at x = W/2
+      lg.save();
+      for (let m = 0; m < 5; m++) {
+        const ph = (VT * 0.85 + m * 0.2) % 1, al = Math.sin(ph * Math.PI) * 0.42;
+        disc(lg, 18 + Math.sin(VT * 2 + m) * 7 + ph * 10, mid + 2 - ph * 12, 4.5 + ph * 5.5, 'rgba(240,252,255,' + al.toFixed(3) + ')', 0.65);
+      }
+      lg.globalCompositeOperation = 'lighter';
+      for (const lx of [W * 0.5 - 21.5, W * 0.5 + 21.5]) {
+        const fl = 0.75 + 0.25 * Math.sin(VT * 6.2 + lx);
+        const bg2 = lg.createRadialGradient(lx, mid - 5, 1, lx, mid - 5, 16);
+        bg2.addColorStop(0, 'rgba(255,228,140,' + (0.52 * fl).toFixed(3) + ')');
+        bg2.addColorStop(1, 'rgba(255,160,50,0)');
+        lg.fillStyle = bg2; lg.beginPath(); lg.arc(lx, mid - 5, 16, 0, TAU); lg.fill();
+      }
+      lg.restore();
+      for (let i = 0; i < 16; i++) {
+        const x = (r() * W + VT * (snow ? 4 : 15) * (i % 2 ? 1 : 0.65)) % W, y = y0 + 4 + r() * (y1 - y0 - 8);
+        if ((VT * 3 + i) % 2 > 0.65) { lg.fillStyle = 'rgba(255,255,255,.85)'; RR(lg, x, y, 5 + (i % 3) * 3, 1.3, 0.6); lg.fill(); }
+      }
+    }
+
     for (const B of G.boards) {
       const { x0, y0, bw, bh, gx, gy, gw, gh } = B; lg.save(); lg.globalCompositeOperation = 'lighter';
-      const pts = USE3D ? [[x0 + 6, y0 + 2], [x0 + bw - 6, y0 + 2], [x0 + 6, y0 + bh - 11], [x0 + bw - 6, y0 + bh - 11]] : [[x0 + 7, y0 + 3], [x0 + bw - 7, y0 + 3], [x0 + 7, y0 + bh - 15], [x0 + bw - 7, y0 + bh - 15]];
+      // Subtle arcane rune seal breathing in the center of our battle terrace
+      if (B.me) {
+        const rp = 0.06 + 0.04 * Math.sin(VT * 2.2), rcx = gx + gw / 2, rcy = gy + gh / 2;
+        lg.strokeStyle = snow ? 'rgba(150,230,255,' + rp.toFixed(3) + ')' : 'rgba(255,235,150,' + rp.toFixed(3) + ')';
+        lg.lineWidth = 1.2;
+        lg.beginPath(); lg.ellipse(rcx, rcy, 34, 17, 0, 0, TAU); lg.stroke();
+        lg.setLineDash([5, 5]); lg.lineDashOffset = VT * 6;
+        lg.beginPath(); lg.ellipse(rcx, rcy, 26, 13, 0, 0, TAU); lg.stroke();
+        lg.setLineDash([]);
+      }
+      const pts = USE3D ? [[x0 + bw - 6, y0 + 2], [x0 + 6, y0 + bh - 11], [x0 + bw - 6, y0 + bh - 11]] : [[x0 + 7, y0 + 3], [x0 + bw - 7, y0 + 3], [x0 + 7, y0 + bh - 15], [x0 + bw - 7, y0 + bh - 15]];
       pts.forEach(([lx, gy2], j) => {
-        const f = 0.75 + 0.25 * Math.sin(VT * 7.3 + j * 1.9) * Math.sin(VT * 3.1 + j), gr2 = lg.createRadialGradient(lx, gy2, 1, lx, gy2, 20 + 3 * f);
-        gr2.addColorStop(0, 'rgba(255,220,130,' + (0.58 * f).toFixed(3) + ')'); gr2.addColorStop(0.35, 'rgba(255,165,60,' + (0.20 * f).toFixed(3) + ')'); gr2.addColorStop(1, 'rgba(255,140,40,0)');
-        lg.fillStyle = gr2; lg.beginPath(); lg.arc(lx, gy2, 22, 0, TAU); lg.fill(); });
+        const f = 0.75 + 0.25 * Math.sin(VT * 7.3 + j * 1.9) * Math.sin(VT * 3.1 + j), gr2 = lg.createRadialGradient(lx, gy2, 1, lx, gy2, 22 + 3 * f);
+        gr2.addColorStop(0, 'rgba(255,224,136,' + (0.62 * f).toFixed(3) + ')'); gr2.addColorStop(0.38, 'rgba(255,168,62,' + (0.22 * f).toFixed(3) + ')'); gr2.addColorStop(1, 'rgba(255,140,40,0)');
+        lg.fillStyle = gr2; lg.beginPath(); lg.arc(lx, gy2, 24, 0, TAU); lg.fill();
+      });
       if (USE3D) {
-        // Subtle 60fps shimmer on the 4 corner obelisk crystals
-        [[gx - 3.5, gy - 10], [gx + gw + 3.5, gy - 10], [gx - 3.5, gy + gh - 3], [gx + gw + 3.5, gy + gh - 3]].forEach(([ox, oy], j) => {
+        [[gx - 3.8, gy - 10], [gx + gw + 3.8, gy - 10], [gx - 3.8, gy + gh - 3], [gx + gw + 3.8, gy + gh - 3]].forEach(([ox, oy], j) => {
           const p = 0.5 + 0.5 * Math.sin(VT * 4 + j * 1.6);
-          disc(lg, ox, oy + Math.sin(VT * 3 + j) * 0.6, 4.5 * p + 1.5, snow ? 'rgba(130,235,255,.38)' : 'rgba(255,230,110,.38)');
+          disc(lg, ox, oy + Math.sin(VT * 3 + j) * 0.6, 4.8 * p + 1.6, snow ? 'rgba(130,238,255,.42)' : 'rgba(255,232,115,.42)');
         });
       }
       lg.restore();
     }
-    const rb = riverBand();
-    if (rb) { const [y0, y1] = rb; for (let i = 0; i < 16; i++) { const x = (r() * W + VT * (snow ? 4 : 15) * (i % 2 ? 1 : 0.65)) % W, y = y0 + 4 + r() * (y1 - y0 - 8); if ((VT * 3 + i) % 2 > 0.65) { lg.fillStyle = 'rgba(255,255,255,.85)'; RR(lg, x, y, 5 + (i % 3) * 3, 1.3, 0.6); lg.fill(); } } }
-    // dramatic pulsing red vignette when our boss is alive
+
+    // Foreground weather & magical particles: twinkling frost/snowflakes (snow) or glowing fireflies + sakura petals (meadow)
+    if (snow) {
+      for (let i = 0; i < 72; i++) {
+        const sp = 10 + r() * 16, ph = r() * 6.3;
+        const x = ((r() * W + Math.sin(VT * 0.9 + ph) * 9 + VT * 4) % (W + 10) + W + 10) % (W + 10) - 5;
+        const y = (r() * H + VT * sp) % H;
+        if (i % 9 === 0) {
+          const tw = 0.4 + 0.6 * Math.abs(Math.sin(VT * 3.5 + i));
+          lg.save(); lg.globalAlpha = tw * 0.9; lg.strokeStyle = '#e8fbff'; lg.lineWidth = 1;
+          lg.beginPath(); lg.moveTo(x - 2.4, y); lg.lineTo(x + 2.4, y); lg.moveTo(x, y - 2.4); lg.lineTo(x, y + 2.4); lg.stroke();
+          lg.restore();
+        } else {
+          disc(lg, x, y, i % 4 === 0 ? 1.55 : 0.9, 'rgba(255,255,255,.94)');
+        }
+      }
+    } else {
+      for (let i = 0; i < 28; i++) {
+        const sp = 6 + r() * 10, x = ((r() * W + VT * sp) % (W + 20)) - 10, y = ((r() * H + VT * sp * 0.58 + Math.sin(VT * 1.3 + i) * 7) % H);
+        if (i % 3 === 0) {
+          const pulse = 0.5 + 0.5 * Math.sin(VT * 4.2 + i * 1.7);
+          lg.save(); lg.globalCompositeOperation = 'lighter';
+          disc(lg, x, y, 4.2 * pulse + 1, 'rgba(255,238,120,' + (0.28 * pulse).toFixed(3) + ')');
+          disc(lg, x, y, 1.3, 'rgba(255,252,190,' + (0.55 + 0.45 * pulse).toFixed(3) + ')');
+          lg.restore();
+        } else {
+          lg.save(); lg.translate(x, y); lg.rotate(VT * 2.1 + i);
+          ell(lg, 0, 0, 2.5, 1.15, i % 2 ? '#ff9ec8' : '#ffe6f2');
+          lg.restore();
+        }
+      }
+    }
+
+    // Dramatic pulsing red vignette when our boss is alive
     const A0 = G.boards[0];
     if (A0 && A0.boss && !A0.boss.dead && UI.scr === 'game') {
       const p = 0.12 + 0.08 * Math.sin(VT * 4.5);
@@ -642,22 +737,52 @@ if (LOOK2D) {
     }
   };
 
-  // ---------- a skill: the character powers up (owner "ทำอนิเมชั่นที่ตัวละครด้วย สำหรับท่าเล็ก") ----------
+  // ---------- a skill: the character powers up with elemental GIF VFX + aura ----------
   const UCOL = { rabbit: '#ffffff', fox: '#ffd84a', otter: '#ff8a2a', hedgehog: '#ffb860', raccoon: '#d070ff', deer: '#7dff6a', boar: '#ffb04a', owl: '#6fb8ff',
     gecko: '#9dff3a', crow: '#c46bff', snowleopard: '#a8f0ff', crab: '#ff6a5a', eagle: '#8fe8ff', mantis: '#7dff4a', panda: '#ff7ad8', shark: '#4fc8ff', bear: '#ff9a3a',
     rhino: '#ffe08a', whitetiger: '#ff4a6a', fennec: '#ffd04a', dragon: '#ff5a2a', phoenix: '#ffb02a', monkey: '#ffd84a', elephant: '#c8d8ff', kitsune: '#5ab8ff', turtle: '#ffe86a' };
-  function powerBack(u, x, y) {   // behind the body: aura + a ring opening from the feet
+  const UCAST = {
+    rabbit: 'cast_blade', mantis: 'cast_blade', whitetiger: 'cast_blade',
+    dragon: 'cast_fire', phoenix: 'cast_fire', otter: 'cast_fire',
+    eagle: 'cast_ice', snowleopard: 'cast_ice',
+    shark: 'cast_water', crab: 'cast_water',
+    deer: 'cast_nature', gecko: 'cast_nature', raccoon: 'cast_nature', panda: 'cast_nature',
+    boar: 'cast_earth', hedgehog: 'cast_earth', bear: 'cast_earth', rhino: 'cast_earth', elephant: 'cast_earth',
+    owl: 'cast_arcane', crow: 'cast_arcane', kitsune: 'cast_arcane',
+    fox: 'cast_holy', fennec: 'cast_holy', monkey: 'cast_holy', turtle: 'cast_holy',
+  };
+  function drawCharGif(key, x, y, k, s, al = 1) {
+    const sk = P2D.fxswap && P2D.fxswap[key];
+    if (!sk || !IMG['fx2_' + sk] || !P2D.fx[sk]) return false;
+    const F = P2D.fx[sk], im = IMG['fx2_' + sk], add = IMG['fxa_' + sk], fi = Math.min(F.n - 1, Math.floor(clamp(k, 0, 0.999) * F.n));
+    lg.save(); lg.globalAlpha = al;
+    lg.drawImage(im, fi * F.sz, 0, F.sz, F.sz, x - s / 2, y - s / 2, s, s);
+    if (add) { lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.52 * al; lg.drawImage(add, fi * F.sz, 0, F.sz, F.sz, x - s / 2, y - s / 2, s, s); }
+    lg.restore();
+    return true;
+  }
+  function powerBack(u, x, y) {   // behind the body: elemental GIF cast aura + ring opening from the feet
     const T = u.castD || 0.5, k = Math.min(1, Math.max(0, 1 - u.castT / T)), col = UCOL[u.k] || '#ffffff', big = T >= 0.6, a = Math.sin(Math.min(1, k * 1.4) * Math.PI);
+    const hasGif = drawCharGif(UCAST[u.k], x, y - 19, k, (big ? 94 : 72), 0.92);
     lg.save(); lg.globalCompositeOperation = 'lighter';
-    const r = (big ? 34 : 24) * (0.7 + 0.5 * k), gr = lg.createRadialGradient(x, y - 20, 2, x, y - 20, r);
-    gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.45, col + Math.round(110 * a).toString(16).padStart(2, '0')); gr.addColorStop(1, col + '00');
-    lg.globalAlpha = a; lg.fillStyle = gr; lg.beginPath(); lg.ellipse(x, y - 20, r * 0.8, r, 0, 0, TAU); lg.fill();
-    lg.globalAlpha = 1 - k; lg.strokeStyle = col; lg.lineWidth = 2.2 * (1 - k) + 0.6;
+    if (!hasGif) {
+      const r = (big ? 34 : 24) * (0.7 + 0.5 * k), gr = lg.createRadialGradient(x, y - 20, 2, x, y - 20, r);
+      gr.addColorStop(0, col + 'cc'); gr.addColorStop(0.45, col + Math.round(110 * a).toString(16).padStart(2, '0')); gr.addColorStop(1, col + '00');
+      lg.globalAlpha = a; lg.fillStyle = gr; lg.beginPath(); lg.ellipse(x, y - 20, r * 0.8, r, 0, 0, TAU); lg.fill();
+    }
+    lg.globalAlpha = 1 - k; lg.strokeStyle = col; lg.lineWidth = 2.4 * (1 - k) + 0.6;
     lg.beginPath(); lg.ellipse(x, y + 1, 6 + (big ? 26 : 18) * k, (6 + (big ? 26 : 18) * k) * 0.38, 0, 0, TAU); lg.stroke();
     lg.restore();
   }
-  function powerFront(u, x, y) {  // over the body: rising sparks + speed streaks, a white flash at the start
+  function powerFront(u, x, y) {  // over the body: rising sparks + speed streaks, subtle additive rim of the cast GIF
     const T = u.castD || 0.5, k = Math.min(1, Math.max(0, 1 - u.castT / T)), col = UCOL[u.k] || '#ffffff';
+    const sk = P2D.fxswap && P2D.fxswap[UCAST[u.k]];
+    if (sk && IMG['fxa_' + sk] && P2D.fx[sk]) {
+      const F = P2D.fx[sk], fi = Math.min(F.n - 1, Math.floor(clamp(k, 0, 0.999) * F.n)), s = T >= 0.6 ? 90 : 68;
+      lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.28 * (1 - k * 0.5);
+      lg.drawImage(IMG['fxa_' + sk], fi * F.sz, 0, F.sz, F.sz, x - s / 2, y - 19 - s / 2, s, s);
+      lg.restore();
+    }
     lg.save(); lg.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 9; i++) { const ph = (i * 0.137 + k * 1.3) % 1, sx = x + Math.sin(i * 2.4 + u.id) * 11, sy = y - 4 - ph * 46; lg.globalAlpha = (1 - ph) * (1 - k * 0.6); lg.strokeStyle = i % 3 ? col : '#ffffff'; lg.lineWidth = 1.3; lg.beginPath(); lg.moveTo(sx, sy); lg.lineTo(sx, sy + 5 + 4 * (1 - ph)); lg.stroke(); }
     lg.restore();
@@ -682,7 +807,13 @@ if (LOOK2D) {
     const U = P2D.units[u.k], x = u.dx, y = u.dy, ps = unitPose(u), flip = (U.face === 'L') === (u.face > 0);
     shadowEll(lg, x, y + 1, 12, 3.5, 0.3);
     const casting = u.castT > 0 && !u.ghost; if (casting) powerBack(u, x, y);
-    if (u.tier === 4 && !u.ghost) { const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 19, 4, x, y - 19, 26); gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 19, 26, 0, TAU); lg.fill(); }
+    if (u.tier === 4 && !u.ghost) {
+      const cyc = ((VT * 0.75 + u.id * 0.23) % 1);
+      if (!drawCharGif('vfx_mythic_aura', x, y - 19, cyc, 74, 0.55)) {
+        const a = 0.35 + 0.15 * Math.sin(VT * 3 + u.id), gr = lg.createRadialGradient(x, y - 19, 4, x, y - 19, 26);
+        gr.addColorStop(0, 'rgba(255,120,150,' + a + ')'); gr.addColorStop(1, 'rgba(255,80,120,0)'); lg.fillStyle = gr; lg.beginPath(); lg.arc(x, y - 19, 26, 0, TAU); lg.fill();
+      }
+    }
     const A = atkSheet(u.k), pop = casting ? 1 + 0.12 * Math.sin(Math.min(1, (1 - u.castT / (u.castD || 0.5)) * 2) * Math.PI) : 1;
     const SKL = u.skAn >= 0 && !u.ghost && u.stun <= 0 && !(u.sp > 0) ? sklSheet(u.k) : null;
     if (SKL) { drawSkill(SKL, u, x, y, flip); if (u.skAn < 0.1) { lg.save(); lg.globalCompositeOperation = 'lighter'; lg.globalAlpha = 0.5 * (1 - u.skAn / 0.1); drawSkill(SKL, u, x, y, flip); lg.restore(); } }   // GPT skill move: the cast comes out of the character
