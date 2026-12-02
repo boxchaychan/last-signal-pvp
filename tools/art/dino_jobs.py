@@ -206,11 +206,33 @@ tile('t_savanna', 'cracked dry orange earth', 'dry yellow savanna grass')
 tile('t_cliff', 'grey cliff stone with layers and cracks', 'brown rocky gravel ground')
 tile('t_beach', 'wet dark sand', 'light golden beach sand')
 
+# ---------- phase 2 (same night, the last credits): more life for the emptier lands + small ground details
+P2 = []
+def obj2(*a, **k): obj(*a, **k); P2.append(J[-1]['key'])
+obj2('acacia', 'flat-topped savanna acacia tree, thin dark twisted trunk, wide umbrella crown of small green leaves', 112, 112)
+obj2('termite', 'tall orange clay termite mound with small holes', 48, 64)
+obj2('drybush', 'dry yellow-brown savanna thorn bush', 48, 48)
+obj2('driftwood', 'bleached driftwood log lying on sand with seashells and a starfish', 64, 48)
+obj2('palm_b', 'two small beach palm trees leaning apart, green fronds, coconuts', 96, 128)
+obj2('icecrystal', 'cluster of pale blue ice crystals sticking out of snow', 48, 64)
+obj2('frostbush', 'snow-covered bush with frozen blue berries', 48, 48)
+obj2('frozenmammoth', 'woolly mammoth frozen inside a big block of clear blue ice, landmark', 112, 96)
+obj2('vent', 'volcanic vent crack in black rock glowing with orange lava, smoke rising', 64, 64, [{'name': 'smoke', 'desc': 'smoke puffing up and lava glowing brighter and dimmer'}])
+obj2('obsidian', 'sharp black obsidian glass spikes with a purple shine', 48, 64)
+obj2('willow', 'swamp willow tree with drooping vines and hanging moss, twisted dark trunk', 112, 128)
+obj2('hibiscus', 'big tropical bush with red hibiscus flowers', 48, 48)
+obj2('giantmush', 'cluster of giant prehistoric mushrooms with orange spotted caps', 64, 80)
+obj2('tarpit', 'black bubbling tar pit with dinosaur bones and a skull sticking out', 96, 64)
+obj2('flowers_b', 'small patch of blue and white wild flowers in grass', 32, 32)
+obj2('fernpatch', 'small patch of low green ferns', 32, 32)
+obj2('pebbles', 'a few small grey pebbles on the ground', 32, 32)
+obj2('tracks', 'dinosaur footprints pressed into mud, three-toed', 48, 48)
+
 # order = what arrives first: ground, nature, buildings, then people and beasts mixed (every job is one slot of the 8)
 NAT = {'treefern_a','treefern_b','cycad','conifer_a','conifer_b','palm_a','ginkgo','jungletree','deadtree','snowpine','baobab','mangrove','mushroom','horsetail','bush_a','bush_b','berrybush','flowers','tallgrass','rock_a','rock_b','rock_big','flint','volcrock','snowrock','sandrock','bones','ribcage','log','stump','lily','reeds','crystal','geyser'}
 _c = [a for a in J if a['type'] == 'char']; _i = [a for a in J if a['type'] == 'img']; _mix = []
 for _n in range(max(len(_c), len(_i))): _mix += _c[_n:_n + 1] + _i[_n:_n + 1]
-J = [a for a in J if a['type'] == 'tile'] + [a for a in J if a['key'] in NAT] + [a for a in J if a['type'] == 'obj' and a['key'] not in NAT] + _mix
+J = [a for a in J if a['type'] == 'tile'] + [a for a in J if a['key'] in NAT and a['key'] not in P2] + [a for a in J if a['type'] == 'obj' and a['key'] not in NAT and a['key'] not in P2] + _mix + [a for a in J if a['key'] in P2]
 os.makedirs('art/incoming/dino', exist_ok=True)
 json.dump(J, open('art/incoming/dino/jobs.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
 from collections import Counter

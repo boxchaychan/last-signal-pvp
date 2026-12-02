@@ -11,7 +11,7 @@ R = 'art/incoming/dino'; RAW = R + '/raw'; OUT = 'art/dino'; os.makedirs(OUT, ex
 spec = json.load(open(R + '/jobs.json', encoding='utf-8'))
 DIR8 = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west']
 SHORT = {d: s for d, s in zip(DIR8, ['s', 'se', 'e', 'ne', 'n', 'nw', 'w', 'sw'])}
-BASE = {'tower': .08, 'fe_tower': .08, 'sk_tower': .08, 'fr_tower': .08, 'totem': .05, 'fe_totem': .05, 'sk_totem': .05, 'fr_totem': .05, 'wall': .2}
+BASE = {'tower': .08, 'fe_tower': .08, 'sk_tower': .08, 'fr_tower': .08, 'totem': .05, 'fe_totem': .05, 'sk_totem': .05, 'fr_totem': .05, 'wall': .2, 'flowers_b': .5, 'fernpatch': .5, 'pebbles': .5, 'tracks': .5, 'flowers': .45, 'tarpit': .35, 'driftwood': .3, 'lily': .5}
 
 def punch(a, S=1.0, NC=40):
     """pixel_punch.py on an RGBA array (all frames of a sprite side by side)"""

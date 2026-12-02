@@ -90,14 +90,14 @@ const DATA = (() => {
   };
   /* what grows where: [sprite, weight, what it gives (wood / stone / food / bone) or 0 = only to look at] */
   const FLORA = {
-    0: [['ginkgo', 2, 'wood'], ['treefern_b', 2, 'wood'], ['conifer_b', 1.4, 'wood'], ['berrybush', 2.2, 'food'], ['bush_a', 2, 0], ['bush_b', 2, 0], ['flowers', 5, 0], ['tallgrass', 6, 0], ['rock_a', 1, 'stone'], ['rock_b', 1.2, 0], ['flint', .5, 'stone'], ['stump', .4, 0], ['log', .5, 0]],
-    1: [['jungletree', 4, 'wood'], ['treefern_a', 3, 'wood'], ['treefern_b', 2, 'wood'], ['palm_a', 1.5, 'wood'], ['cycad', 2.5, 0], ['bush_a', 3, 0], ['bush_b', 3, 0], ['horsetail', 2, 0], ['mushroom', 1, 0], ['berrybush', 1.2, 'food'], ['log', .7, 0], ['rock_big', .3, 'stone']],
-    2: [['mangrove', 3, 'wood'], ['horsetail', 4, 0], ['reeds', 3, 0], ['mushroom', 2, 0], ['log', 1.2, 0], ['cycad', 1.5, 0], ['bush_b', 2, 0], ['bones', .6, 'bone']],
-    3: [['deadtree', 2, 'wood'], ['volcrock', 3, 'stone'], ['bones', 1.4, 'bone'], ['ribcage', .5, 'bone'], ['crystal', .5, 0], ['geyser', .25, 0], ['rock_b', 1, 0]],
-    4: [['snowpine', 4, 'wood'], ['snowrock', 2, 'stone'], ['rock_b', .5, 0], ['bones', .4, 'bone']],
-    5: [['baobab', 1.4, 'wood'], ['tallgrass', 7, 0], ['sandrock', 1.6, 'stone'], ['bush_a', 1, 0], ['bones', .8, 'bone'], ['ribcage', .3, 'bone'], ['berrybush', .6, 'food']],
+    0: [['ginkgo', 2, 'wood'], ['treefern_b', 2, 'wood'], ['conifer_b', 1.4, 'wood'], ['berrybush', 2.2, 'food'], ['bush_a', 2, 0], ['bush_b', 2, 0], ['flowers', 5, 0], ['tallgrass', 6, 0], ['rock_a', 1, 'stone'], ['rock_b', 1.2, 0], ['flint', .5, 'stone'], ['stump', .4, 0], ['log', .5, 0], ['flowers_b', 3, 0], ['fernpatch', 2.5, 0], ['pebbles', 1.4, 0], ['tracks', .25, 0]],
+    1: [['jungletree', 4, 'wood'], ['treefern_a', 3, 'wood'], ['treefern_b', 2, 'wood'], ['palm_a', 1.5, 'wood'], ['cycad', 2.5, 0], ['bush_a', 3, 0], ['bush_b', 3, 0], ['horsetail', 2, 0], ['mushroom', 1, 0], ['berrybush', 1.2, 'food'], ['log', .7, 0], ['rock_big', .3, 'stone'], ['hibiscus', 2, 0], ['giantmush', .8, 0], ['fernpatch', 3, 0]],
+    2: [['mangrove', 3, 'wood'], ['horsetail', 4, 0], ['reeds', 3, 0], ['mushroom', 2, 0], ['log', 1.2, 0], ['cycad', 1.5, 0], ['bush_b', 2, 0], ['bones', .6, 'bone'], ['willow', 2.4, 'wood'], ['giantmush', .6, 0], ['tracks', .4, 0]],
+    3: [['deadtree', 2, 'wood'], ['volcrock', 3, 'stone'], ['bones', 1.4, 'bone'], ['ribcage', .5, 'bone'], ['crystal', .5, 0], ['geyser', .25, 0], ['rock_b', 1, 0], ['vent', .5, 0], ['obsidian', 1, 'stone'], ['pebbles', 1, 0]],
+    4: [['snowpine', 4, 'wood'], ['snowrock', 2, 'stone'], ['rock_b', .5, 0], ['bones', .4, 'bone'], ['icecrystal', 1, 0], ['frostbush', 1.3, 'food']],
+    5: [['baobab', 1.4, 'wood'], ['tallgrass', 7, 0], ['sandrock', 1.6, 'stone'], ['bush_a', 1, 0], ['bones', .8, 'bone'], ['ribcage', .3, 'bone'], ['berrybush', .6, 'food'], ['acacia', 2.2, 'wood'], ['termite', .8, 0], ['drybush', 2.4, 0], ['tracks', .3, 0]],
     6: [['conifer_a', 3, 'wood'], ['rock_big', 2, 'stone'], ['rock_a', 2, 'stone'], ['rock_b', 2, 0], ['conifer_b', 1.5, 'wood'], ['flint', .8, 'stone']],
-    7: [['palm_a', 2, 'wood'], ['rock_b', 1, 0], ['reeds', 1, 0], ['tallgrass', 1, 0]],
+    7: [['palm_a', 2, 'wood'], ['rock_b', 1, 0], ['reeds', 1, 0], ['tallgrass', 1, 0], ['palm_b', 1.6, 'wood'], ['driftwood', 1.2, 'wood'], ['pebbles', 1, 0]],
   };
   const DENS = [.16, .5, .34, .14, .26, .12, .22, .1];   /* how full each land is */
   const AMOUNT = { wood: 160, stone: 220, food: 80, bone: 90 };
