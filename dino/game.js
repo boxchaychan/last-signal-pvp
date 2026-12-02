@@ -90,7 +90,7 @@ const GAME = (() => {
     /* water life */
     for (let k = 0; k < 2600; k++) { const x = rr(10, W.MW - 10), z = rr(10, W.MD - 10), hv = W.h(x, z); if (hv < -.1 && hv > -.7 && has('lily') && rnd() < .5) DECO.push({ spr: 'lily', x, z, y: -.02, flip: 1 }); else if (hv > -.05 && hv < .3 && has('reeds') && W.biome(x, z) !== 4) DECO.push({ spr: 'reeds', x, z, y: hv, flip: rnd() < .5 ? -1 : 1 }); }
     /* landmarks */
-    const LM = [['stonecircle', 300, 330], ['skeleton', 410, 330], ['cave', 150, 160], ['ruins', 330, 300], ['shrine', 228, 392], ['skeleton', 180, 70], ['shrine', 120, 330], ['ruins', 470, 280], ['cave', 470, 120]];
+    const LM = [['frozenmammoth', 452, 168], ['tarpit', 330, 96], ['tarpit', 436, 448], ['stonecircle', 300, 330], ['skeleton', 410, 330], ['cave', 150, 160], ['ruins', 330, 300], ['shrine', 228, 392], ['skeleton', 180, 70], ['shrine', 120, 330], ['ruins', 470, 280], ['cave', 470, 120]];
     for (const [k, x, z] of LM) if (has(k)) { const p = freeSpot(x, z, 3); const b = placeBld(k, -2, p[0], p[1], { spr: k, hp: 99999 }); b.deco = true; }
     /* nests (eggs for the hatchery) guarded by the land's beasts */
     const NP = [[200, 400], [330, 410], [150, 230], [60, 330], [120, 200], [270, 150], [330, 110], [460, 160], [400, 230], [430, 380], [470, 450], [300, 200], [200, 280]];
@@ -413,7 +413,9 @@ const GAME = (() => {
   /* ---------- drawing */
   function draw(now) {
     const ALPHA = { tint: null };
-    for (const d of DECO) CARDS.put(d.spr, 'stand', 'se', 0, d.x, d.y, d.z, d.flip < 0 ? { flip: -1 } : null);
+    for (const d of DECO) { if (d.loop == null) { const S0 = CARDS.sprite(d.spr); d.loop = S0 && S0.anims.loop ? CARDS.len(d.spr, 'loop') : 0; }
+      if (d.loop) CARDS.put(d.spr, 'loop', 'se', Math.floor(now * 7 + d.x) % d.loop, d.x, d.y, d.z, d.flip < 0 ? { flip: -1 } : null); else CARDS.put(d.spr, 'stand', 'se', 0, d.x, d.y, d.z, d.flip < 0 ? { flip: -1 } : null);
+      if (d.spr === 'vent' || d.spr === 'geyser') CARDS.glow(d.x, d.y + .4, d.z, d.spr === 'vent' ? 2.2 : 1.4, d.spr === 'vent' ? 0xff6a20 : 0xa0e0ff, .22 + .08 * Math.sin(now * 3 + d.x)); }
     for (const n of RESN) { if (n.gone) { if (n.stump) CARDS.put('stump', 'stand', 'se', 0, n.x, n.y, n.z, null); continue; } if (CARDS.put(n.spr, 'stand', 'se', 0, n.x, n.y, n.z, n.flip < 0 ? { flip: -1 } : null)) { const S0 = CARDS.sprite(n.spr); if (S0.long > 40) CARDS.blob(n.x + .3, n.y, n.z + .1, S0.long * W.TW * .28); } }
     for (const n of NESTS) { CARDS.put('nest', 'stand', 'se', 0, n.x, n.y, n.z, null); if (n.egg) { CARDS.put('egg', 'stand', 'se', 0, n.x, n.y + .2, n.z + .02, { flash: .25 + .25 * Math.sin(now * 4) }); CARDS.glow(n.x, n.y + .5, n.z, .9, 0xffe08a, .25 + .1 * Math.sin(now * 4)); } }
     for (const b of BLDS) {

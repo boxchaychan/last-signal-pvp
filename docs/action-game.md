@@ -4126,3 +4126,9 @@ then "3 D พิเซลนะ", "ห้ามใช้ troal" (no Tripo / tria
   biomes, rivals, chief, build menu, night, zoom out) and `node tools/qa/dino_bot.js [minutes] [out]` (a rule bot plays; prints the state every
   2 minutes). Last bot runs: raids reach the village and are beaten, the bot took down เผ่าขนนก around minute 23; wood is the usual bottleneck.
 - Ideas not done yet: walls blocking raids by pathing (they are buildings, raiders hit them on the way), the level-grinding game on the same map.
+- 2026-12-02 night, batch 2: a second set of 18 map props was written in `tools/art/dino_jobs.py` (phase 2: acacia, termite mound, dry bush,
+  driftwood, palm, ice crystal, frost bush, frozen mammoth, steam vent, obsidian, willow, hibiscus, giant mushroom, tar pit, flowers, fern patch,
+  pebbles, tracks) but NOT made: the PixelLab balance was 0 when they were sent (2000 of 2000 used; the last ~24 went to another client after
+  the check). The code already places them (`FLORA` + landmarks in `dino/game.js`) and skips them while their art is missing; after the reset
+  on 2026-12-08, on the owner's "เจน", run `python3 tools/art/dino_gen.py` (about 18 credits) then `python3 tools/art/dino_pack.py`.
+  Also in batch 2: animated map props play their loop, steam vents / geysers glow.
