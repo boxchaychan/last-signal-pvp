@@ -2,7 +2,8 @@
 <!-- Picture sheets of the KayKit models we hold. ?set=adv (default): Adventurers 2.0 + the large mannequin, standing and attacking;
      ?set=skel: the 4 skeletons; ?set=hex: a sample battlefield from the Medieval Hexagon pack with both casts on it (a mock-up, not a game);
      ?set=play: the same board as a mock SCREEN of the planned AI-arena game (orders phase: arrows, fog, panels), to show the owner how it plays.
-     `node tools/art/kaykit_lookbook.js out.png [set]` saves one (it serves the repo root itself). -->
+     `node tools/art/kaykit_lookbook.js out.png [set]` saves one (it serves the repo root itself).
+     Drawn with the STUDIO LOOK of aiarena/studio.js (matte materials, key / fill / rim lights, ambient occlusion, bloom, film curve); &look=plain = the old flat lighting, &pr=1 = no 2x supersampling. -->
 <html lang="th"><head><meta charset="utf-8"><title>KayKit lookbook</title>
 <style>
 @font-face { font-family: Kanit; src: url(../../art/gem/font/kanit-thai-600-normal.woff2); font-weight: 600; unicode-range: U+0E00-0E7F; }
@@ -29,10 +30,10 @@ h1 { position: absolute; left: 30px; top: 8px; margin: 0; font-size: 34px; color
 #steps { left: 16px; right: 16px; bottom: 12px; height: 124px; display: flex; align-items: stretch; padding: 8px; gap: 8px; }
 #steps div { flex: 1; border-radius: 10px; background: #1a2440; padding: 6px 12px; font-size: 17px; line-height: 1.25; color: #cfdcf5; } #steps b { display: block; font-size: 21px; color: #ffd24a; font-weight: 600; } #steps .now { background: #1d4c85; outline: 2px solid #4aa3ff; }
 </style></head><body><div id="wrap"><canvas id="c" width="1800" height="1150"></canvas><h1 id="h1"></h1><div class="r" id="sub"></div></div>
-<script src="../../vendor/threejs/three.min.js"></script><script src="../../vendor/threejs/GLTFLoader.js"></script><script src="../../vendor/threejs/SkeletonUtils.js"></script>
+<script src="../../vendor/threejs/three.min.js"></script><script src="../../vendor/threejs/GLTFLoader.js"></script><script src="../../vendor/threejs/SkeletonUtils.js"></script><script src="../../aiarena/studio.js"></script>
 <script>
 (async () => {
-const SET = (location.search.match(/set=(\w+)/) || [])[1] || 'adv';
+const SET = (location.search.match(/set=(\w+)/) || [])[1] || 'adv', LOOK = !/look=plain/.test(location.search), PR = +(location.search.match(/pr=([\d.]+)/) || [])[1] || 2;
 const K = '../../art/incoming/kaykit/', CH = K + 'adventurers_2.0/characters/', AS = K + 'adventurers_2.0/assets/', AN = K + 'character_animations/', SK = K + 'skeletons_1.0/characters/', SA = K + 'skeletons_1.0/assets/', HX = K + 'medieval_hexagon/gltf/';
 const L = new THREE.GLTFLoader(), cache = {}, load = u => cache[u] = cache[u] || new Promise((ok, no) => { document.title = 'load ' + u; L.load(u, ok, null, no); });
 /* key: [Thai name, role, file, right hand, left hand, idle clip, attack clip, time into the attack (0-1)] */
@@ -49,7 +50,7 @@ const CAST = {
   Skeleton_Rogue: ['โจรกระดูก', 'ยิงหน้าไม้', SK + 'Skeleton_Rogue.glb', SA + 'Skeleton_Crossbow', null, 'Idle', '1H_Ranged_Shoot', .3],
   Skeleton_Mage: ['จอมเวทกระดูก', 'เวท ไม้เท้า', SK + 'Skeleton_Mage.glb', SA + 'Skeleton_Staff', null, 'Idle', 'Spellcast_Shoot', .4],
 };
-const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputEncoding = THREE.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(PR); R.setSize(1800, 1150); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const sc = new THREE.Scene(); sc.background = new THREE.Color(/hex|play/.test(SET) ? 0x2a3b5c : 0x1b2233);
 const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x59503f, .85); sc.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; sc.add(sun); sc.add(sun.target);
@@ -60,7 +61,8 @@ for (const f of ['CombatMelee', 'General']) for (const c of (await load(AN + 'Ri
    the bow's string is on its -x side and lands on the FAR side of the bow hand -> half a turn round its long axis; the crossbows point along +z = out to the
    character's right -> a quarter turn so they point where the hand aims. (The games' art/tribe3d/people/weapons.glb has this baked in: tools/art/kaykit_weapon_turn.js.) */
 const TURN = { bow_withString: [0, 0, Math.PI], bow: [0, 0, Math.PI], crossbow_1handed: [0, Math.PI / 2, 0], crossbow_2handed: [0, Math.PI / 2, 0], Skeleton_Crossbow: [0, Math.PI / 2, 0] };
-const shadows = o => o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+const shadows = o => { o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } }); if (LOOK) STUDIO.matte(o); };
+let stage = { target: new THREE.Vector3(), span: 16, ao: .8, backdrop: [0x2f3858, 0x090b12] };   /* what the studio lights + post need to know about this set */
 /* one posed character: its own clips first (skeletons carry theirs), then the shared Rig_Medium / Rig_Large ones */
 async function unit(key, attack) { const [, , file, rh, lh, idle, atk, t] = CAST[key], g = await load(file), o = THREE.SkeletonUtils.clone(g.scene); shadows(o);
   for (const [slot, w] of [['handslotr', rh], ['handslotl', lh]]) if (w) { const b = o.getObjectByName(slot); if (b) { const m = (await load(w + '.gltf')).scene.clone(), tr = TURN[w.split('/').pop()]; if (tr) m.rotation.set(...tr); shadows(m); b.add(m); } }
@@ -81,11 +83,13 @@ if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below 
   const n = LIST.length, vw = n < 6 ? 21 : 26, vh = vw * H / W, k = vw / 26, DX = n < 6 ? 4.2 : 3.5, X0 = -DX * (n - 1) / 2, ROWY = [4.9 * k, -3.3 * k], S = (n < 6 ? 1.42 : 1.5);
   cam = new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, .1, 200); cam.position.set(0, 3.2 * k + 7, 30); cam.lookAt(0, 3.2 * k, 0); cam.updateMatrixWorld();
   sun.position.set(-6, 12, 10); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 });
-  for (const y of ROWY) { const g = new THREE.Mesh(new THREE.BoxGeometry(DX * n + .4, .3, 3.4), new THREE.MeshStandardMaterial({ color: 0x34415e, roughness: 1 })); g.position.set(0, y - .15, 0); g.receiveShadow = true; sc.add(g); }
+  for (const y of ROWY) { const g = new THREE.Mesh(new THREE.BoxGeometry(DX * n + .4, .3, 3.4), new THREE.MeshStandardMaterial({ color: LOOK ? new THREE.Color(0x2c3555).convertSRGBToLinear() : 0x34415e, roughness: 1 })); g.position.set(0, y - .15, 0); g.receiveShadow = true; sc.add(g); }
+  stage.target.set(0, 3.2 * k - 1, 0);
   for (let i = 0; i < n; i++) for (let row = 0; row < 2; row++) { const o = await unit(LIST[i], row); o.scale.setScalar(LIST[i] === 'Mannequin_Large' ? 1.05 : S); o.position.set(X0 + i * DX, ROWY[row], 0); o.rotation.y = row ? .55 : .3; sc.add(o);
     if (!row) label(new THREE.Vector3(X0 + i * DX, ROWY[0] - .3, 1.7), cam, CAST[LIST[i]][0] + '<small>' + CAST[LIST[i]][1] + '</small>'); }
 } else {   /* sample battlefield: pointy-top hexes 2 wide, rows 1.732 apart, odd rows shifted by 1 */
   h1.textContent = 'ตัวอย่างสนามรบ 3D จากชุดที่โหลดมา'; sub.textContent = 'ชุดแผนที่หกเหลี่ยม + ตัวละครคน (ฝั่งน้ำเงิน) + โครงกระดูก (ฝั่งแดง) · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
+  stage = { target: new THREE.Vector3(10.5, 0, 5), span: 19, ao: .4, backdrop: [0x34486e, 0x121829], dir: new THREE.Vector3(-.62, 1, .4), ambient: .5, key: 1.0 };   /* a steep key: bright tops, darker sides, like the pack's own pictures */
   hemi.intensity = .5; sun.intensity = .62; rim.intensity = .25;   /* the tile colours are bright: the sheet lighting burns the grass to yellow */
   const MAP = ['mmfgghggfmm', 'fgggfggggGF', 'gggggwggggg', 'ggggwwggggg', 'gggggwwgggg', 'gggggwggggg', 'FggggggfggF', 'mhggfggghmm'];
   const DECO = { f: 'decoration/nature/trees_A_large', F: 'decoration/nature/trees_B_large', m: 'decoration/nature/mountain_A_grass_trees', h: 'decoration/nature/hills_A_trees', G: 'decoration/nature/trees_B_medium' };
@@ -98,8 +102,10 @@ if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below 
   const E = Math.PI / 2, Wd = -Math.PI / 2;
   for (const [k2, c, r, a, dx, dz] of [['Knight', 3, 3, 1, .3, 0], ['Barbarian', 4, 5, 1, 0, 0], ['Knight', 3, 4, 0, .2, 0], ['Rogue', 4, 2, 1, 0, 0], ['Ranger', 2, 3, 1, 0, 0], ['Rogue_Hooded', 3, 5, 1, 0, 0], ['Mage', 2, 4, 1, .3, 0], ['Ranger', 3, 2, 0, -.2, 0]]) await stand(k2, c, r, E, a, dx, dz);
   for (const [k2, c, r, a, dx, dz] of [['Skeleton_Warrior', 6, 3, 1, 0, 0], ['Skeleton_Warrior', 7, 4, 0, -.3, 0], ['Skeleton_Minion', 6, 5, 1, .2, -.35], ['Skeleton_Minion', 6, 5, 0, -.3, .35], ['Skeleton_Minion', 6, 2, 0, .1, .3], ['Skeleton_Minion', 6, 2, 1, -.3, -.3], ['Skeleton_Rogue', 7, 3, 1, .2, 0], ['Skeleton_Rogue', 7, 5, 0, .4, -.5], ['Skeleton_Mage', 8, 4, 1, 0, 0], ['Skeleton_Mage', 8, 3, 0, 0, 0]]) if (!PLAY || c < 8) await stand(k2, c, r, Wd, a, dx, dz);
-  const C = PLAY ? new THREE.Vector3(13.5, 0, 6.3) : new THREE.Vector3(10.5, 0, 5.0), vw = PLAY ? 31 : 24.6, vh = vw * H / W, el = 40 * Math.PI / 180; cam = new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, .1, 200);
-  cam.position.set(C.x, C.y + Math.sin(el) * 60, C.z + Math.cos(el) * 60); cam.lookAt(C); cam.updateMatrixWorld();
+  const C = PLAY ? new THREE.Vector3(13.5, 0, 6.3) : new THREE.Vector3(10.5, 0, 5.0), vw = PLAY ? 31 : 24.6, vh = vw * H / W, el = 42 * Math.PI / 180, FOV = 26, dist = LOOK ? vh * .5 / Math.tan(FOV * Math.PI / 360) * (PLAY ? 1.03 : 1.07) : 60;   /* studio look: a long lens instead of the flat orthographic view */
+  cam = LOOK ? new THREE.PerspectiveCamera(FOV, W / H, 1, 300) : new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, .1, 200);
+  if (LOOK) C.z += PLAY ? 1.2 : 1.6;   /* the long lens grows the near rows: aim a little nearer */
+  cam.position.set(C.x, C.y + Math.sin(el) * dist, C.z + Math.cos(el) * dist); cam.lookAt(C); cam.updateMatrixWorld();
   sun.position.set(10.5 - 14, 22, 5 + 8); sun.target.position.set(10.5, 0, 5); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 80 });
   if (PLAY) {   /* the ORDERS phase of a turn as the player sees it: reach of the picked unit, one arrow per order, fog over what nobody of ours sees */
     h1.remove(); sub.remove();
@@ -131,6 +137,11 @@ if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below 
 <div class="pn" id="steps"><div><b>1 เลือกเผ่า</b>6 เผ่า จุดเด่นจุดอ่อนต่างกัน</div><div><b>2 จัดทัพ</b>ใช้แต้มซื้อทหาร + ยูนิตพิเศษ วางฝั่งตัวเอง</div><div class="now"><b>3 สั่งการ</b>สั่งทุกตัว: เดิน ตี ยิง ตั้งรับ สกิล</div><div><b>4 เดินพร้อมกัน</b>ทุกฝ่ายส่งแล้ว เกมเล่นผลให้ดูเป็น 3D</div><div><b>5 ชนะ</b>ยึดปราสาท หรือแต้มมากกว่าเมื่อครบ 30 ตา</div></div>`);
   }
 }
-document.title = 'fonts'; await Promise.race([document.fonts.load('600 20px Kanit', 'กA'), new Promise(r => setTimeout(r, 4000))]); document.title = 'render'; R.render(sc, cam); window.READY = true;
+document.title = 'fonts'; await Promise.race([document.fonts.load('600 20px Kanit', 'กA'), new Promise(r => setTimeout(r, 4000))]); document.title = 'render';
+if (LOOK) { sc.remove(hemi, sun, sun.target, rim); sc.background = null; R.setClearColor(0x000000, 1);
+  window.LIGHTS = STUDIO.lights(sc, Object.assign({ shadowMap: 4096 }, stage)); window.POST = STUDIO.post(R, { aoRadius: stage.ao, backdrop: stage.backdrop });
+  for (const kv of (location.search.match(/[?&]s_\w+=[-\d.]+/g) || [])) { const [k, v] = kv.slice(3).split('='); if (k in window.LIGHTS) window.LIGHTS[k].intensity = +v; else window.POST.set({ [k]: +v }); }   /* &s_ao=1.6 &s_key=.9 ... to tune */
+  window.POST.render(sc, cam); } else R.render(sc, cam);
+window.READY = true;
 })().catch(e => { document.title = 'ERR ' + e.message; console.error(e); });
 </script></body></html>
