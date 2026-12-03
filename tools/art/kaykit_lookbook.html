@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Picture sheets of the KayKit models we hold. ?set=adv (default): Adventurers 2.0 + the large mannequin, standing and attacking;
      ?set=skel: the 4 skeletons; ?set=hex: a sample battlefield from the Medieval Hexagon pack with both casts on it (a mock-up, not a game);
-     ?set=play: the same board as a mock SCREEN of the planned AI-arena game (orders phase: arrows, fog, panels), to show the owner how it plays.
+     ?set=map: a BIG 23 x 13 board with 3 lanes, forests, a hill, mountain ridges with passes, a river with 3 crossings (owner: the small one was too narrow,
+     "เปิดโอกาสให้ใช้ทุกกลยุทธ์"), each feature tagged with the tactic it allows; ?set=play: the small board as a mock SCREEN of the planned AI-arena game (orders phase: arrows, fog, panels), to show the owner how it plays.
      `node tools/art/kaykit_lookbook.js out.png [set]` saves one (it serves the repo root itself).
      Drawn with the STUDIO LOOK of aiarena/studio.js (matte materials, key / fill / rim lights, ambient occlusion, bloom, film curve); &look=plain = the old flat lighting, &pr=1 = no 2x supersampling. -->
 <html lang="th"><head><meta charset="utf-8"><title>KayKit lookbook</title>
@@ -15,7 +16,7 @@ canvas { position: absolute; left: 0; top: 0; }
 .t small { display: block; font-size: 17px; color: #ffd24a; }
 h1 { position: absolute; left: 30px; top: 8px; margin: 0; font-size: 34px; color: #ffd24a; text-shadow: 0 2px 0 #0008; }
 .r { position: absolute; left: 30px; top: 62px; font-size: 22px; color: #cfdcf5; text-shadow: 0 2px 0 #0008; }
-.tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 19px; padding: 2px 10px; border-radius: 9px; background: #101626e6; border: 2px solid #3d5078; }
+.tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 20px; padding: 2px 10px; border-radius: 9px; background: #101626e6; border: 2px solid #3d5078; }
 .tag.b { border-color: #4aa3ff; color: #bfe0ff; } .tag.r { border-color: #ff5a5a; color: #ffc9c9; } .tag.y { border-color: #ffd24a; color: #ffe9a8; }
 .pn { position: absolute; background: #101626f0; border: 2px solid #3d5078; border-radius: 14px; box-sizing: border-box; }
 #top { left: 16px; right: 16px; top: 12px; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 24px; }
@@ -29,6 +30,7 @@ h1 { position: absolute; left: 30px; top: 8px; margin: 0; font-size: 34px; color
 #ai { margin-top: 14px; padding: 9px 11px; border-radius: 10px; background: #0b0f1a; border: 1px dashed #5b6f99; font-size: 15px; line-height: 1.35; color: #9fe0a8; font-family: Consolas, monospace; } #ai b { color: #ffd24a; font-family: Kanit; font-weight: 600; font-size: 16px; }
 #steps { left: 16px; right: 16px; bottom: 12px; height: 124px; display: flex; align-items: stretch; padding: 8px; gap: 8px; }
 #steps div { flex: 1; border-radius: 10px; background: #1a2440; padding: 6px 12px; font-size: 17px; line-height: 1.25; color: #cfdcf5; } #steps b { display: block; font-size: 21px; color: #ffd24a; font-weight: 600; } #steps .now { background: #1d4c85; outline: 2px solid #4aa3ff; }
+#legend { left: 16px; right: 16px; bottom: 12px; padding: 10px 16px; font-size: 19px; line-height: 1.5; color: #cfdcf5; } #legend b { color: #ffd24a; font-weight: 600; } #legend span { display: inline-block; margin-right: 8px; padding: 0 10px; border-radius: 8px; background: #1a2440; border: 1.5px solid #3d5078; }
 </style></head><body><div id="wrap"><canvas id="c" width="1800" height="1150"></canvas><h1 id="h1"></h1><div class="r" id="sub"></div></div>
 <script src="../../vendor/threejs/three.min.js"></script><script src="../../vendor/threejs/GLTFLoader.js"></script><script src="../../vendor/threejs/SkeletonUtils.js"></script><script src="../../aiarena/studio.js"></script>
 <script>
@@ -51,7 +53,7 @@ const CAST = {
   Skeleton_Mage: ['จอมเวทกระดูก', 'เวท ไม้เท้า', SK + 'Skeleton_Mage.glb', SA + 'Skeleton_Staff', null, 'Idle', 'Spellcast_Shoot', .4],
 };
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputEncoding = THREE.sRGBEncoding; R.setPixelRatio(PR); R.setSize(1800, 1150); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-const sc = new THREE.Scene(); sc.background = new THREE.Color(/hex|play/.test(SET) ? 0x2a3b5c : 0x1b2233);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(/hex|play|map/.test(SET) ? 0x2a3b5c : 0x1b2233);
 const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x59503f, .85); sc.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; sc.add(sun); sc.add(sun.target);
 const rim = new THREE.DirectionalLight(0x9fc8ff, .55); rim.position.set(8, 6, -10); sc.add(rim);
@@ -75,8 +77,60 @@ async function unit(key, attack) { const [, , file, rh, lh, idle, atk, t] = CAST
 const W = 1800, H = 1150, wrap = document.getElementById('wrap');
 const label = (v, cam, html) => { const p = v.project(cam), d = document.createElement('div'); d.className = 't'; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H + 6) + 'px'; d.innerHTML = html; wrap.appendChild(d); };
 let cam;
+
+/* BIG MAP (set=map): even rows hold 23 hexes, odd rows 22, so the board mirrors exactly left / right. Three lanes (north / centre / south) split by mountain
+   ridges with passes, a river down the middle with three crossings (each a point to hold), forests to hide in, a raised hill to shoot from. */
+async function bigMap() {
+  stage = { target: new THREE.Vector3(22, 0, 10.4), span: 27, ao: .42, backdrop: [0x34486e, 0x121829], dir: new THREE.Vector3(-.62, 1, .4), ambient: .5, key: 1.0 };
+  h1.textContent = 'แมพใหญ่ขึ้น: 3 เลน เปิดให้ใช้ได้ทุกกลยุทธ์'; sub.textContent = '23 x 13 ช่อง (ตัวอย่างเดิม 11 x 8) · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
+  const WW = 23, HH = 13, len = r => WW - (r & 1), mir = (c, r) => len(r) - 1 - c, key = (c, r) => c + ',' + r;
+  const at = (c, r) => new THREE.Vector3(c * 2 + (r & 1), 0, r * 1.732);
+  const T = {}, set = (ch, list, both = true) => { for (const [c, r] of list) { T[key(c, r)] = ch; if (both) T[key(mir(c, r), r)] = ch; } };
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (r === 0 || r === HH - 1) T[key(c, r)] = (c * 5 + r) % 4 === 1 ? 'f' : 'm';   /* rim: mountains + woods */
+  set('m', [[0, 1], [0, 2], [0, 3], [0, 9], [0, 10], [0, 11], [1, 1], [1, 11]]);
+  set('m', [[5, 4], [6, 4], [7, 4], [5, 8], [6, 8], [7, 8]]);                                    /* the two ridges: passes stay open at c = 4 and c = 8..9 */
+  set('f', [[6, 2], [7, 2], [6, 3], [7, 3], [7, 1], [5, 10], [5, 11], [3, 2], [9, 9]]);           /* forests = cover */
+  set('h', [[7, 10], [8, 10], [7, 9], [8, 11]]);                                                  /* the raised hill */
+  set('r', [[9, 3], [4, 6], [9, 7], [3, 10]]);                                                    /* loose rocks / single trees, only looks */
+  for (let r = 1; r < HH - 1; r++) { if (r & 1) { T[key(10, r)] = 'w'; T[key(11, r)] = 'w'; } else T[key(11, r)] = 'w'; }   /* the river */
+  set('w', [[10, 4], [10, 8]]); for (const r of [2, 10]) T[key(11, r)] = 'x';                    /* wider pools; the north and south fords */
+  T[key(11, 6)] = 'b';                                                                            /* the bridge */
+  const up = (c, r) => T[key(c, r)] === 'h' ? .7 : 0;
+  const put = async (path, c, r, ry = 0, y = 0) => { const o = (await load(HX + path + '.gltf')).scene.clone(); shadows(o); o.position.copy(at(c, r)); o.position.y = y; o.rotation.y = ry; sc.add(o); return o; };
+  const DECO = { f: ['decoration/nature/trees_A_large', 'decoration/nature/trees_B_large', 'decoration/nature/trees_A_medium'], m: ['decoration/nature/mountain_A_grass_trees', 'decoration/nature/mountain_B_grass', 'decoration/nature/mountain_C_grass_trees', 'decoration/nature/mountain_A_grass'],
+    r: ['decoration/nature/rock_single_A', 'decoration/nature/tree_single_A', 'decoration/nature/rock_single_C', 'decoration/nature/tree_single_B'] };
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) { const ch = T[key(c, r)] || 'g', wet = ch === 'w' || ch === 'b', i = (c * 7 + r * 3);
+    await put(wet ? 'tiles/base/hex_water' : 'tiles/base/hex_grass', c, r, 0, up(c, r)); if (DECO[ch]) await put(DECO[ch][i % DECO[ch].length], c, r, i % 6 * Math.PI / 3);
+    if (ch === 'b') await put('buildings/neutral/building_bridge_A', c, r, Math.PI / 2); }
+  const BLD = [['castle', 1, 6, 0], ['barracks', 1, 5, 0], ['archeryrange', 1, 7, 0], ['home_A', 0, 6, 1], ['windmill', 0, 5, 0], ['market', 0, 7, 0], ['tower_A', 4, 5, 0], ['tower_A', 4, 7, 0], ['blacksmith', 2, 4, 0], ['home_B', 2, 8, 2], ['tower_B', 3, 2, 0], ['tower_B', 3, 10, 0]];
+  for (const [n, c, r, ry] of BLD) { if (T[key(c, r)] === 'f') continue; await put('buildings/blue/building_' + n + '_blue', c, r, ry * Math.PI / 3); await put('buildings/red/building_' + n + '_red', mir(c, r), r, -ry * Math.PI / 3); }
+  for (const [c, r] of [[11, 2], [11, 6], [11, 10]]) await put('decoration/props/flag_yellow', c, r, 0, T[key(c, r)] === 'b' ? .25 : 0);
+  const US = .8, E = Math.PI / 2, Wd = -Math.PI / 2, stand = async (k2, c, r, face, atk, dx = 0, dz = 0) => { const o = await unit(k2, atk); o.scale.setScalar(US); o.position.copy(at(c, r)); o.position.x += dx; o.position.z += dz; o.position.y = up(c, r); o.rotation.y = face; sc.add(o); };
+  for (const [k2, c, r, a, dx, dz] of [['Knight', 10, 6, 1, 0, 0], ['Knight', 9, 5, 0, 0, 0], ['Knight', 9, 6, 0, -.2, .3], ['Mage', 8, 6, 1, 0, 0], ['Ranger', 8, 5, 0, 0, 0],            /* centre: hold the bridge */
+    ['Rogue', 8, 2, 1, 0, 0], ['Barbarian', 8, 1, 1, 0, 0], ['Rogue', 8, 3, 0, 0, 0],                                                                                             /* north: flank from the woods */
+    ['Ranger', 8, 10, 1, 0, 0], ['Rogue_Hooded', 7, 10, 1, 0, 0], ['Ranger', 7, 9, 0, 0, 0],                                                                                      /* south: shooters on the hill */
+    ['Knight', 3, 6, 0, 0, 0], ['Barbarian', 4, 8, 0, 0, 0]]) await stand(k2, c, r, E, a, dx, dz);                                                                                /* reserve + the pass */
+  for (const [k2, c, r, a, dx, dz] of [['Skeleton_Warrior', 12, 6, 1, 0, 0], ['Skeleton_Warrior', 12, 5, 0, 0, 0], ['Skeleton_Mage', 13, 6, 1, 0, 0], ['Skeleton_Minion', 13, 2, 1, .2, -.3], ['Skeleton_Minion', 13, 2, 0, -.3, .35],
+    ['Skeleton_Minion', 12, 3, 1, 0, 0], ['Skeleton_Minion', 12, 10, 1, .2, -.3], ['Skeleton_Minion', 12, 10, 0, -.3, .35], ['Skeleton_Rogue', 14, 10, 1, 0, 0], ['Skeleton_Warrior', 14, 7, 0, 0, 0]]) await stand(k2, c, r, Wd, a, dx, dz);
+  const C = new THREE.Vector3(22, 0, 11.3), vw = 50, vh = vw * H / W, el = 60 * Math.PI / 180, FOV = 26, dist = vh * .5 / Math.tan(FOV * Math.PI / 360) * 1.02;
+  cam = new THREE.PerspectiveCamera(FOV, W / H, 1, 400); cam.position.set(C.x, Math.sin(el) * dist, C.z + Math.cos(el) * dist); cam.lookAt(C); cam.updateMatrixWorld();
+  const flat = (col, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(col).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false });
+  const plate = (c, r, col, op, rad = 1.06) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, .04, 6), flat(col, op)); m.position.copy(at(c, r)); m.position.y = up(c, r) + .06; sc.add(m); };
+  const arrow = (c0, r0, c1, r1, col) => { const a = at(c0, r0), b = at(c1, r1), d = b.clone().sub(a), ln = d.length(), g = new THREE.Group(), mat = flat(col, .95);
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(.34, .05, ln - 1.45), mat); sh.position.z = (ln - 1.45) / 2 + .6; g.add(sh); const hd = new THREE.Mesh(new THREE.ConeGeometry(.55, .95, 3), mat); hd.rotation.x = Math.PI / 2; hd.scale.z = .18; hd.position.z = ln - .55; g.add(hd);
+    g.position.copy(a); g.position.y = Math.max(up(c0, r0), up(c1, r1)) + .14; g.rotation.y = Math.atan2(d.x, d.z); sc.add(g); };
+  for (const [c, r] of [[11, 2], [11, 6], [11, 10]]) plate(c, r, 0xffd24a, .5);
+  arrow(8, 2, 11, 2, 0x2f8cff); arrow(8, 10, 12, 10, 0xff3030); arrow(4, 8, 4, 10, 0x2f8cff); arrow(12, 3, 9, 4, 0xff3030); plate(10, 6, 0x4aa3ff, .4); plate(9, 5, 0x4aa3ff, .4); plate(9, 6, 0x4aa3ff, .4);
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (c * 2 + (r & 1) >= 31 && !(c === mir(1, 6) && r === 6)) plate(c, r, 0x0a1022, .6, 1.16);   /* fog */
+  for (const [c, r, cls, txt, dy] of [[5, 1, '', 'ป่า: ซ่อนตัว ซุ่มตี', 1.4], [11, 1, 'y', 'จุดยึดเหนือ (ทางข้าม)', 1.2], [11, 7, 'y', 'สะพานกลาง: คอขวด ตั้งรับง่าย', .4], [11, 11, 'y', 'จุดยึดใต้ (ทางข้าม)', .3], [6, 11, 'b', 'เนินสูง: ยิงไกลกว่า เห็นไกลกว่า', .3],
+    [5, 4, '', 'สันเขา: ผ่านไม่ได้ บังการยิง', 2.4], [3, 9, 'b', 'ช่องเขา: สลับเลนได้', .3], [1, 6, 'b', 'ปราสาทเรา', 4.8], [mir(1, 6), 6, 'r', 'ปราสาทศัตรู', 4.8], [19, 8, '', 'หมอก: ต้องส่งคนไปสอดแนม', .8], [14, 3, 'r', 'ศัตรูตีโอบ', .3]]) {
+    const p = at(c, r); p.y = dy; p.project(cam); const d = document.createElement('div'); d.className = 'tag ' + cls; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H) + 'px'; d.textContent = txt; wrap.appendChild(d); }
+  for (const [r, txt] of [[2, 'เลนเหนือ'], [6, 'เลนกลาง'], [10, 'เลนใต้']]) { const p = at(16.4, r); p.y = .2; p.project(cam); const d = document.createElement('div'); d.className = 'tag'; d.style.cssText = 'font-size:24px;color:#fff;background:#0a1022b0;border-color:#8fa5d0'; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H + 18) + 'px'; d.textContent = txt; wrap.appendChild(d); }
+  wrap.insertAdjacentHTML('beforeend', '<div class="pn" id="legend"><b>กลยุทธ์ที่แมพนี้เปิดให้ใช้:</b> <span>บุกตรงกลาง</span><span>ตีโอบเหนือ / ใต้</span><span>ตั้งรับที่คอขวด</span><span>ซุ่มในป่า</span><span>ยึดที่สูงแล้วยิง</span><span>แย่งจุดยึดเก็บแต้ม</span><span>สอดแนมในหมอก</span><span>สลับเลนผ่านช่องเขา</span><span>ลอบตีปราสาท</span></div>');
+}
 const PLAY = SET === 'play';
-if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below */
+if (SET === 'map') await bigMap();
+else if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below */
   const LIST = SET === 'skel' ? ['Skeleton_Warrior', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Mage'] : ['Knight', 'Barbarian', 'Rogue', 'Rogue_Hooded', 'Ranger', 'Mage', 'Mannequin_Large'];
   h1.textContent = SET === 'skel' ? 'ชุดโครงกระดูก KayKit (โหลดมาใหม่ ฟรี CC0)' : 'โมเดล KayKit ที่เรามี (ฟรี CC0)';
   sub.textContent = SET === 'skel' ? 'แถวบน: ท่ายืน · แถวล่าง: ท่าโจมตี (มีท่าในตัว 90 กว่าท่า และเล่นท่าชุดเดียวกับตัวละครคนได้)' : 'แถวบน: ท่ายืน · แถวล่าง: ท่าโจมตี (มีท่าให้ใช้ 130 กว่าท่า ใช้ร่วมกันทุกตัว)';
