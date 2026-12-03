@@ -7,5 +7,6 @@ const srv = http.createServer((q, s) => { const f = path.join(ROOT, decodeURICom
 srv.listen(0, async () => { const b = await chromium.launch({ args: process.env.SW ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] })   /* the PC's graphics card; SW=1 = software drawing */, pg = await (await b.newContext({ viewport: { width: 1800, height: 1150 } })).newPage();
   pg.on('pageerror', e => console.log('ERR', e.message)); pg.on('console', m => m.type() === 'error' && console.log('console', m.text()));
   await pg.goto('http://localhost:' + srv.address().port + '/tools/art/kaykit_lookbook.html?set=' + (process.argv[3] || 'adv') + (process.env.DBG ? '&dbg=1' : '') + (process.argv[4] || ''))   /* 4th argument = extra query, e.g. "&look=plain" or "&s_ao=1.6" */; await pg.waitForFunction(() => window.READY, null, { timeout: 90000 }).catch(async () => { console.log('STUCK AT', await pg.title()); process.exit(1); });
+  { const mi = await pg.evaluate(() => window.MAPINFO); if (mi) console.log('map', JSON.stringify(mi)); }
   if (process.env.DBG) console.log((await pg.evaluate(() => window.DBG || [])).join(String.fromCharCode(10)));
   await pg.locator('#wrap').screenshot({ path: process.argv[2] || 'kaykit_lookbook.png' }); await b.close(); srv.close(); });

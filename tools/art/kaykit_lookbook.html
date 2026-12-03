@@ -78,23 +78,29 @@ const W = 1800, H = 1150, wrap = document.getElementById('wrap');
 const label = (v, cam, html) => { const p = v.project(cam), d = document.createElement('div'); d.className = 't'; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H + 6) + 'px'; d.innerHTML = html; wrap.appendChild(d); };
 let cam;
 
-/* BIG MAP (set=map): even rows hold 23 hexes, odd rows 22, so the board mirrors exactly left / right. Three lanes (north / centre / south) split by mountain
-   ridges with passes, a river down the middle with three crossings (each a point to hold), forests to hide in, a raised hill to shoot from. */
+/* BIG MAP (set=map, &w=35&h=21 by default; w odd, h = 13 / 17 / 21 so the centre row is an even one): even rows hold w hexes, odd rows w - 1, so the board
+   mirrors exactly left / right. Three lanes (north / centre / south) split by mountain ridges with passes, a river down the middle with three crossings
+   (each a point to hold), forests to hide in, hills to shoot from, neutral outposts half way, a lake that forks the centre lane. Everything is placed
+   from the size, so other sizes draw the same plan (the 23 x 13 one shown first: &w=23&h=13). */
 async function bigMap() {
-  stage = { target: new THREE.Vector3(22, 0, 10.4), span: 27, ao: .42, backdrop: [0x34486e, 0x121829], dir: new THREE.Vector3(-.62, 1, .4), ambient: .5, key: 1.0 };
-  h1.textContent = 'แมพใหญ่ขึ้น: 3 เลน เปิดให้ใช้ได้ทุกกลยุทธ์'; sub.textContent = '23 x 13 ช่อง (ตัวอย่างเดิม 11 x 8) · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
-  const WW = 23, HH = 13, len = r => WW - (r & 1), mir = (c, r) => len(r) - 1 - c, key = (c, r) => c + ',' + r;
-  const at = (c, r) => new THREE.Vector3(c * 2 + (r & 1), 0, r * 1.732);
-  const T = {}, set = (ch, list, both = true) => { for (const [c, r] of list) { T[key(c, r)] = ch; if (both) T[key(mir(c, r), r)] = ch; } };
-  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (r === 0 || r === HH - 1) T[key(c, r)] = (c * 5 + r) % 4 === 1 ? 'f' : 'm';   /* rim: mountains + woods */
-  set('m', [[0, 1], [0, 2], [0, 3], [0, 9], [0, 10], [0, 11], [1, 1], [1, 11]]);
-  set('m', [[5, 4], [6, 4], [7, 4], [5, 8], [6, 8], [7, 8]]);                                    /* the two ridges: passes stay open at c = 4 and c = 8..9 */
-  set('f', [[6, 2], [7, 2], [6, 3], [7, 3], [7, 1], [5, 10], [5, 11], [3, 2], [9, 9]]);           /* forests = cover */
-  set('h', [[7, 10], [8, 10], [7, 9], [8, 11]]);                                                  /* the raised hill */
-  set('r', [[9, 3], [4, 6], [9, 7], [3, 10]]);                                                    /* loose rocks / single trees, only looks */
-  for (let r = 1; r < HH - 1; r++) { if (r & 1) { T[key(10, r)] = 'w'; T[key(11, r)] = 'w'; } else T[key(11, r)] = 'w'; }   /* the river */
-  set('w', [[10, 4], [10, 8]]); for (const r of [2, 10]) T[key(11, r)] = 'x';                    /* wider pools; the north and south fords */
-  T[key(11, 6)] = 'b';                                                                            /* the bridge */
+  const WW = +(location.search.match(/[?&]w=(\d+)/) || [])[1] || 35, HH = +(location.search.match(/[?&]h=(\d+)/) || [])[1] || 21, BIG = WW > 27;
+  const cx = (WW - 1) / 2, R0 = (HH - 1) / 2, d = Math.round((HH - 5) / 4), nr = 2, sr = HH - 3, q = Math.round(cx / 2), ZC = R0 * 1.732;
+  stage = { target: new THREE.Vector3(WW - 1, 0, ZC), span: WW + 4, ao: .42, backdrop: [0x34486e, 0x121829], dir: new THREE.Vector3(-.62, 1, .4), ambient: .5, key: 1.0 };
+  h1.textContent = 'แมพกว้างขึ้นอีก: ' + WW + ' x ' + HH + ' ช่อง'; sub.textContent = 'ใหญ่กว่าภาพที่แล้ว (23 x 13) ราว ' + (WW * HH / 299).toFixed(1) + ' เท่า · 3 เลน + ทางแยก + ป้อมกลางทาง · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
+  const len = r => WW - (r & 1), mir = (c, r) => len(r) - 1 - c, key = (c, r) => c + ',' + r, at = (c, r) => new THREE.Vector3(c * 2 + (r & 1), 0, r * 1.732);
+  const T = {}, set = (ch, list) => { for (const [c, r] of list) if (r > 0 && r < HH - 1 && c >= 0) { T[key(c, r)] = ch; T[key(mir(c, r), r)] = ch; } };
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (r === 0 || r === HH - 1) T[key(c, r)] = (c * 5 + r) % 4 === 1 ? 'f' : 'm';      /* rim: mountains + woods */
+  for (let r = 1; r < HH - 1; r++) if (Math.abs(r - R0) > 2) { set('m', [[0, r]]); if (r === 1 || r === HH - 2) set('m', [[1, r]]); }
+  for (let r = 1; r < HH - 1; r++) for (let c = 2; c < cx - 1; c++) { const hsh = (c * 73 + r * 151 + c * r * 7) % 29; if (hsh === 3) set('f', [[c, r]]); else if (hsh === 11) set('r', [[c, r]]); }   /* scattered trees / rocks */
+  const pass = BIG ? Math.round((5 + cx - 4) / 2) : -1; for (let c = 5; c <= cx - 4; c++) if (c !== pass) set('m', [[c, R0 - d], [c, R0 + d]]);        /* the two ridges; passes at c = 4, the middle, and by the river */
+  set('f', [[cx - 5, nr], [cx - 4, nr], [cx - 5, nr + 1], [cx - 4, nr + 1], [cx - 4, nr - 1], [q - 1, sr], [q - 1, sr + 1], [3, nr], [cx - 2, sr - 1]]);     /* forests = cover */
+  if (BIG) set('f', [[q, nr + 1], [q + 1, nr + 2], [q, nr + 2], [q + 3, R0 - 2], [q + 3, R0 + 2], [cx - 3, R0 - 2]]);
+  set('h', [[cx - 4, sr], [cx - 3, sr], [cx - 4, sr - 1], [cx - 3, sr + 1]]); if (BIG) set('h', [[q + 2, sr - 1], [q + 2, sr - 2], [cx - 5, R0], [cx - 5, R0 + 1]]);   /* raised hills */
+  if (BIG) set('w', [[q + 1, R0], [q + 1, R0 - 1], [q + 2, R0 + 1], [q + 2, R0]]);                                                                      /* a lake forks the centre lane */
+  for (let r = 1; r < HH - 1; r++) { if (r & 1) { T[key(cx - 1, r)] = 'w'; T[key(cx, r)] = 'w'; } else T[key(cx, r)] = 'w'; }                             /* the river */
+  set('w', [[cx - 1, R0 - 2], [cx - 1, R0 + 2]]); for (const r of [nr, sr]) T[key(cx, r)] = 'x'; T[key(cx, R0)] = 'b';                                  /* pools; the two fords; the bridge */
+  const OUT = BIG ? [[q, nr], [q, R0 + 2], [q, sr]] : []; for (const [c, r] of OUT) { delete T[key(c, r)]; delete T[key(mir(c, r), r)]; }                 /* neutral outposts half way */
+  for (const [c, r] of [[1, R0], [1, R0 - 1], [1, R0 + 1], [0, R0], [0, R0 - 1], [0, R0 + 1], [4, R0 - 1], [4, R0 + 1], [2, R0 - 2], [2, R0 + 2], [3, R0], [2, R0], [4, R0 + d], [4, R0 - d]]) { delete T[key(c, r)]; delete T[key(mir(c, r), r)]; }
   const up = (c, r) => T[key(c, r)] === 'h' ? .7 : 0;
   const put = async (path, c, r, ry = 0, y = 0) => { const o = (await load(HX + path + '.gltf')).scene.clone(); shadows(o); o.position.copy(at(c, r)); o.position.y = y; o.rotation.y = ry; sc.add(o); return o; };
   const DECO = { f: ['decoration/nature/trees_A_large', 'decoration/nature/trees_B_large', 'decoration/nature/trees_A_medium'], m: ['decoration/nature/mountain_A_grass_trees', 'decoration/nature/mountain_B_grass', 'decoration/nature/mountain_C_grass_trees', 'decoration/nature/mountain_A_grass'],
@@ -102,34 +108,105 @@ async function bigMap() {
   for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) { const ch = T[key(c, r)] || 'g', wet = ch === 'w' || ch === 'b', i = (c * 7 + r * 3);
     await put(wet ? 'tiles/base/hex_water' : 'tiles/base/hex_grass', c, r, 0, up(c, r)); if (DECO[ch]) await put(DECO[ch][i % DECO[ch].length], c, r, i % 6 * Math.PI / 3);
     if (ch === 'b') await put('buildings/neutral/building_bridge_A', c, r, Math.PI / 2); }
-  const BLD = [['castle', 1, 6, 0], ['barracks', 1, 5, 0], ['archeryrange', 1, 7, 0], ['home_A', 0, 6, 1], ['windmill', 0, 5, 0], ['market', 0, 7, 0], ['tower_A', 4, 5, 0], ['tower_A', 4, 7, 0], ['blacksmith', 2, 4, 0], ['home_B', 2, 8, 2], ['tower_B', 3, 2, 0], ['tower_B', 3, 10, 0]];
-  for (const [n, c, r, ry] of BLD) { if (T[key(c, r)] === 'f') continue; await put('buildings/blue/building_' + n + '_blue', c, r, ry * Math.PI / 3); await put('buildings/red/building_' + n + '_red', mir(c, r), r, -ry * Math.PI / 3); }
-  for (const [c, r] of [[11, 2], [11, 6], [11, 10]]) await put('decoration/props/flag_yellow', c, r, 0, T[key(c, r)] === 'b' ? .25 : 0);
-  const US = .8, E = Math.PI / 2, Wd = -Math.PI / 2, stand = async (k2, c, r, face, atk, dx = 0, dz = 0) => { const o = await unit(k2, atk); o.scale.setScalar(US); o.position.copy(at(c, r)); o.position.x += dx; o.position.z += dz; o.position.y = up(c, r); o.rotation.y = face; sc.add(o); };
-  for (const [k2, c, r, a, dx, dz] of [['Knight', 10, 6, 1, 0, 0], ['Knight', 9, 5, 0, 0, 0], ['Knight', 9, 6, 0, -.2, .3], ['Mage', 8, 6, 1, 0, 0], ['Ranger', 8, 5, 0, 0, 0],            /* centre: hold the bridge */
-    ['Rogue', 8, 2, 1, 0, 0], ['Barbarian', 8, 1, 1, 0, 0], ['Rogue', 8, 3, 0, 0, 0],                                                                                             /* north: flank from the woods */
-    ['Ranger', 8, 10, 1, 0, 0], ['Rogue_Hooded', 7, 10, 1, 0, 0], ['Ranger', 7, 9, 0, 0, 0],                                                                                      /* south: shooters on the hill */
-    ['Knight', 3, 6, 0, 0, 0], ['Barbarian', 4, 8, 0, 0, 0]]) await stand(k2, c, r, E, a, dx, dz);                                                                                /* reserve + the pass */
-  for (const [k2, c, r, a, dx, dz] of [['Skeleton_Warrior', 12, 6, 1, 0, 0], ['Skeleton_Warrior', 12, 5, 0, 0, 0], ['Skeleton_Mage', 13, 6, 1, 0, 0], ['Skeleton_Minion', 13, 2, 1, .2, -.3], ['Skeleton_Minion', 13, 2, 0, -.3, .35],
-    ['Skeleton_Minion', 12, 3, 1, 0, 0], ['Skeleton_Minion', 12, 10, 1, .2, -.3], ['Skeleton_Minion', 12, 10, 0, -.3, .35], ['Skeleton_Rogue', 14, 10, 1, 0, 0], ['Skeleton_Warrior', 14, 7, 0, 0, 0]]) await stand(k2, c, r, Wd, a, dx, dz);
-  const C = new THREE.Vector3(22, 0, 11.3), vw = 50, vh = vw * H / W, el = 60 * Math.PI / 180, FOV = 26, dist = vh * .5 / Math.tan(FOV * Math.PI / 360) * 1.02;
-  cam = new THREE.PerspectiveCamera(FOV, W / H, 1, 400); cam.position.set(C.x, Math.sin(el) * dist, C.z + Math.cos(el) * dist); cam.lookAt(C); cam.updateMatrixWorld();
+  const BLD = [['castle', 1, R0, 0], ['barracks', 1, R0 - 1, 0], ['archeryrange', 1, R0 + 1, 0], ['home_A', 0, R0, 1], ['windmill', 0, R0 - 1, 0], ['market', 0, R0 + 1, 0], ['tower_A', 4, R0 - 1, 0], ['tower_A', 4, R0 + 1, 0], ['blacksmith', 2, R0 - 2, 0], ['home_B', 2, R0 + 2, 2]];
+  for (const [n, c, r, ry] of BLD) { await put('buildings/blue/building_' + n + '_blue', c, r, ry * Math.PI / 3); await put('buildings/red/building_' + n + '_red', mir(c, r), r, -ry * Math.PI / 3); }
+  for (const [c, r] of OUT) for (const cc of [c, mir(c, r)]) await put('buildings/yellow/building_tower_B_yellow', cc, r);
+  const PTS = [[cx, nr], [cx, R0], [cx, sr]]; for (const [c, r] of PTS) await put('decoration/props/flag_yellow', c, r, 0, T[key(c, r)] === 'b' ? .25 : 0);
+  const US = BIG ? 1.0 : .8, E = Math.PI / 2, Wd = -Math.PI / 2, stand = async (k2, c, r, face, atk, dx = 0, dz = 0) => { const o = await unit(k2, atk); o.scale.setScalar(US); o.position.copy(at(c, r)); o.position.x += dx; o.position.z += dz; o.position.y = up(c, r); o.rotation.y = face; sc.add(o); };
+  const blue = [['Knight', cx - 1, R0, 1], ['Knight', cx - 2, R0 - 1, 0], ['Knight', cx - 2, R0, 0], ['Mage', cx - 3, R0, 1], ['Ranger', cx - 3, R0 - 1, 0],      /* centre: hold the bridge */
+    ['Rogue', cx - 3, nr, 1], ['Barbarian', cx - 3, nr - 1, 1], ['Rogue', cx - 3, nr + 1, 0],                                                              /* north: flank from the woods */
+    ['Ranger', cx - 3, sr, 1], ['Rogue_Hooded', cx - 4, sr, 1], ['Ranger', cx - 4, sr - 1, 0],                                                             /* south: shooters on the hill */
+    ['Knight', 3, R0, 0], ['Barbarian', 4, R0 + d, 0]];                                                                                                    /* reserve + the pass */
+  if (BIG) blue.push(['Knight', q + 1, nr, 0], ['Ranger', q - 1, nr, 0], ['Barbarian', q + 1, sr, 1], ['Mage', q + 1, R0 + 2, 0], ['Knight', pass, R0 - d, 1], ['Rogue_Hooded', q + 2, sr - 1, 1]);
+  for (const [k2, c, r, a] of blue) await stand(k2, c, r, E, a);
+  const red = [['Skeleton_Warrior', cx - 1, R0, 1], ['Skeleton_Warrior', cx - 2, R0 - 1, 0], ['Skeleton_Mage', cx - 2, R0, 1], ['Skeleton_Minion', cx - 2, nr, 1], ['Skeleton_Minion', cx - 1, nr + 1, 1], ['Skeleton_Minion', cx - 3, nr + 1, 0],
+    ['Skeleton_Minion', cx - 1, sr, 1], ['Skeleton_Minion', cx - 2, sr + 1, 0], ['Skeleton_Rogue', cx - 3, sr, 1], ['Skeleton_Warrior', cx - 3, R0 + 1, 0]];
+  if (BIG) red.push(['Skeleton_Warrior', q + 1, nr, 0], ['Skeleton_Rogue', q + 1, sr, 1], ['Skeleton_Mage', q + 1, R0 + 2, 0], ['Skeleton_Minion', pass, R0 + d, 1]);
+  for (const [k2, c, r, a] of red) await stand(k2, mir(c, r), r, Wd, a);
+  const C = new THREE.Vector3(WW - 1, 0, ZC + (BIG ? 1.4 : .9)), vw = WW * 2 + 4, vh = vw * H / W, el = 60 * Math.PI / 180, FOV = 26, dist = vh * .5 / Math.tan(FOV * Math.PI / 360) * 1.02;
+  cam = new THREE.PerspectiveCamera(FOV, W / H, 1, 600); cam.position.set(C.x, Math.sin(el) * dist, C.z + Math.cos(el) * dist); cam.lookAt(C); cam.updateMatrixWorld();
   const flat = (col, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(col).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false });
   const plate = (c, r, col, op, rad = 1.06) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, .04, 6), flat(col, op)); m.position.copy(at(c, r)); m.position.y = up(c, r) + .06; sc.add(m); };
-  const arrow = (c0, r0, c1, r1, col) => { const a = at(c0, r0), b = at(c1, r1), d = b.clone().sub(a), ln = d.length(), g = new THREE.Group(), mat = flat(col, .95);
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(.34, .05, ln - 1.45), mat); sh.position.z = (ln - 1.45) / 2 + .6; g.add(sh); const hd = new THREE.Mesh(new THREE.ConeGeometry(.55, .95, 3), mat); hd.rotation.x = Math.PI / 2; hd.scale.z = .18; hd.position.z = ln - .55; g.add(hd);
-    g.position.copy(a); g.position.y = Math.max(up(c0, r0), up(c1, r1)) + .14; g.rotation.y = Math.atan2(d.x, d.z); sc.add(g); };
-  for (const [c, r] of [[11, 2], [11, 6], [11, 10]]) plate(c, r, 0xffd24a, .5);
-  arrow(8, 2, 11, 2, 0x2f8cff); arrow(8, 10, 12, 10, 0xff3030); arrow(4, 8, 4, 10, 0x2f8cff); arrow(12, 3, 9, 4, 0xff3030); plate(10, 6, 0x4aa3ff, .4); plate(9, 5, 0x4aa3ff, .4); plate(9, 6, 0x4aa3ff, .4);
-  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (c * 2 + (r & 1) >= 31 && !(c === mir(1, 6) && r === 6)) plate(c, r, 0x0a1022, .6, 1.16);   /* fog */
-  for (const [c, r, cls, txt, dy] of [[5, 1, '', 'ป่า: ซ่อนตัว ซุ่มตี', 1.4], [11, 1, 'y', 'จุดยึดเหนือ (ทางข้าม)', 1.2], [11, 7, 'y', 'สะพานกลาง: คอขวด ตั้งรับง่าย', .4], [11, 11, 'y', 'จุดยึดใต้ (ทางข้าม)', .3], [6, 11, 'b', 'เนินสูง: ยิงไกลกว่า เห็นไกลกว่า', .3],
-    [5, 4, '', 'สันเขา: ผ่านไม่ได้ บังการยิง', 2.4], [3, 9, 'b', 'ช่องเขา: สลับเลนได้', .3], [1, 6, 'b', 'ปราสาทเรา', 4.8], [mir(1, 6), 6, 'r', 'ปราสาทศัตรู', 4.8], [19, 8, '', 'หมอก: ต้องส่งคนไปสอดแนม', .8], [14, 3, 'r', 'ศัตรูตีโอบ', .3]]) {
-    const p = at(c, r); p.y = dy; p.project(cam); const d = document.createElement('div'); d.className = 'tag ' + cls; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H) + 'px'; d.textContent = txt; wrap.appendChild(d); }
-  for (const [r, txt] of [[2, 'เลนเหนือ'], [6, 'เลนกลาง'], [10, 'เลนใต้']]) { const p = at(16.4, r); p.y = .2; p.project(cam); const d = document.createElement('div'); d.className = 'tag'; d.style.cssText = 'font-size:24px;color:#fff;background:#0a1022b0;border-color:#8fa5d0'; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H + 18) + 'px'; d.textContent = txt; wrap.appendChild(d); }
-  wrap.insertAdjacentHTML('beforeend', '<div class="pn" id="legend"><b>กลยุทธ์ที่แมพนี้เปิดให้ใช้:</b> <span>บุกตรงกลาง</span><span>ตีโอบเหนือ / ใต้</span><span>ตั้งรับที่คอขวด</span><span>ซุ่มในป่า</span><span>ยึดที่สูงแล้วยิง</span><span>แย่งจุดยึดเก็บแต้ม</span><span>สอดแนมในหมอก</span><span>สลับเลนผ่านช่องเขา</span><span>ลอบตีปราสาท</span></div>');
+  const arrow = (c0, r0, c1, r1, col) => { const a = at(c0, r0), b = at(c1, r1), dv = b.clone().sub(a), ln = dv.length(), g = new THREE.Group(), mat = flat(col, .95), k = BIG ? 1.5 : 1;
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(.34 * k, .05, ln - 1.45), mat); sh.position.z = (ln - 1.45) / 2 + .6; g.add(sh); const hd = new THREE.Mesh(new THREE.ConeGeometry(.55 * k, .95 * k, 3), mat); hd.rotation.x = Math.PI / 2; hd.scale.z = .18; hd.position.z = ln - .55; g.add(hd);
+    g.position.copy(a); g.position.y = Math.max(up(c0, r0), up(c1, r1)) + .14; g.rotation.y = Math.atan2(dv.x, dv.z); sc.add(g); };
+  for (const [c, r] of PTS) plate(c, r, 0xffd24a, .5); for (const [c, r] of OUT) { plate(c, r, 0xffd24a, .4); plate(mir(c, r), r, 0xffd24a, .4); }
+  arrow(cx - 3, nr, cx, nr, 0x2f8cff); arrow(cx - 3, sr, mir(cx - 1, sr), sr, 0xff3030); arrow(4, R0 + d, 4, R0 + d + 2, 0x2f8cff); arrow(mir(cx - 1, nr + 1), nr + 1, cx - 2, nr + 2, 0xff3030);
+  for (const [c, r] of [[cx - 1, R0], [cx - 2, R0 - 1], [cx - 2, R0]]) plate(c, r, 0x4aa3ff, .4);
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (c * 2 + (r & 1) >= (cx + 4.5) * 2 && !(c === mir(1, R0) && r === R0)) plate(c, r, 0x0a1022, .6, 1.16);   /* fog */
+  const tags = [[cx - 6, nr - 1, '', 'ป่า: ซ่อนตัว ซุ่มตี', 1.4], [cx, nr - 1, 'y', 'จุดยึดเหนือ (ทางข้าม)', 1.2], [cx, R0 + 1, 'y', 'สะพานกลาง: คอขวด ตั้งรับง่าย', .4], [cx, sr + 1, 'y', 'จุดยึดใต้ (ทางข้าม)', .3], [cx - 5, sr + 1, 'b', 'เนินสูง: ยิงไกลกว่า เห็นไกลกว่า', .3],
+    [6, R0 - d, '', 'สันเขา: ผ่านไม่ได้ บังการยิง', 2.4], [3, R0 + d + 1, 'b', 'ช่องเขา: สลับเลนได้', .3], [1, R0, 'b', 'ปราสาทเรา', 4.8], [mir(1, R0), R0, 'r', 'ปราสาทศัตรู', 4.8], [mir(q - 2, R0 - 2), R0 - 2, '', 'หมอก: ต้องส่งคนไปสอดแนม', .8], [cx + 3, nr + 1, 'r', 'ศัตรูตีโอบ', .3]];
+  if (BIG) tags.push([q, nr - 1, 'y', 'ป้อมกลางทาง: ยึดแล้วเกิดใหม่ตรงนี้ได้', 1.6], [q + 1, R0 - 2, '', 'ทะเลสาบ: เลนกลางแยกเป็น 2 ทาง', .5], [pass, R0 - d - 1, 'b', 'ช่องเขากลาง', 1.2]);
+  for (const [c, r, cls, txt, dy] of tags) { const p = at(c, r); p.y = dy; p.project(cam); const e = document.createElement('div'); e.className = 'tag ' + cls; e.style.left = ((p.x + 1) / 2 * W) + 'px'; e.style.top = ((1 - p.y) / 2 * H) + 'px'; e.textContent = txt; wrap.appendChild(e); }
+  for (const [r, txt] of [[nr, 'เลนเหนือ'], [R0, 'เลนกลาง'], [sr, 'เลนใต้']]) { const p = at(cx + 5.4, r); p.y = .2; p.project(cam); const e = document.createElement('div'); e.className = 'tag'; e.style.cssText = 'font-size:24px;color:#fff;background:#0a1022b0;border-color:#8fa5d0'; e.style.left = ((p.x + 1) / 2 * W) + 'px'; e.style.top = ((1 - p.y) / 2 * H + 18) + 'px'; e.textContent = txt; wrap.appendChild(e); }
+  wrap.insertAdjacentHTML('beforeend', '<div class="pn" id="legend"><b>กลยุทธ์ที่แมพนี้เปิดให้ใช้:</b> <span>บุกตรงกลาง</span><span>ตีโอบเหนือ / ใต้</span><span>ตั้งรับที่คอขวด</span><span>ซุ่มในป่า</span><span>ยึดที่สูงแล้วยิง</span><span>แย่งจุดยึดเก็บแต้ม</span><span>สอดแนมในหมอก</span><span>สลับเลนผ่านช่องเขา</span><span>ลอบตีปราสาท</span>' + (BIG ? '<span>ยึดป้อมกลางทางเป็นฐานหน้า</span>' : '') + '</div>');
+}
+/* OPEN WAR FIELD (set=map, the default plan; owner 2026-12-03: "กว้างอีก", "ให้มีพื้นที่ในการเล่นเยอะ", "ไม่ต้องทำ 3 เลนก็ได้ ทำปกติ"): no forced lanes, natural
+   terrain from smooth noise (woods, hills, lakes, a few mountains), a river that winds through the middle with fords and one bridge, villages to hold,
+   the two castles on a diagonal. Fair by a half-turn: tile (c, r) and tile (last - c, last - r) are always the same, so it does not look mirrored. */
+async function openMap() {
+  const WW = +(location.search.match(/[?&]w=(\d+)/) || [])[1] || 35, HH = +(location.search.match(/[?&]h=(\d+)/) || [])[1] || 21, cx = (WW - 1) / 2, R0 = (HH - 1) / 2, ZC = R0 * 1.732;
+  stage = { target: new THREE.Vector3(WW - 1, 0, ZC), span: WW + 4, ao: .42, backdrop: [0x34486e, 0x121829], dir: new THREE.Vector3(-.62, 1, .4), ambient: .5, key: 1.0 };
+  h1.textContent = 'สนามรบเปิดกว้าง ' + WW + ' x ' + HH + ' ช่อง'; sub.textContent = 'ไม่มีเลนบังคับ เดินทัพได้ทุกทิศ · ภูมิประเทศแบบธรรมชาติ · สองฝ่ายได้พื้นที่เท่ากัน · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
+  const len = r => WW - (r & 1), rot = (c, r) => [len(r) - 1 - c, HH - 1 - r], key = (c, r) => c + ',' + r, at = (c, r) => new THREE.Vector3(c * 2 + (r & 1), 0, r * 1.732), inside = (c, r) => r >= 0 && r < HH && c >= 0 && c < len(r);
+  const T = {}, both = (c, r, ch) => { if (!inside(c, r)) return; T[key(c, r)] = ch; const [c2, r2] = rot(c, r); T[key(c2, r2)] = ch; };
+  const wave = (x, z, a, b, c2, p) => Math.sin(x * a + p) * Math.cos(z * b + p * 1.7) + .6 * Math.sin(x * c2 - z * a * .8 + p * 2.3) + .4 * Math.sin((x + z) * b * 1.9 + p * .7);
+  for (let r = 0; r <= R0; r++) for (let c = 0; c < len(r); c++) { if (r === R0 && c > cx) break; const { x, z } = at(c, r), hsh = (c * 73 + r * 151 + c * r * 7) % 31;
+    both(c, r, wave(x, z, .21, .33, .11, 1.3) > 1.32 ? 'm' : wave(x, z, .19, .29, .13, 10.2) < -1.4 ? 'w' : wave(x, z, .35, .42, .19, 4.1) > .82 ? 'f' : wave(x, z, .27, .24, .15, 7.7) > 1.0 ? 'h' : hsh === 5 ? 'r' : 'g'); }
+  const river = []; let pc = cx; river.push([cx, R0]);                                             /* the river: from the middle tile upward, one neighbouring tile a row */
+  for (let r = R0 - 1; r >= 0; r--) { const want = 2 * cx + 7 * Math.sin((R0 - r) * .42), cand = (r & 1) ? [pc - 1, pc] : [pc, pc + 1]; pc = cand.reduce((a, b) => Math.abs(b * 2 + (r & 1) - want) < Math.abs(a * 2 + (r & 1) - want) ? b : a); river.push([pc, r]); }
+  river.forEach(([c, r], i) => both(c, r, i === 0 ? 'b' : i % 4 === 2 ? 'x' : 'w'));              /* every 4th tile is a ford; the middle one carries the bridge */
+  const B0 = [2, R0 + 3], VIL = [[Math.round(cx * .45), 3], [Math.round(cx * .62), R0 + 2], [Math.round(cx * .3), HH - 4], [Math.round(cx * 1.05), HH - 3]];
+  const ring = (c, r, n) => { const o = [], p = at(c, r); for (let rr = r - n; rr <= r + n; rr++) for (let cc = c - n - 1; cc <= c + n + 1; cc++) if (inside(cc, rr) && at(cc, rr).distanceTo(p) <= n * 2 + .1) o.push([cc, rr]); return o; };
+  for (const [c, r] of ring(B0[0], B0[1], 3)) if (T[key(c, r)] !== 'w' || at(c, r).distanceTo(at(...B0)) < 4.5) both(c, r, 'g');
+  for (const v of VIL) { for (const [c, r] of ring(v[0], v[1], 1)) if ('wbx'.indexOf(T[key(c, r)]) < 0) both(c, r, 'g'); both(v[0], v[1], 'v'); }
+  const up = (c, r) => T[key(c, r)] === 'h' ? .7 : T[key(c, r)] === 'x' ? -.14 : 0;
+  const put = async (path, c, r, ry = 0, y = 0) => { const o = (await load(HX + path + '.gltf')).scene.clone(); shadows(o); o.position.copy(at(c, r)); o.position.y = y; o.rotation.y = ry; sc.add(o); return o; };
+  const DECO = { f: ['decoration/nature/trees_A_large', 'decoration/nature/trees_B_large', 'decoration/nature/trees_A_medium'], m: ['decoration/nature/mountain_A_grass_trees', 'decoration/nature/mountain_B_grass', 'decoration/nature/mountain_C_grass_trees', 'decoration/nature/mountain_A_grass'],
+    r: ['decoration/nature/rock_single_A', 'decoration/nature/tree_single_A', 'decoration/nature/rock_single_C', 'decoration/nature/tree_single_B'], x: ['decoration/nature/rock_single_B', 'decoration/nature/rock_single_D'], h: ['decoration/nature/rock_single_E', null, null] };
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) { const ch = T[key(c, r)] || 'g', wet = ch === 'w' || ch === 'b', i = (c * 7 + r * 3), dk = DECO[ch] && DECO[ch][i % DECO[ch].length];
+    await put(wet ? 'tiles/base/hex_water' : 'tiles/base/hex_grass', c, r, 0, up(c, r)); if (dk) await put(dk, c, r, i % 6 * Math.PI / 3, up(c, r));
+    if (ch === 'b') await put('buildings/neutral/building_bridge_A', c, r, Math.PI / 2); }
+  const BLD = [['castle', 0, 0, 0], ['barracks', 0, -1, 0], ['archeryrange', 0, 1, 0], ['home_A', -1, 0, 1], ['windmill', -1, -1, 0], ['market', -1, 1, 0], ['tower_A', 3, -1, 0], ['tower_A', 3, 1, 0], ['blacksmith', 1, -2, 0], ['home_B', 1, 2, 2]];
+  const seen = [];   /* what our side sees from: its buildings and units */
+  for (const [n, dc, dr, ry] of BLD) { const c = B0[0] + dc, r = B0[1] + dr, [c2, r2] = rot(c, r); await put('buildings/blue/building_' + n + '_blue', c, r, ry * Math.PI / 3); await put('buildings/red/building_' + n + '_red', c2, r2, Math.PI + ry * Math.PI / 3); seen.push(at(c, r)); T[key(c, r)] = T[key(c2, r2)] = 'B'; }
+  const vils = []; for (const v of VIL) for (const [c, r] of [v, rot(v[0], v[1])]) { vils.push([c, r]); await put('buildings/yellow/building_home_A_yellow', c, r, (c + r) % 6 * Math.PI / 3); }
+  await put('decoration/props/flag_yellow', cx, R0, 0, .25);
+  const taken = {}, free = (c, r) => { let best = null, bd = 1e9; const p = at(c, r); for (const [cc, rr] of ring(c, r, 3)) { const ch = T[key(cc, rr)] || 'g', dd = at(cc, rr).distanceTo(p); if ('grh'.indexOf(ch) >= 0 && !taken[key(cc, rr)] && dd < bd) { bd = dd; best = [cc, rr]; } } taken[key(...best)] = 1; return best; };
+  const US = 1.0, E = Math.PI / 2, stand = async (k2, c, r, face, atk) => { const o = await unit(k2, atk); o.scale.setScalar(US); o.position.copy(at(c, r)); o.position.y = up(c, r); o.rotation.y = face; sc.add(o); };
+  const ARMY = [['Knight', cx - 2, R0, 1], ['Knight', cx - 3, R0 - 1, 0], ['Knight', cx - 3, R0 + 1, 0], ['Mage', cx - 4, R0, 1], ['Ranger', cx - 5, R0 - 1, 0], ['Ranger', cx - 5, R0 + 1, 1],          /* the centre, at the bridge */
+    ['Rogue', cx - 2, 4, 1], ['Barbarian', cx - 3, 3, 1], ['Knight', cx - 4, 5, 0], ['Rogue', cx - 5, 2, 0],                                                                                      /* the north wing */
+    ['Ranger', cx - 6, HH - 5, 1], ['Rogue_Hooded', cx - 7, HH - 4, 1], ['Barbarian', cx - 4, HH - 6, 0], ['Knight', cx - 8, HH - 6, 0],                                                           /* the south wing */
+    ['Knight', 6, R0 + 2, 0], ['Barbarian', 6, R0 + 4, 0], ['Mage', 5, R0 + 1, 0], ['Rogue_Hooded', 9, R0 - 3, 0], ['Rogue', cx + 3, 2, 0]];                                                       /* reserve, a guard, a scout over the river */
+  const BONE = { Knight: 'Skeleton_Warrior', Barbarian: 'Skeleton_Warrior', Rogue: 'Skeleton_Minion', Ranger: 'Skeleton_Rogue', Rogue_Hooded: 'Skeleton_Rogue', Mage: 'Skeleton_Mage' }, mine = [], theirs = [];
+  for (const [k2, c, r, a] of ARMY) { const [fc, fr] = free(c, r); mine.push([k2, fc, fr, a]); seen.push(at(fc, fr)); await stand(k2, fc, fr, E, a); }
+  const fog = (c, r) => { const p = at(c, r); return p.x > cx * 2 - 5 && !seen.some(q => q.distanceTo(p) < 10.5); };   /* only the far side of the river is dark */
+  for (const [k2, c, r, a] of mine.slice(0, -1)) { const [c2, r2] = rot(c, r); theirs.push([c2, r2]); if (!fog(c2, r2)) await stand(BONE[k2], c2, r2, -E, a); }
+  const C = new THREE.Vector3(WW - 1, 0, ZC + 1.4), vw = WW * 2 + 4, vh = vw * H / W, el = 60 * Math.PI / 180, FOV = 26, dist = vh * .5 / Math.tan(FOV * Math.PI / 360) * 1.02;
+  cam = new THREE.PerspectiveCamera(FOV, W / H, 1, 600); cam.position.set(C.x, Math.sin(el) * dist, C.z + Math.cos(el) * dist); cam.lookAt(C); cam.updateMatrixWorld();
+  const flat = (col, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(col).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false });
+  const plate = (c, r, col, op, rad = 1.06) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, .04, 6), flat(col, op)); m.position.copy(at(c, r)); m.position.y = Math.max(up(c, r), 0) + .06; sc.add(m); };
+  const arrow = (c0, r0, c1, r1, col) => { const a = at(c0, r0), b = at(c1, r1), dv = b.clone().sub(a), ln = dv.length(), g = new THREE.Group(), mat = flat(col, .95), k = 1.5;
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(.34 * k, .05, ln - 1.6), mat); sh.position.z = (ln - 1.6) / 2 + .7; g.add(sh); const hd = new THREE.Mesh(new THREE.ConeGeometry(.55 * k, .95 * k, 3), mat); hd.rotation.x = Math.PI / 2; hd.scale.z = .18; hd.position.z = ln - .6; g.add(hd);
+    g.position.copy(a); g.position.y = .9; g.rotation.y = Math.atan2(dv.x, dv.z); sc.add(g); };
+  for (const [c, r] of vils) plate(c, r, 0xffd24a, .45); plate(cx, R0, 0xffd24a, .5);
+  const near = (chs, c, r, ok = () => true) => { let best = [c, r], bd = 1e9; const p = at(c, r); for (let rr = 0; rr < HH; rr++) for (let cc = 0; cc < len(rr); cc++) if (chs.indexOf(T[key(cc, rr)] || 'g') >= 0 && ok(cc, rr)) { const dd = at(cc, rr).distanceTo(p); if (dd < bd) { bd = dd; best = [cc, rr]; } } return best; };
+  const fordN = near('x', cx, 2, (c, r) => r < R0 - 4), fordS = near('x', cx, R0 + 4, (c, r) => r > R0);
+  arrow(mine[0][1], mine[0][2], cx, R0, 0x2f8cff); arrow(mine[6][1], mine[6][2], fordN[0] + 1, fordN[1], 0x2f8cff); arrow(mine[12][1], mine[12][2], fordS[0], fordS[1], 0x2f8cff); arrow(mine[14][1], mine[14][2], mine[14][1] + 4, mine[14][2] - 1, 0x2f8cff);
+  const foe = theirs.filter(([c, r]) => !fog(c, r)); if (foe[0]) arrow(foe[0][0], foe[0][1], cx + 1, R0, 0xff3030); if (foe.length > 3) arrow(foe[foe.length - 1][0], foe[foe.length - 1][1], fordN[0] + 2, fordN[1] + 1, 0xff3030);
+  for (let r = 0; r < HH; r++) for (let c = 0; c < len(r); c++) if (fog(c, r) && !(c === rot(...B0)[0] && r === rot(...B0)[1])) plate(c, r, 0x0a1022, .6, 1.16);
+  const fo = near('f', mine[7][1] - 2, mine[7][2]), hi = near('h', cx - 6, HH - 5), mo = near('m', cx - 9, R0 - 4), la = near('w', cx - 8, R0, (c, r) => !river.some(q => (q[0] === c && q[1] === r) || (rot(...q)[0] === c && rot(...q)[1] === r))), fg = near('gfrh', cx + 9, R0 + 5, fog), v0 = vils[4], rc = rot(...B0);
+  for (const [c, r, cls, txt, dy] of [[fo[0], fo[1], '', 'ป่า: ซ่อนตัว ซุ่มตี', 1.6], [hi[0], hi[1], 'b', 'เนินสูง: ยิงไกลกว่า เห็นไกลกว่า', 2.2], [mo[0], mo[1], '', 'ภูเขา: ผ่านไม่ได้ บังการยิง', 2.6], [la[0], la[1], '', 'ทะเลสาบ: ต้องอ้อม', .6],
+    [fordN[0], fordN[1], 'y', 'ทางน้ำตื้น: ข้ามได้แต่ช้า', 1.0], [cx, R0, 'y', 'สะพาน: ข้ามเร็ว แต่เป็นคอขวด', 2.4], [v0[0], v0[1], 'y', 'หมู่บ้าน: ยึดแล้วได้ทอง + เกิดใหม่ตรงนี้ได้', 2.2], [B0[0], B0[1], 'b', 'ปราสาทเรา', 4.9], [rc[0], rc[1], 'r', 'ปราสาทศัตรู', 4.9],
+    [fg[0], fg[1], '', 'หมอก: ต้องส่งคนไปสอดแนม', .8], [mine[18][1], mine[18][2], 'b', 'หน่วยสอดแนม', 2.3], [fordS[0] - 2, fordS[1] + 2, 'b', 'ตีโอบปีกใต้', .6]]) {
+    const p = at(c, r); p.y = dy; p.project(cam); const e = document.createElement('div'); e.className = 'tag ' + cls; e.style.left = ((p.x + 1) / 2 * W) + 'px'; e.style.top = ((1 - p.y) / 2 * H) + 'px'; e.textContent = txt; wrap.appendChild(e); }
+  const count = ch => Object.values(T).filter(v => v === ch).length, total = HH * WW - (HH - 1) / 2;
+  wrap.insertAdjacentHTML('beforeend', '<div class="pn" id="legend"><b>กลยุทธ์ที่สนามนี้เปิดให้ใช้:</b> <span>บุกหน้ากระดาน</span><span>ตีโอบปีกเหนือ / ใต้</span><span>อ้อมไปตีหลัง</span><span>ตั้งรับริมน้ำ</span><span>ล่อข้ามสะพานแล้วรุม</span><span>ซุ่มในป่า</span><span>ยึดที่สูงแล้วยิง</span><span>แย่งหมู่บ้านเก็บทอง</span><span>สอดแนมในหมอก</span><span>ลอบตีปราสาท</span>'
+    + '<br><b>พื้นที่:</b> ทั้งหมด ' + total + ' ช่อง · เดินได้ ' + (total - count('m') - count('w') - count('b') - count('B')) + ' ช่อง · ป่า ' + count('f') + ' · เนิน ' + count('h') + ' · ภูเขา ' + count('m') + ' · น้ำ ' + (count('w') + count('b')) + '</div>');
+  window.MAPINFO = { total, m: count('m'), w: count('w'), f: count('f'), h: count('h'), x: count('x'), foe: foe.length };
 }
 const PLAY = SET === 'play';
-if (SET === 'map') await bigMap();
+if (SET === 'map') await (/plan=lanes/.test(location.search) ? bigMap() : openMap());
 else if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below */
   const LIST = SET === 'skel' ? ['Skeleton_Warrior', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Mage'] : ['Knight', 'Barbarian', 'Rogue', 'Rogue_Hooded', 'Ranger', 'Mage', 'Mannequin_Large'];
   h1.textContent = SET === 'skel' ? 'ชุดโครงกระดูก KayKit (โหลดมาใหม่ ฟรี CC0)' : 'โมเดล KayKit ที่เรามี (ฟรี CC0)';
