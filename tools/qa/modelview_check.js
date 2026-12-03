@@ -11,6 +11,10 @@ const { chromium } = require('playwright');
     const inside = await pg.evaluate(() => [...document.querySelectorAll('button, label.b')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })); say(W + ' every button is on the screen', inside);
     await pg.click('#top button:nth-child(3)'); await pg.waitForFunction(() => MV.cur && MV.cur.getObjectByName('Mage_Body'), null, { timeout: 20000 }); say(W + ' switches to the KayKit mage', true);
     await pg.setInputFiles('#file', 'art/tribe3d/people/Arcanist.glb'); await pg.waitForFunction(() => MV.cur && MV.cur.getObjectByName('Arcanist_Body'), null, { timeout: 20000 }); say(W + ' opens a local .glb: ' + await pg.evaluate(() => document.querySelector('#name').textContent), true);
+    await pg.goto('http://localhost:8000/modelview.html?m=cowboy&t=' + Date.now()); await pg.waitForFunction(() => window.MV && MV.cur && MV.cur.getObjectByName('Cowboy_Body') && MV.mixer, null, { timeout: 30000 });
+    say(W + ' cowboy loads with Rig_Medium: ' + await pg.evaluate(() => document.querySelector('#name').textContent), true);
+    await pg.click('#bot button:nth-child(3)'); await pg.waitForTimeout(450); await pg.screenshot({ path: `${out}/${W}_cowboy_shoot.png` });
+    const inside2 = await pg.evaluate(() => [...document.querySelectorAll('button, label.b')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })); say(W + ' cowboy buttons fit on screen', inside2);
     await pg.close(); }
   console.log(ok && !errs.length ? 'MODELVIEW OK' : 'MODELVIEW FAIL'); console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no errors'); await b.close();
 })();
