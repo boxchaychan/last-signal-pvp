@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Picture sheets of the KayKit models we hold. ?set=adv (default): Adventurers 2.0 + the large mannequin, standing and attacking;
+     ?set=skel: the 4 skeletons; ?set=hex: a sample battlefield from the Medieval Hexagon pack with both casts on it (a mock-up, not a game);
+     ?set=play: the same board as a mock SCREEN of the planned AI-arena game (orders phase: arrows, fog, panels), to show the owner how it plays.
+     `node tools/art/kaykit_lookbook.js out.png [set]` saves one (it serves the repo root itself). -->
+<html lang="th"><head><meta charset="utf-8"><title>KayKit lookbook</title>
+<style>
+@font-face { font-family: Kanit; src: url(../../art/gem/font/kanit-thai-600-normal.woff2); font-weight: 600; unicode-range: U+0E00-0E7F; }
+@font-face { font-family: Kanit; src: url(../../art/gem/font/kanit-latin-600-normal.woff2); font-weight: 600; }
+html, body { margin: 0; background: #1b2233; font-family: Kanit, sans-serif; color: #fff; }
+#wrap { position: relative; width: 1800px; height: 1150px; overflow: hidden; }
+canvas { position: absolute; left: 0; top: 0; }
+.t { position: absolute; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 26px; line-height: 1.1; text-shadow: 0 2px 0 #000a; }
+.t small { display: block; font-size: 17px; color: #ffd24a; }
+h1 { position: absolute; left: 30px; top: 8px; margin: 0; font-size: 34px; color: #ffd24a; text-shadow: 0 2px 0 #0008; }
+.r { position: absolute; left: 30px; top: 62px; font-size: 22px; color: #cfdcf5; text-shadow: 0 2px 0 #0008; }
+.tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 19px; padding: 2px 10px; border-radius: 9px; background: #101626e6; border: 2px solid #3d5078; }
+.tag.b { border-color: #4aa3ff; color: #bfe0ff; } .tag.r { border-color: #ff5a5a; color: #ffc9c9; } .tag.y { border-color: #ffd24a; color: #ffe9a8; }
+.pn { position: absolute; background: #101626f0; border: 2px solid #3d5078; border-radius: 14px; box-sizing: border-box; }
+#top { left: 16px; right: 16px; top: 12px; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 24px; }
+#top .dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; margin-right: 10px; vertical-align: -2px; } #top small { font-size: 17px; color: #9fb4d8; margin-left: 10px; }
+#top .mid { color: #ffd24a; font-size: 26px; } .seat { display: inline-block; font-size: 15px; padding: 1px 9px; margin-left: 6px; border-radius: 8px; border: 1.5px solid #5b6f99; color: #9fb4d8; } .seat.on { border-color: #ffd24a; color: #ffd24a; }
+#side { right: 16px; top: 90px; width: 330px; height: 900px; padding: 14px 16px; font-size: 19px; }
+#side h3 { margin: 0 0 2px; font-size: 26px; color: #ffd24a; } #side .row { display: flex; justify-content: space-between; border-bottom: 1px solid #2a3654; padding: 4px 0; } #side .row b { color: #bfe0ff; font-weight: 600; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 12px; } .bt { text-align: center; padding: 9px 0; border-radius: 10px; background: #24304d; border: 2px solid #3d5078; font-size: 20px; } .bt.sel { background: #1d4c85; border-color: #4aa3ff; }
+.ord { font-size: 17px; padding: 3px 0; color: #cfdcf5; } .ord i { font-style: normal; display: inline-block; width: 52px; text-align: center; border-radius: 6px; margin-right: 8px; font-size: 15px; } .ord .m { background: #1d4c85; } .ord .a { background: #8a2630; } .ord .h { background: #5a5f6e; } .ord .w { background: #3a3f22; color: #ffd24a; }
+#go { margin-top: 12px; text-align: center; padding: 12px 0; border-radius: 12px; background: #2f8f3f; border: 2px solid #7be08a; font-size: 24px; }
+#ai { margin-top: 14px; padding: 9px 11px; border-radius: 10px; background: #0b0f1a; border: 1px dashed #5b6f99; font-size: 15px; line-height: 1.35; color: #9fe0a8; font-family: Consolas, monospace; } #ai b { color: #ffd24a; font-family: Kanit; font-weight: 600; font-size: 16px; }
+#steps { left: 16px; right: 16px; bottom: 12px; height: 124px; display: flex; align-items: stretch; padding: 8px; gap: 8px; }
+#steps div { flex: 1; border-radius: 10px; background: #1a2440; padding: 6px 12px; font-size: 17px; line-height: 1.25; color: #cfdcf5; } #steps b { display: block; font-size: 21px; color: #ffd24a; font-weight: 600; } #steps .now { background: #1d4c85; outline: 2px solid #4aa3ff; }
+</style></head><body><div id="wrap"><canvas id="c" width="1800" height="1150"></canvas><h1 id="h1"></h1><div class="r" id="sub"></div></div>
+<script src="../../vendor/threejs/three.min.js"></script><script src="../../vendor/threejs/GLTFLoader.js"></script><script src="../../vendor/threejs/SkeletonUtils.js"></script>
+<script>
+(async () => {
+const SET = (location.search.match(/set=(\w+)/) || [])[1] || 'adv';
+const K = '../../art/incoming/kaykit/', CH = K + 'adventurers_2.0/characters/', AS = K + 'adventurers_2.0/assets/', AN = K + 'character_animations/', SK = K + 'skeletons_1.0/characters/', SA = K + 'skeletons_1.0/assets/', HX = K + 'medieval_hexagon/gltf/';
+const L = new THREE.GLTFLoader(), cache = {}, load = u => cache[u] = cache[u] || new Promise((ok, no) => { document.title = 'load ' + u; L.load(u, ok, null, no); });
+/* key: [Thai name, role, file, right hand, left hand, idle clip, attack clip, time into the attack (0-1)] */
+const CAST = {
+  Knight: ['อัศวิน', 'แนวหน้า ดาบ + โล่', CH + 'Knight.glb', AS + 'sword_1handed', AS + 'shield_badge_color', 'Idle_A', 'Melee_1H_Attack_Slice_Diagonal', .45],
+  Barbarian: ['คนเถื่อน', 'นักรบ ขวานสองมือ', CH + 'Barbarian.glb', AS + 'axe_2handed', null, 'Melee_2H_Idle', 'Melee_2H_Attack_Chop', .5],
+  Rogue: ['โจร', 'นักฆ่า มีดคู่', CH + 'Rogue.glb', AS + 'dagger', AS + 'dagger', 'Idle_A', 'Melee_Dualwield_Attack_Slice', .45],
+  Rogue_Hooded: ['โจรฮู้ด', 'ยิงหน้าไม้', CH + 'Rogue_Hooded.glb', AS + 'crossbow_1handed', null, 'Idle_A', 'Ranged_1H_Shoot', .3],
+  Ranger: ['พรานธนู', 'ยิงไกล ธนู', CH + 'Ranger.glb', null, AS + 'bow_withString', 'Ranged_Bow_Idle', 'Ranged_Bow_Draw', .9],
+  Mage: ['จอมเวท', 'เวท ไม้เท้า + ตำรา', CH + 'Mage.glb', AS + 'staff', AS + 'spellbook_open', 'Idle_A', 'Ranged_Magic_Shoot', .4],
+  Mannequin_Large: ['โครงตัวใหญ่', 'ยังไม่มีผิว ไว้ทำตัวยักษ์', AN + 'mannequin/Mannequin_Large.glb', null, null, 'L:Idle_A', 'L:Melee_Unarmed_Punch', .4],
+  Skeleton_Warrior: ['นักรบกระดูก', 'แนวหน้า ดาบ + โล่', SK + 'Skeleton_Warrior.glb', SA + 'Skeleton_Blade', SA + 'Skeleton_Shield_Large_A', 'Idle', '1H_Melee_Attack_Slice_Diagonal', .45],
+  Skeleton_Minion: ['ลูกสมุนกระดูก', 'ตัวเล็ก มาเป็นฝูง', SK + 'Skeleton_Minion.glb', SA + 'Skeleton_Axe', null, 'Idle', '1H_Melee_Attack_Chop', .45],
+  Skeleton_Rogue: ['โจรกระดูก', 'ยิงหน้าไม้', SK + 'Skeleton_Rogue.glb', SA + 'Skeleton_Crossbow', null, 'Idle', '1H_Ranged_Shoot', .3],
+  Skeleton_Mage: ['จอมเวทกระดูก', 'เวท ไม้เท้า', SK + 'Skeleton_Mage.glb', SA + 'Skeleton_Staff', null, 'Idle', 'Spellcast_Shoot', .4],
+};
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.outputEncoding = THREE.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(/hex|play/.test(SET) ? 0x2a3b5c : 0x1b2233);
+const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x59503f, .85); sc.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d8, 1.05); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; sc.add(sun); sc.add(sun.target);
+const rim = new THREE.DirectionalLight(0x9fc8ff, .55); rim.position.set(8, 6, -10); sc.add(rim);
+const clips = []; for (const f of ['CombatMelee', 'CombatRanged', 'General']) clips.push(...(await load(AN + 'Rig_Medium/Rig_Medium_' + f + '.glb')).animations);
+for (const f of ['CombatMelee', 'General']) for (const c of (await load(AN + 'Rig_Large/Rig_Large_' + f + '.glb')).animations) { c.name = 'L:' + c.name; clips.push(c); }
+/* The raw KayKit files need a turn in the hand slot or they are held the wrong way round with the Rig_Medium moves (owner 2026-12-03 "ธนูถือกลับด้าน"):
+   the bow's string is on its -x side and lands on the FAR side of the bow hand -> half a turn round its long axis; the crossbows point along +z = out to the
+   character's right -> a quarter turn so they point where the hand aims. (The games' art/tribe3d/people/weapons.glb has this baked in: tools/art/kaykit_weapon_turn.js.) */
+const TURN = { bow_withString: [0, 0, Math.PI], bow: [0, 0, Math.PI], crossbow_1handed: [0, Math.PI / 2, 0], crossbow_2handed: [0, Math.PI / 2, 0], Skeleton_Crossbow: [0, Math.PI / 2, 0] };
+const shadows = o => o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+/* one posed character: its own clips first (skeletons carry theirs), then the shared Rig_Medium / Rig_Large ones */
+async function unit(key, attack) { const [, , file, rh, lh, idle, atk, t] = CAST[key], g = await load(file), o = THREE.SkeletonUtils.clone(g.scene); shadows(o);
+  for (const [slot, w] of [['handslotr', rh], ['handslotl', lh]]) if (w) { const b = o.getObjectByName(slot); if (b) { const m = (await load(w + '.gltf')).scene.clone(), tr = TURN[w.split('/').pop()]; if (tr) m.rotation.set(...tr); shadows(m); b.add(m); } }
+  const n = attack ? atk : idle, c = g.animations.find(c => c.name === n) || clips.find(c => c.name === n) || (attack && g.animations.find(c => /Spellcast|Attack/.test(c.name)));
+  if (c) { const mx = new THREE.AnimationMixer(o); mx.clipAction(c).play(); mx.update(c.duration * (attack ? t : .2)); } else console.warn('no clip', key, n);
+  if (/dbg=1/.test(location.search)) { o.updateMatrixWorld(true); const f = v => v.toArray().map(x => +x.toFixed(2)).join(' '), hp = s => o.getObjectByName(s).getWorldPosition(new THREE.Vector3());
+    for (const slot of ['handslotr', 'handslotl']) { const b = o.getObjectByName(slot), w = b && b.children[0]; if (!w) continue; const q = w.getWorldQuaternion(new THREE.Quaternion());
+      (window.DBG = window.DBG || []).push(key + (attack ? ' ATK ' : ' IDLE ') + slot + ' | X ' + f(new THREE.Vector3(1, 0, 0).applyQuaternion(q)) + ' | Y ' + f(new THREE.Vector3(0, 1, 0).applyQuaternion(q)) + ' | Z ' + f(new THREE.Vector3(0, 0, 1).applyQuaternion(q)) + ' | hand ' + f(hp(slot)) + ' | other hand ' + f(hp(slot === 'handslotr' ? 'handslotl' : 'handslotr')) + ' | head ' + f(hp('head'))); } }
+  return o; }
+const W = 1800, H = 1150, wrap = document.getElementById('wrap');
+const label = (v, cam, html) => { const p = v.project(cam), d = document.createElement('div'); d.className = 't'; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H + 6) + 'px'; d.innerHTML = html; wrap.appendChild(d); };
+let cam;
+const PLAY = SET === 'play';
+if (SET !== 'hex' && !PLAY) {   /* two shelves: standing above, attacking below */
+  const LIST = SET === 'skel' ? ['Skeleton_Warrior', 'Skeleton_Minion', 'Skeleton_Rogue', 'Skeleton_Mage'] : ['Knight', 'Barbarian', 'Rogue', 'Rogue_Hooded', 'Ranger', 'Mage', 'Mannequin_Large'];
+  h1.textContent = SET === 'skel' ? 'ชุดโครงกระดูก KayKit (โหลดมาใหม่ ฟรี CC0)' : 'โมเดล KayKit ที่เรามี (ฟรี CC0)';
+  sub.textContent = SET === 'skel' ? 'แถวบน: ท่ายืน · แถวล่าง: ท่าโจมตี (มีท่าในตัว 90 กว่าท่า และเล่นท่าชุดเดียวกับตัวละครคนได้)' : 'แถวบน: ท่ายืน · แถวล่าง: ท่าโจมตี (มีท่าให้ใช้ 130 กว่าท่า ใช้ร่วมกันทุกตัว)';
+  const n = LIST.length, vw = n < 6 ? 21 : 26, vh = vw * H / W, k = vw / 26, DX = n < 6 ? 4.2 : 3.5, X0 = -DX * (n - 1) / 2, ROWY = [4.9 * k, -3.3 * k], S = (n < 6 ? 1.42 : 1.5);
+  cam = new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, .1, 200); cam.position.set(0, 3.2 * k + 7, 30); cam.lookAt(0, 3.2 * k, 0); cam.updateMatrixWorld();
+  sun.position.set(-6, 12, 10); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12, near: 1, far: 50 });
+  for (const y of ROWY) { const g = new THREE.Mesh(new THREE.BoxGeometry(DX * n + .4, .3, 3.4), new THREE.MeshStandardMaterial({ color: 0x34415e, roughness: 1 })); g.position.set(0, y - .15, 0); g.receiveShadow = true; sc.add(g); }
+  for (let i = 0; i < n; i++) for (let row = 0; row < 2; row++) { const o = await unit(LIST[i], row); o.scale.setScalar(LIST[i] === 'Mannequin_Large' ? 1.05 : S); o.position.set(X0 + i * DX, ROWY[row], 0); o.rotation.y = row ? .55 : .3; sc.add(o);
+    if (!row) label(new THREE.Vector3(X0 + i * DX, ROWY[0] - .3, 1.7), cam, CAST[LIST[i]][0] + '<small>' + CAST[LIST[i]][1] + '</small>'); }
+} else {   /* sample battlefield: pointy-top hexes 2 wide, rows 1.732 apart, odd rows shifted by 1 */
+  h1.textContent = 'ตัวอย่างสนามรบ 3D จากชุดที่โหลดมา'; sub.textContent = 'ชุดแผนที่หกเหลี่ยม + ตัวละครคน (ฝั่งน้ำเงิน) + โครงกระดูก (ฝั่งแดง) · ภาพจัดวางตัวอย่าง ยังไม่ใช่เกม';
+  hemi.intensity = .5; sun.intensity = .62; rim.intensity = .25;   /* the tile colours are bright: the sheet lighting burns the grass to yellow */
+  const MAP = ['mmfgghggfmm', 'fgggfggggGF', 'gggggwggggg', 'ggggwwggggg', 'gggggwwgggg', 'gggggwggggg', 'FggggggfggF', 'mhggfggghmm'];
+  const DECO = { f: 'decoration/nature/trees_A_large', F: 'decoration/nature/trees_B_large', m: 'decoration/nature/mountain_A_grass_trees', h: 'decoration/nature/hills_A_trees', G: 'decoration/nature/trees_B_medium' };
+  const at = (c, r) => new THREE.Vector3(c * 2 + (r & 1), 0, r * 1.732), put = async (path, c, r, ry = 0, y = 0) => { const o = (await load(HX + path + '.gltf')).scene.clone(); shadows(o); o.position.copy(at(c, r)); o.position.y = y; o.rotation.y = ry; sc.add(o); return o; };
+  for (let r = 0; r < MAP.length; r++) for (let c = 0; c < MAP[r].length; c++) { const ch = MAP[r][c]; await put(ch === 'w' ? 'tiles/base/hex_water' : 'tiles/base/hex_grass', c, r); if (DECO[ch]) await put(DECO[ch], c, r, (c * 7 + r * 3) % 6 * Math.PI / 3); }
+  for (const [n, c, r, ry] of [['castle', 1, 4, 0], ['tower_A', 2, 2, 0], ['barracks', 1, 2, 0], ['home_A', 0, 3, 1], ['windmill', 1, 6, 0], ['archeryrange', 0, 5, 0], ['market', 2, 6, 0]]) await put('buildings/blue/building_' + n + '_blue', c, r, ry * Math.PI / 3);
+  for (const [n, c, r, ry] of [['castle', 9, 3, 0], ['tower_A', 8, 5, 0], ['barracks', 9, 5, 0], ['home_B', 10, 4, 1], ['blacksmith', 9, 1, 0], ['tower_catapult', 8, 1, 0], ['tavern', 10, 2, 0]]) await put('buildings/red/building_' + n + '_red', c, r, ry * Math.PI / 3);
+  await put('decoration/props/flag_blue', 3, 2); await put('decoration/props/flag_red', 7, 5); await put('decoration/props/tent', 2, 5); await put('decoration/nature/waterlily_A', 5, 3, 0, -.2); await put('decoration/nature/waterplant_A', 6, 4, 0, -.2);
+  const US = .6, stand = async (key, c, r, face, atk, dx = 0, dz = 0) => { const o = await unit(key, atk); o.scale.setScalar(US); o.position.copy(at(c, r)); o.position.x += dx; o.position.z += dz; o.rotation.y = face; sc.add(o); };
+  const E = Math.PI / 2, Wd = -Math.PI / 2;
+  for (const [k2, c, r, a, dx, dz] of [['Knight', 3, 3, 1, .3, 0], ['Barbarian', 4, 5, 1, 0, 0], ['Knight', 3, 4, 0, .2, 0], ['Rogue', 4, 2, 1, 0, 0], ['Ranger', 2, 3, 1, 0, 0], ['Rogue_Hooded', 3, 5, 1, 0, 0], ['Mage', 2, 4, 1, .3, 0], ['Ranger', 3, 2, 0, -.2, 0]]) await stand(k2, c, r, E, a, dx, dz);
+  for (const [k2, c, r, a, dx, dz] of [['Skeleton_Warrior', 6, 3, 1, 0, 0], ['Skeleton_Warrior', 7, 4, 0, -.3, 0], ['Skeleton_Minion', 6, 5, 1, .2, -.35], ['Skeleton_Minion', 6, 5, 0, -.3, .35], ['Skeleton_Minion', 6, 2, 0, .1, .3], ['Skeleton_Minion', 6, 2, 1, -.3, -.3], ['Skeleton_Rogue', 7, 3, 1, .2, 0], ['Skeleton_Rogue', 7, 5, 0, .4, -.5], ['Skeleton_Mage', 8, 4, 1, 0, 0], ['Skeleton_Mage', 8, 3, 0, 0, 0]]) if (!PLAY || c < 8) await stand(k2, c, r, Wd, a, dx, dz);
+  const C = PLAY ? new THREE.Vector3(13.5, 0, 6.3) : new THREE.Vector3(10.5, 0, 5.0), vw = PLAY ? 31 : 24.6, vh = vw * H / W, el = 40 * Math.PI / 180; cam = new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, .1, 200);
+  cam.position.set(C.x, C.y + Math.sin(el) * 60, C.z + Math.cos(el) * 60); cam.lookAt(C); cam.updateMatrixWorld();
+  sun.position.set(10.5 - 14, 22, 5 + 8); sun.target.position.set(10.5, 0, 5); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 80 });
+  if (PLAY) {   /* the ORDERS phase of a turn as the player sees it: reach of the picked unit, one arrow per order, fog over what nobody of ours sees */
+    h1.remove(); sub.remove();
+    const flat = (col, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color(col).convertSRGBToLinear(), transparent: true, opacity: op, depthWrite: false });
+    const plate = (c, r, col, op, y = .05, rad = 1.06) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, .04, 6), flat(col, op)); m.position.copy(at(c, r)); m.position.y = y; sc.add(m); return m; };
+    const arrow = (c0, r0, c1, r1, col) => { const a = at(c0, r0), b = at(c1, r1), d = b.clone().sub(a), len = d.length(), g = new THREE.Group(), mat = flat(col, .95);
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(.3, .05, len - 1.35), mat); sh.position.z = (len - 1.35) / 2 + .55; g.add(sh);
+      const hd = new THREE.Mesh(new THREE.ConeGeometry(.5, .85, 3), mat); hd.rotation.x = Math.PI / 2; hd.scale.y = 1; hd.scale.z = .18; hd.position.z = len - .55; g.add(hd);
+      g.position.copy(a); g.position.y = .12; g.rotation.y = Math.atan2(d.x, d.z); sc.add(g); };
+    for (const [c, r] of [[4, 3], [3, 2], [4, 2], [2, 3], [3, 4], [4, 4], [2, 2], [4, 1], [2, 4], [1, 3]]) if (MAP[r][c] !== 'w') plate(c, r, 0x4aa3ff, .32);   /* where the picked knight can walk */
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .07, 8, 32), flat(0xffffff, 1)); ring.rotation.x = Math.PI / 2; ring.position.copy(at(3, 3)); ring.position.x += .3; ring.position.y = .1; sc.add(ring);
+    arrow(3, 3, 4, 4, 0x2f8cff); arrow(4, 2, 5, 1, 0x2f8cff); arrow(4, 5, 5, 6, 0x2f8cff);                    /* moves */
+    arrow(2, 3, 6, 2, 0xff3030); arrow(3, 5, 6, 5, 0xff3030); plate(6, 3, 0xff5a5a, .45); plate(6, 2, 0xff5a5a, .25); plate(6, 5, 0xff5a5a, .25);   /* shots + the mage's blast */
+    plate(5, 6, 0xffd24a, .5); await put('decoration/props/flag_yellow', 5, 6);                                    /* a point to hold for gold */
+    for (let r = 0; r < MAP.length; r++) for (let c = 8; c < MAP[r].length; c++) if (!(c === 9 && r === 3)) plate(c, r, 0x0a1022, .62, .09, 1.16);   /* fog of war */
+    for (const [c, r, cls, txt, dy] of [[1, 4, 'b', 'ปราสาทเรา', 4.3], [9, 3, 'r', 'ปราสาทศัตรู · ยึดได้ = ชนะ', 4.3], [9, 6, '', 'หมอก: มองไม่เห็นศัตรู', .6], [5, 6, 'y', 'จุดยึด +ทองทุกตา', 1.5], [6, 3, 'r', 'เวทระเบิดวง', 1.7], [3, 3, '', 'อัศวิน (เลือกอยู่)', 2.1]]) {
+      const p = at(c, r); p.y = dy; p.project(cam); const d = document.createElement('div'); d.className = 'tag ' + cls; d.style.left = ((p.x + 1) / 2 * W) + 'px'; d.style.top = ((1 - p.y) / 2 * H) + 'px'; d.textContent = txt; wrap.appendChild(d); }
+    wrap.insertAdjacentHTML('beforeend', `
+<div class="pn" id="top"><div><span class="dot" style="background:#4aa3ff"></span>คุณ · เผ่ามนุษย์ <small>ทอง 14 · ยูนิต 6</small></div><div class="mid">ตาที่ 4 / 30 · ช่วงสั่งการ</div>
+<div><span class="dot" style="background:#ff5a5a"></span>เผ่ากระดูก <span class="seat">คน</span><span class="seat">บอท</span><span class="seat on">Claude</span><span class="seat">GPT</span><span class="seat">Gemini</span></div></div>
+<div class="pn" id="side"><h3>อัศวิน</h3><div style="color:#9fb4d8;font-size:17px;margin-bottom:6px">แนวหน้า · เผ่ามนุษย์</div>
+<div class="row"><span>พลังชีวิต</span><b>120 / 120</b></div><div class="row"><span>โจมตี</span><b>18 (ระยะประชิด)</b></div><div class="row"><span>เดิน</span><b>2 ช่อง</b></div><div class="row"><span>ความสามารถ</span><b>กำแพงโล่</b></div>
+<div class="btns"><div class="bt sel">เดิน</div><div class="bt">โจมตี</div><div class="bt">ตั้งรับ</div><div class="bt">สกิล</div></div>
+<div style="color:#ffd24a;font-size:20px;margin-bottom:2px">คำสั่งตานี้</div>
+<div class="ord"><i class="m">เดิน</i>อัศวิน → ริมน้ำ</div><div class="ord"><i class="m">เดิน</i>โจร → อ้อมเหนือ</div><div class="ord"><i class="m">เดิน</i>คนเถื่อน → จุดยึด</div>
+<div class="ord"><i class="a">ยิง</i>พรานธนู → ลูกสมุน</div><div class="ord"><i class="a">ยิง</i>โจรฮู้ด → ลูกสมุน</div><div class="ord"><i class="a">เวท</i>จอมเวท → นักรบกระดูก</div><div class="ord"><i class="w">รอ</i>อัศวินตัวที่ 2 ยังไม่ได้สั่ง</div>
+<div id="go">ส่งคำสั่ง (6 / 7)</div>
+<div id="ai"><b>ฝั่ง AI ได้ข้อความแบบนี้ แล้วตอบกลับ</b><br>{"turn":4,"you":"bone","see":[<br>&nbsp;{"id":"knight1","at":"D4",<br>&nbsp;&nbsp;"hp":120}, …]}<br>AI ตอบ: {"orders":[<br>&nbsp;{"unit":"minion2","move":"F3"},<br>&nbsp;{"unit":"xbow1",<br>&nbsp;&nbsp;"shoot":"knight1"}]}</div></div>
+<div class="pn" id="steps"><div><b>1 เลือกเผ่า</b>6 เผ่า จุดเด่นจุดอ่อนต่างกัน</div><div><b>2 จัดทัพ</b>ใช้แต้มซื้อทหาร + ยูนิตพิเศษ วางฝั่งตัวเอง</div><div class="now"><b>3 สั่งการ</b>สั่งทุกตัว: เดิน ตี ยิง ตั้งรับ สกิล</div><div><b>4 เดินพร้อมกัน</b>ทุกฝ่ายส่งแล้ว เกมเล่นผลให้ดูเป็น 3D</div><div><b>5 ชนะ</b>ยึดปราสาท หรือแต้มมากกว่าเมื่อครบ 30 ตา</div></div>`);
+  }
+}
+document.title = 'fonts'; await Promise.race([document.fonts.load('600 20px Kanit', 'กA'), new Promise(r => setTimeout(r, 4000))]); document.title = 'render'; R.render(sc, cam); window.READY = true;
+})().catch(e => { document.title = 'ERR ' + e.message; console.error(e); });
+</script></body></html>

@@ -5,6 +5,8 @@
 //   anims.glb        the moves we use from the Character Animations pack, RENAMED to the names the game code uses
 // Needs @gltf-transform/core@4 + functions@4: npm i them in a scratch folder, copy this file there and run it from there:
 //   node kaykit2_build.mjs <repo>/art/incoming/kaykit/adventurers_2.0 <repo>/art/incoming/kaykit/character_animations/Rig_Medium <repo>/art/tribe3d/people
+// AFTER every rebuild: node tools/art/kaykit_weapon_turn.js art/tribe3d/people/weapons.glb  (the raw bow is held string-outward and the raw crossbow points
+// sideways in the hand slots; that tool bakes the turn into the file every game loads)
 import { NodeIO } from '@gltf-transform/core';
 import { prune, dedup, resample, mergeDocuments, unpartition } from '@gltf-transform/functions';
 import fs from 'fs';

@@ -29,3 +29,13 @@ its own texture atlas. tribe3d uses `art/tribe3d/people/tools.glb` (axe, pickaxe
 # KayKit : City Builder Bits 1.0 (CC0) — from github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 (2026-11-21)
 `art/zcity/city/`: the pack's glTF folder unchanged (buildings A-H, roads, cars, props, `citybits_texture.png`), for the zombie
 city builder `zcity.html` (not built yet). Licence `License_city_builder_bits.txt`.
+
+# KayKit : Character Pack Skeletons 1.0 (CC0) — from github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 (commit 15b62b9, 2026-12-03, owner "โหลดเลย")
+`art/incoming/kaykit/skeletons_1.0/`: `characters/` (Skeleton_Warrior, Skeleton_Minion, Skeleton_Rogue, Skeleton_Mage .glb, each with its own 95 moves
+inside; same bone names as the adventurers plus IK helper bones, so the Rig_Medium moves play on them too), `assets/` (blade, axe, staff, crossbow,
+quiver, 4 shields, arrows as glTF), `contents.png`. glTF only, the FBX copies were left out. Licence `License_skeletons.txt`.
+
+# KayKit : Medieval Hexagon Pack 1.0 (CC0) — from github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 (commit 84fa4e9, 2026-12-03)
+`art/incoming/kaykit/medieval_hexagon/gltf/` unchanged (221 models: `tiles/` base, coast, rivers, roads; `buildings/` blue, green, red, yellow teams + neutral
+walls / bridges; `decoration/` nature + props), `contents_*.jpg`. Tiles are pointy-top hexes 2 wide (x) and 2.31 long (z), top at y = 0, water at -0.2.
+Licence `License_medieval_hexagon.txt`.
