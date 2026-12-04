@@ -15,6 +15,10 @@ const { chromium } = require('playwright');
     say(W + ' cowboy loads with Rig_Medium: ' + await pg.evaluate(() => document.querySelector('#name').textContent), true);
     await pg.click('#bot button:nth-child(3)'); await pg.waitForTimeout(450); await pg.screenshot({ path: `${out}/${W}_cowboy_shoot.png` });
     const inside2 = await pg.evaluate(() => [...document.querySelectorAll('button, label.b')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })); say(W + ' cowboy buttons fit on screen', inside2);
+    await pg.goto('http://localhost:8000/modelview.html?m=cavalry&t=' + Date.now()); await pg.waitForFunction(() => window.MV && MV.cur && MV.cur.getObjectByName('Cavalry_Body') && MV.mixer, null, { timeout: 30000 });
+    say(W + ' cavalry loads with own anims: ' + await pg.evaluate(() => document.querySelector('#name').textContent), true);
+    await pg.click('#bot button:nth-child(3)'); await pg.waitForTimeout(450); await pg.screenshot({ path: `${out}/${W}_cavalry_charge.png` });
+    const inside3 = await pg.evaluate(() => [...document.querySelectorAll('button, label.b')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })); say(W + ' cavalry buttons fit on screen', inside3);
     await pg.close(); }
   console.log(ok && !errs.length ? 'MODELVIEW OK' : 'MODELVIEW FAIL'); console.log(errs.length ? 'ERRORS:\n' + [...new Set(errs)].join('\n') : 'no errors'); await b.close();
 })();

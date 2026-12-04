@@ -21,9 +21,11 @@ button.on{background:#5a48d8;border-color:#b9a8ff}label.b{background:#2a5a4a;bor
 <script src="vendor/threejs/three.min.js?v=2"></script><script src="vendor/threejs/GLTFLoader.js?v=2"></script>
 <script>
 'use strict';
-const MODELS = { arc3: ['จอมเวทฮู้ด (รอบ 3)', 'art/tribe3d/people/Arcanist3.glb'], arc: ['จอมเวทหน้ากาก (รอบ 2)', 'art/tribe3d/people/Arcanist.glb'], mage: ['จอมเวท KayKit เดิม', 'art/tribe3d/people/Mage.glb'], cowboy: ['คาวบอยมือปืน', 'art/tribe3d/people/Cowboy.glb?v=3'], knight: ['อัศวิน KayKit', 'art/tribe3d/people/Knight.glb'],
+const MODELS = { arc3: ['จอมเวทฮู้ด (รอบ 3)', 'art/tribe3d/people/Arcanist3.glb'], arc: ['จอมเวทหน้ากาก (รอบ 2)', 'art/tribe3d/people/Arcanist.glb'], mage: ['จอมเวท KayKit เดิม', 'art/tribe3d/people/Mage.glb'], cowboy: ['คาวบอยมือปืน', 'art/tribe3d/people/Cowboy.glb?v=3'], cavalry: ['อัศวินทหารม้า', 'art/tribe3d/people/CavalryKnight.glb?v=1'], knight: ['อัศวิน KayKit', 'art/tribe3d/people/Knight.glb'],
   rogue: ['นักฆ่า KayKit', 'art/tribe3d/people/Rogue_Hooded.glb'], ranger: ['พราน KayKit', 'art/tribe3d/people/Ranger.glb'], barb: ['นักรบขวาน KayKit', 'art/tribe3d/people/Barbarian.glb'], gptk: ['อัศวิน GPT (สุริยคราส)', 'art/tribe3d/people/EclipseKnight.glb'] };
-const MOVES = [['ยืน', 'Idle', 1], ['วิ่ง', 'Running_A', 1], ['ยิงปืน', '1H_Ranged_Shoot', 0], ['กลิ้งหลบ', 'Q_Roll', 0], ['ร่ายเวท', 'Ranged_Magic_Summon', 0], ['ยิงเวท', 'Q_Spell_Simple_Shoot', 0], ['ฟัน', 'Melee_1H_Attack_Chop', 0], ['โดนตี', 'Hit_A', 0], ['ดีใจ', 'Cheer', 1], ['ล้ม', 'Death_A', 0]];
+const MOVES_KK = [['ยืน', 'Idle', 1], ['วิ่ง', 'Running_A', 1], ['ยิงปืน', '1H_Ranged_Shoot', 0], ['กลิ้งหลบ', 'Q_Roll', 0], ['ร่ายเวท', 'Ranged_Magic_Summon', 0], ['ยิงเวท', 'Q_Spell_Simple_Shoot', 0], ['ฟัน', 'Melee_1H_Attack_Chop', 0], ['โดนตี', 'Hit_A', 0], ['ดีใจ', 'Cheer', 1], ['ล้ม', 'Death_A', 0]];
+const TH_ANIM = { Idle: ['ยืน', 1], Gallop: ['ควบม้า', 1], Charge: ['พุ่งชาร์จ', 1], Attack: ['แทงทวน', 0], Hit: ['โดนตี', 0], Death: ['ล้ม', 0] };
+let MOVES = MOVES_KK, activeClips = [];
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search);
 const R = new THREE.WebGLRenderer({ antialias: true }); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; document.body.prepend(R.domElement);
 const S = new THREE.Scene(); S.background = new THREE.Color(0x8e9096); S.fog = new THREE.Fog(0x8e9096, 12, 26);
@@ -45,19 +47,29 @@ function fit() { R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.setSize(
   if ($('#bot')) $('#name').style.bottom = (($('#bot').offsetHeight || 56) + 4) + 'px'; }
 addEventListener('resize', fit); fit();
 function say(t) { $('#msg').textContent = t || ''; }
-function play(i) { moveI = i; if (!mixer) return; const [, cn, loop] = MOVES[i], c = clips.find(q => q.name === cn); if (!c) return; const a = mixer.clipAction(c); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true;
+function play(i) { if (i >= MOVES.length) i = 0; moveI = i; if (!mixer) return; const [, cn, loop] = MOVES[i], c = activeClips.find(q => q.name === cn); if (!c) return; const a = mixer.clipAction(c); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true;
   if (act && act !== a) { a.crossFadeFrom(act, .15, false); } a.play(); act = a; draw(); }
-mixerDone = () => { if (act && !MOVES[moveI][2] && MOVES[moveI][1] !== 'Death_A') play(0); };
+mixerDone = () => { if (act && MOVES[moveI] && !MOVES[moveI][2] && !/Death/i.test(MOVES[moveI][1])) play(0); };
 var mixerDone;
-function show(scene, name) {
+function show(scene, name, ownAnims) {
   if (cur) S.remove(cur); cur = scene; let bones = 0, tris = 0; const bb = new THREE.Box3();
   scene.traverse(o => { if (o.isBone) bones++; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; g.computeBoundingBox(); bb.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
   scene.updateMatrixWorld(true); const h = (bb.max.y - bb.min.y) || 2, k = 2.4 / h; scene.scale.multiplyScalar(k); scene.position.y -= bb.min.y * k; S.add(scene); V.y = 1.15;   /* every model is shown 2.4 tall, feet on the floor */
-  mixer = null; act = null; const rigged = !!scene.getObjectByName('hips') && !!scene.getObjectByName('upperarml');
-  if (rigged && clips.length) { mixer = new THREE.AnimationMixer(scene); mixer.addEventListener('finished', mixerDone); play(moveI); }
-  $('#name').textContent = name + ' · ' + Math.round(tris) + ' สามเหลี่ยม' + (rigged ? '' : bones ? ' · กระดูกไม่ใช่ชุด KayKit: ดูได้แต่เล่นท่าไม่ได้' : ' · ไม่มีกระดูก: ดูได้แต่เล่นท่าไม่ได้'); say(''); draw();
+  mixer = null; act = null;
+  const hasOwn = ownAnims && ownAnims.length > 0, rigged = !!scene.getObjectByName('hips') && !!scene.getObjectByName('upperarml');
+  if (hasOwn) {
+    activeClips = ownAnims;
+    const order = ['Idle', 'Gallop', 'Charge', 'Attack', 'Hit', 'Death'];
+    const sorted = [...ownAnims].sort((a, b) => (order.indexOf(a.name) + 99) % 100 - (order.indexOf(b.name) + 99) % 100);
+    MOVES = sorted.map(c => { const m = TH_ANIM[c.name]; return [m ? m[0] : c.name, c.name, m ? m[1] : (/Idle|Walk|Run|Gallop|Charge/i.test(c.name) ? 1 : 0)]; });
+    mixer = new THREE.AnimationMixer(scene); mixer.addEventListener('finished', mixerDone); play(0);
+  } else if (rigged && clips.length) {
+    activeClips = clips; MOVES = MOVES_KK;
+    mixer = new THREE.AnimationMixer(scene); mixer.addEventListener('finished', mixerDone); play(Math.min(moveI, MOVES.length - 1));
+  } else { activeClips = []; MOVES = MOVES_KK; }
+  $('#name').textContent = name + ' · ' + Math.round(tris) + ' สามเหลี่ยม' + (hasOwn ? ' · ' + bones + ' กระดูก (' + ownAnims.length + ' ท่าในตัว)' : rigged ? '' : bones ? ' · กระดูกไม่ใช่ชุด KayKit: ดูได้แต่เล่นท่าไม่ได้' : ' · ไม่มีกระดูก: ดูได้แต่เล่นท่าไม่ได้'); say(''); draw();
 }
-function load(k) { key = k; say('กำลังโหลด...'); ld.load(MODELS[k][1], g => show(g.scene, MODELS[k][0]), null, () => say('โหลดไม่สำเร็จ')); draw(); }
+function load(k) { key = k; say('กำลังโหลด...'); ld.load(MODELS[k][1], g => show(g.scene, MODELS[k][0], g.animations), null, () => say('โหลดไม่สำเร็จ')); draw(); }
 function draw() {
   $('#top').innerHTML = ''; for (const k in MODELS) { const b = document.createElement('button'); b.textContent = MODELS[k][0]; b.className = k === key ? 'on' : ''; b.onclick = () => load(k); $('#top').appendChild(b); }
   const l = document.createElement('label'); l.className = 'b'; l.textContent = 'เปิดไฟล์ .glb'; l.htmlFor = 'file'; $('#top').appendChild(l);
@@ -67,7 +79,7 @@ function draw() {
   const s = document.createElement('button'); s.textContent = V.spin ? 'หยุดหมุน' : 'หมุนเอง'; s.onclick = () => { V.spin = !V.spin; draw(); }; $('#bot').appendChild(s);
   $('#name').style.bottom = (($('#bot').offsetHeight || 56) + 4) + 'px';
 }
-$('#file').onchange = e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); key = ''; say('กำลังเปิดไฟล์...'); ld.load(u, g => { show(g.scene, f.name); URL.revokeObjectURL(u); }, null, () => say('เปิดไฟล์นี้ไม่ได้ (ต้องเป็น .glb)')); e.target.value = ''; };
+$('#file').onchange = e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); key = ''; say('กำลังเปิดไฟล์...'); ld.load(u, g => { show(g.scene, f.name, g.animations); URL.revokeObjectURL(u); }, null, () => say('เปิดไฟล์นี้ไม่ได้ (ต้องเป็น .glb)')); e.target.value = ''; };
 /* drag = turn, pinch / wheel = zoom */
 const PT = new Map(); let pinch = 0;
 R.domElement.addEventListener('pointerdown', e => { PT.set(e.pointerId, [e.clientX, e.clientY]); R.domElement.setPointerCapture(e.pointerId); V.spin = false; if (PT.size === 2) { const [a, b] = [...PT.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } draw(); });
