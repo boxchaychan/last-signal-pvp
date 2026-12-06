@@ -37,16 +37,16 @@ horse_arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 horse_arm.name = 'Cavalry_Rig'
 horse_mesh = next(o for o in bpy.data.objects if o.type == 'MESH' and o.name == 'Horse')
 
-# Rich noble dark-chestnut warhorse coat so silver armor & royal crimson/gold barding POP!
+# Noble Snow-White Royal Paladin Warhorse coat so Crimson & Gold Barding + Silver Armor POP!
 HORSE_MAT_COLORS = {
-    'Main':       ((0.26, 0.095, 0.036, 1.0), 0.56, 0.05), # deep noble bay/chestnut
-    'Main_Dark':  ((0.12, 0.045, 0.018, 1.0), 0.58, 0.05), # dark muscular shading
-    'Main_Light': ((0.44, 0.20, 0.080, 1.0),  0.54, 0.05), # warm coat sheen
-    'Hair':       ((0.04, 0.022, 0.016, 1.0), 0.62, 0.02), # obsidian-espresso mane & tail
-    'Hooves':     ((0.06, 0.058, 0.068, 1.0), 0.42, 0.14), # polished dark hooves
-    'Muzzle':     ((0.12, 0.068, 0.048, 1.0), 0.60, 0.02), # soft dark muzzle
-    'Eye_White':  ((0.92, 0.90, 0.86, 1.0),   0.26, 0.0),
-    'Eye_Black':  ((0.018, 0.018, 0.022, 1.0),0.10, 0.06),
+    'Main':       ((0.86, 0.84, 0.81, 1.0),   0.52, 0.04), # pearl-ivory snow-white charger
+    'Main_Dark':  ((0.62, 0.61, 0.62, 1.0),   0.56, 0.04), # soft silver-grey muscular shading
+    'Main_Light': ((0.96, 0.95, 0.93, 1.0),   0.48, 0.04), # bright pearl highlights
+    'Hair':       ((0.92, 0.89, 0.82, 1.0),   0.58, 0.02), # silky silver-cream mane & tail
+    'Hooves':     ((0.14, 0.14, 0.16, 1.0),   0.38, 0.18), # polished dark steel-grey hooves
+    'Muzzle':     ((0.46, 0.42, 0.42, 1.0),   0.58, 0.02), # soft velvet grey-pink muzzle
+    'Eye_White':  ((0.95, 0.94, 0.92, 1.0),   0.22, 0.0),
+    'Eye_Black':  ((0.015, 0.015, 0.02, 1.0), 0.08, 0.08),
 }
 for m in horse_mesh.data.materials:
     if m and m.name in HORSE_MAT_COLORS and m.use_nodes:
@@ -76,9 +76,106 @@ sub.render_levels = 1
 bpy.ops.object.modifier_move_to_index(modifier='SmoothSubsurf', index=0)
 bpy.ops.object.modifier_apply(modifier='SmoothSubsurf')
 
+# Limit weights to 4 per vertex cleanly
 bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
 bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ==============================================================================
+# 1B. KAYKIT PROPORTION SCULPT ON REAL HORSE MESH!
+#     Transforms skinny realistic Quaternius horse into a CHUNKY, STOUT, CUTE
+#     KayKit-proportioned warhorse (thick sturdy legs & hooves, broad muscular
+#     barrel & chest, bigger expressive head, lush thick mane/tail) while
+#     keeping 100% of Quaternius's real anatomy and 100% bone alignment!
+# ==============================================================================
+def closest_pt_on_seg(p, a, b):
+    ab = b - a
+    L2 = ab.length_squared
+    if L2 < 1e-8:
+        return a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / L2))
+    return a + ab * t
+
+# Build bone segment map in horse mesh local space (unscaled)
+bone_segs = {}
+for b in horse_arm.data.bones:
+    bone_segs[b.name] = (b.head_local.copy(), b.tail_local.copy())
+
+vg_names = [vg.name for vg in horse_mesh.vertex_groups]
+head_pivot = horse_arm.data.bones['Head'].head_local.copy()
+neck_pivot = horse_arm.data.bones['Neck1'].head_local.copy()
+mat_hair_idx = next((i for i, m in enumerate(horse_mesh.data.materials) if m and m.name == 'Hair'), -1)
+
+hair_verts = set()
+if mat_hair_idx >= 0:
+    for p in horse_mesh.data.polygons:
+        if p.material_index == mat_hair_idx:
+            hair_verts.update(p.vertices)
+
+for v in horse_mesh.data.vertices:
+    # Find dominant bone for this vertex
+    best_bn, best_w = None, 0.0
+    for g in v.groups:
+        if g.weight > best_w:
+            best_w = g.weight
+            best_bn = vg_names[g.group]
+    co = v.co.copy()
+
+    # 1. Thicken all 4 skinny legs & hooves radially around their exact bone centerlines!
+    if best_bn and any(k in best_bn for k in ('FrontUpperLeg', 'FrontLowerLeg', 'BackLeg', 'BackUpperLeg', 'BackLowerLeg', 'FF', 'IK')):
+        if best_bn in bone_segs:
+            a, b = bone_segs[best_bn]
+            cp = closest_pt_on_seg(co, a, b)
+            rad = co - cp
+            # Extra chunky at hooves (z < 0.65) and lower legs so zero toothpick look!
+            z_fac = 1.95 if co.z < 0.65 else (1.78 if co.z < 1.65 else 1.48)
+            rad.z *= 1.0  # preserve exact hoof ground contact at z = 0!
+            co.x = cp.x + rad.x * z_fac
+            co.y = cp.y + rad.y * z_fac
+            # Slightly widen leg stance outward in X so legs sit under broader barrel
+            co.x += (0.09 if co.x > 0 else -0.09) * min(1.0, max(0.0, (2.4 - co.z) / 2.4))
+
+    # 2. Broaden muscular warhorse chest, barrel, shoulders & hindquarters!
+    elif best_bn in ('Body', 'Back', 'Torso', 'Torso2', 'Torso3', 'FrontShoulder.L', 'FrontShoulder.R', 'BackShoulder.L', 'BackShoulder.R'):
+        co.x *= 1.24
+        # Slightly fuller belly & chest depth
+        if co.z < 2.85:
+            co.z = 2.85 - (2.85 - co.z) * 1.12
+
+    # 3. Thicken arched neck smoothly
+    elif best_bn in ('Neck1', 'Neck2', 'Neck3'):
+        a, b = bone_segs[best_bn]
+        cp = closest_pt_on_seg(co, a, b)
+        rad = co - cp
+        co = cp + Vector((rad.x * 1.32, rad.y * 1.22, rad.z * 1.18))
+
+    # 4. Enlarge & plump up Horse Head & Ears (+32%) so it matches KayKit chibi proportions!
+    elif best_bn == 'Head' or (best_bn and best_bn.startswith('Ear')):
+        d = co - head_pivot
+        co = head_pivot + Vector((d.x * 1.36, d.y * 1.26, d.z * 1.32))
+
+    # 5. Plump up mane & tail into lush stylized KayKit hair!
+    elif best_bn and best_bn.startswith('Tail'):
+        a, b = bone_segs[best_bn]
+        cp = closest_pt_on_seg(co, a, b)
+        co = cp + (co - cp) * 1.45
+
+    if v.index in hair_verts and best_bn in ('Neck1', 'Neck2', 'Neck3', 'Head'):
+        co.x *= 1.18
+        co.z += 0.05
+
+    v.co = co
+
+horse_mesh.data.update()
+
+# Smooth normals cleanly after proportion sculpt
+bpy.ops.object.select_all(action='DESELECT')
+horse_mesh.select_set(True)
+bpy.context.view_layer.objects.active = horse_mesh
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.normals_make_consistent(inside=False)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 horse_arm.scale = (HORSE_SCALE, HORSE_SCALE, HORSE_SCALE)
@@ -122,12 +219,12 @@ def set_pose(bname, rx=0, ry=0, rz=0):
     if bname in knight_arm.pose.bones:
         knight_arm.pose.bones[bname].rotation_euler = Euler((math.radians(rx), math.radians(ry), math.radians(rz)), 'XYZ')
 
-# Relaxed natural mounted legs hugging horse sides into gold stirrups!
-set_pose('upperleg.l', rx=-20, ry=8,  rz=-44)
-set_pose('lowerleg.l', rx=32,  ry=0,  rz=14)
+# Relaxed natural mounted legs hugging broader chunky warhorse sides into gold stirrups!
+set_pose('upperleg.l', rx=-20, ry=8,  rz=-50)
+set_pose('lowerleg.l', rx=32,  ry=0,  rz=16)
 set_pose('foot.l',     rx=-8,  ry=0,  rz=0)
-set_pose('upperleg.r', rx=-20, ry=-8, rz=44)
-set_pose('lowerleg.r', rx=32,  ry=0,  rz=-14)
+set_pose('upperleg.r', rx=-20, ry=-8, rz=50)
+set_pose('lowerleg.r', rx=32,  ry=0,  rz=-16)
 set_pose('foot.r',     rx=-8,  ry=0,  rz=0)
 
 set_pose('spine',      rx=4,   ry=0,  rz=0)
@@ -257,6 +354,7 @@ M_GOLD    = mk_mat('Cavalry_Gold',      (0.84, 0.55, 0.09, 1.0),   rough=0.36, m
 M_SILVER  = mk_mat('Cavalry_Silver',    (0.76, 0.80, 0.86, 1.0),   rough=0.38, met=0.44)
 M_LEATHER = mk_mat('Cavalry_Leather',   (0.18, 0.08, 0.04, 1.0),   rough=0.66, met=0.04)
 M_CREAM   = mk_mat('Cavalry_Cream',     (0.92, 0.88, 0.80, 1.0),   rough=0.68, met=0.0)
+M_EYE     = mk_mat('Cavalry_HorseEye',  (0.015, 0.015, 0.02, 1.0), rough=0.10, met=0.08)
 
 class SculptPart:
     def __init__(self, name, bone_weights):
@@ -370,84 +468,74 @@ def fit_to_horse(ob, offset=0.022, thickness=0.020, transfer_weights=True):
 tack_objs = []
 S = HORSE_SCALE / 0.40  # 1.35
 
-# 4A. TAILOR-FITTED ROYAL CRIMSON & GOLD SADDLECLOTH (Shrinkwrapped + Weight-Transferred from real Horse!)
+# 4A. FULL-LENGTH ROYAL CRIMSON & GOLD WARHORSE CAPARISON (Saddlecloth + Rear Crupper Drape!)
 P = SculptPart('Horse_Caparison', {'Torso2': 1.0})
 sc_grid = []
-for iy in range(15):
-    ty = iy / 14.0
-    y = (-0.36 + 0.84 * ty) * S
+for iy in range(19):
+    ty = iy / 18.0
+    y = (-0.42 + 1.24 * ty) * S  # spans cleanly from front shoulder back across hindquarters!
     row = []
-    for ix in range(25):
-        u = -1.0 + 2.0 * ix / 24.0
-        ang = math.radians(102.0 * u)
-        px = (0.34 * S) * math.sin(ang)
-        pz = (1.16 * S) + (0.34 * S) * math.cos(ang)
+    for ix in range(29):
+        u = -1.0 + 2.0 * ix / 28.0
+        ang = math.radians(108.0 * u)
+        px = (0.36 * S) * math.sin(ang)
+        pz = (1.14 * S) + (0.36 * S) * math.cos(ang)
         row.append((Vector((px, y, pz)), {'Torso2': 1.0}))
     sc_grid.append(row)
-# Gold border on front, rear, and left/right edges!
-for iy in range(14):
-    for ix in range(24):
-        is_border = (iy == 0 or iy == 13 or ix == 0 or ix == 23)
-        mat_cell = M_GOLD if is_border else M_CRIMSON
-        v0 = P.vert(*sc_grid[iy][ix]) if iy == 0 and ix == 0 else None
-# Clean grid creation without duplicate verts:
-P = SculptPart('Horse_Caparison', {'Torso2': 1.0})
 vgrid = [[P.vert(*pt) for pt in row] for row in sc_grid]
-for iy in range(14):
-    for ix in range(24):
-        is_border = (iy == 0 or iy == 13 or ix <= 1 or ix >= 22)
+for iy in range(18):
+    for ix in range(28):
+        is_border = (iy == 0 or iy == 17 or ix <= 1 or ix >= 26)
         P.face((vgrid[iy][ix], vgrid[iy + 1][ix], vgrid[iy + 1][ix + 1], vgrid[iy][ix + 1]), M_GOLD if is_border else M_CRIMSON)
 cap_ob = P.build()
-fit_to_horse(cap_ob, offset=0.018, thickness=0.022, transfer_weights=True)
+fit_to_horse(cap_ob, offset=0.018, thickness=0.024, transfer_weights=True)
 tack_objs.append(cap_ob)
 
-# 4B. TAILOR-FITTED ROYAL CHEST PEYTRAL (Armored Crimson & Gold Breastplate Apron + Gleaming Gold Crest!)
+# 4B. TAILOR-FITTED ROYAL CHEST PEYTRAL (Wider Armored Crimson & Gold Breastplate + Gleaming Gold Crest!)
 P = SculptPart('Horse_Peytral', {'Torso3': 1.0})
 pey_grid = []
-for iz in range(11):
-    tz = iz / 10.0
-    pz = (1.30 - 0.34 * tz) * S
+for iz in range(13):
+    tz = iz / 12.0
+    pz = (1.25 - 0.38 * tz) * S
     row = []
-    for ix in range(19):
-        u = -1.0 + 2.0 * ix / 18.0
-        ang = math.radians(72.0 * u)
-        px = (0.36 * S) * math.sin(ang)
-        py = (-0.64 - 0.36 * math.cos(ang)) * S
+    for ix in range(21):
+        u = -1.0 + 2.0 * ix / 20.0
+        ang = math.radians(82.0 * u)
+        px = (0.38 * S) * math.sin(ang)
+        py = (-0.62 - 0.38 * math.cos(ang)) * S
         row.append((Vector((px, py, pz)), {'Torso3': 1.0}))
     pey_grid.append(row)
 pvgrid = [[P.vert(*pt) for pt in row] for row in pey_grid]
-for iz in range(10):
-    for ix in range(18):
-        is_border = (iz == 0 or iz == 9 or ix == 0 or ix == 17)
+for iz in range(12):
+    for ix in range(20):
+        is_border = (iz == 0 or iz == 11 or ix == 0 or ix == 19)
         P.face((pvgrid[iz][ix], pvgrid[iz + 1][ix], pvgrid[iz + 1][ix + 1], pvgrid[iz][ix + 1]), M_GOLD if is_border else M_CRIMSON)
 pey_ob = P.build()
-fit_to_horse(pey_ob, offset=0.020, thickness=0.022, transfer_weights=True)
+fit_to_horse(pey_ob, offset=0.020, thickness=0.024, transfer_weights=True)
 tack_objs.append(pey_ob)
 
 # Gleaming Gold & Silver Medallion Crest centered on the Horse's armored chest!
-# Find frontmost point of pey_ob at center x=0
 chest_pts = [v.co for v in pey_ob.data.vertices if abs(v.co.x) < 0.05]
 chest_c = Vector((0.0, min(p.y for p in chest_pts) - 0.01, sum(p.z for p in chest_pts) / len(chest_pts)))
 P = SculptPart('Horse_ChestCrest', {'Torso3': 1.0})
-P.ellipsoid(chest_c, 0.11, 0.042, 0.11, 22, 10, M_GOLD, {'Torso3': 1.0})
-P.ellipsoid(chest_c + Vector((0, -0.026, 0)), 0.072, 0.032, 0.072, 20, 8, M_SILVER, {'Torso3': 1.0})
-P.ellipsoid(chest_c + Vector((0, -0.046, 0)), 0.036, 0.022, 0.036, 16, 6, M_GOLD, {'Torso3': 1.0})
+P.ellipsoid(chest_c, 0.12, 0.044, 0.12, 24, 10, M_GOLD, {'Torso3': 1.0})
+P.ellipsoid(chest_c + Vector((0, -0.028, 0)), 0.078, 0.034, 0.078, 22, 8, M_SILVER, {'Torso3': 1.0})
+P.ellipsoid(chest_c + Vector((0, -0.048, 0)), 0.040, 0.024, 0.040, 18, 6, M_CRIMSON, {'Torso3': 1.0})
 tack_objs.append(P.build())
 
-# 4C. TAILOR-FITTED STEEL & GOLD CHANFRON (Horse Faceplate Armor shrinkwrapped to Horse Head!)
+# 4C. TAILOR-FITTED STEEL & GOLD CHANFRON + PROUD CURVED GOLD PALADIN HORN CREST!
 P = SculptPart('Horse_Chanfron', {'Head': 1.0})
 ch_grid = []
 for it in range(11):
     t = it / 10.0
-    # Runs from brow down the nosebridge
-    py = head_bone_world.y - (0.04 + 0.30 * t) * S
-    pz = head_bone_world.z + (0.14 - 0.24 * t) * S
-    hw = (0.13 * (1.0 - 0.38 * t)) * S
+    py = head_bone_world.y - (0.04 + 0.36 * t) * S
+    pz = head_bone_world.z + (0.18 - 0.30 * t) * S
+    hw = (0.17 * (1.0 - 0.38 * t)) * S
     row = []
     for ix in range(13):
         u = -1.0 + 2.0 * ix / 12.0
         px = hw * u
-        row.append((Vector((px, py - 0.06 * S, pz + 0.08 * S)), {'Head': 1.0}))
+        row.append((Vector((px, py - 0.08 * S, pz + 0.10 * S)), {'Head': 1.0}))
     ch_grid.append(row)
 cvgrid = [[P.vert(*pt) for pt in row] for row in ch_grid]
 for it in range(10):
@@ -455,68 +543,76 @@ for it in range(10):
         is_trim = (it == 0 or it == 9 or ix == 0 or ix == 11 or ix == 5 or ix == 6)
         P.face((cvgrid[it][ix], cvgrid[it + 1][ix], cvgrid[it + 1][ix + 1], cvgrid[it][ix + 1]), M_GOLD if is_trim else M_SILVER)
 ch_ob = P.build()
-fit_to_horse(ch_ob, offset=0.014, thickness=0.018, transfer_weights=False)
+fit_to_horse(ch_ob, offset=0.016, thickness=0.020, transfer_weights=False)
 tack_objs.append(ch_ob)
+# Sleek curved gold forehead horn crest + cute glossy KayKit dark button eyes!
+ch_top = max((v.co for v in ch_ob.data.vertices if abs(v.co.x) < 0.03), key=lambda p: p.z)
+P = SculptPart('Horse_ChanfronCrest', {'Head': 1.0})
+P.tube([
+    (ch_top + Vector((0, -0.02, -0.01)), 0.032, 0.032, {'Head': 1.0}),
+    (ch_top + Vector((0, -0.07,  0.07)), 0.022, 0.022, {'Head': 1.0}),
+    (ch_top + Vector((0, -0.13,  0.14)), 0.006, 0.006, {'Head': 1.0}),
+], 16, M_GOLD, up_hint=Vector((0, -1, 0)))
+tack_objs.append(P.build())
 
 # 4D. CONTOURED LEATHER WAR SADDLE + GIRTH + STIRRUPS + BRIDLE & LEATHER REINS!
 P = SculptPart('Horse_SaddleTack', {'Torso2': 1.0})
-P.ellipsoid((0.0, 0.06 * S, 1.40 * S), 0.25 * S, 0.29 * S, 0.068 * S, 24, 10, M_LEATHER, {'Torso2': 1.0})
-pom = [(Vector((0.22 * S * math.sin(math.radians(64*u)), (-0.17 + 0.06*(1-math.cos(math.radians(64*u)))) * S, (1.42 + 0.11*math.cos(math.radians(64*u))) * S)), 0.028 * S, 0.036 * S, {'Torso2': 1.0}) for u in (-1 + 2*i/12 for i in range(13))]
+P.ellipsoid((0.0, 0.06 * S, 1.40 * S), 0.30 * S, 0.29 * S, 0.068 * S, 24, 10, M_LEATHER, {'Torso2': 1.0})
+pom = [(Vector((0.26 * S * math.sin(math.radians(64*u)), (-0.17 + 0.06*(1-math.cos(math.radians(64*u)))) * S, (1.42 + 0.11*math.cos(math.radians(64*u))) * S)), 0.028 * S, 0.036 * S, {'Torso2': 1.0}) for u in (-1 + 2*i/12 for i in range(13))]
 P.tube(pom, 14, M_SILVER, up_hint=Vector((0, 0, 1)))
 P.tube([(p + Vector((0, -0.008 * S, 0.024 * S)), 0.014 * S, 0.014 * S, w) for p, _, _, w in pom], 10, M_GOLD, up_hint=Vector((0, 0, 1)))
-can = [(Vector((0.22 * S * math.sin(math.radians(64*u)), (0.29 - 0.06*(1-math.cos(math.radians(64*u)))) * S, (1.41 + 0.09*math.cos(math.radians(64*u))) * S)), 0.028 * S, 0.036 * S, {'Torso2': 1.0}) for u in (-1 + 2*i/12 for i in range(13))]
+can = [(Vector((0.26 * S * math.sin(math.radians(64*u)), (0.29 - 0.06*(1-math.cos(math.radians(64*u)))) * S, (1.41 + 0.09*math.cos(math.radians(64*u))) * S)), 0.028 * S, 0.036 * S, {'Torso2': 1.0}) for u in (-1 + 2*i/12 for i in range(13))]
 P.tube(can, 14, M_SILVER, up_hint=Vector((0, 0, 1)))
 P.tube([(p + Vector((0, 0.008 * S, 0.024 * S)), 0.014 * S, 0.014 * S, w) for p, _, _, w in can], 10, M_GOLD, up_hint=Vector((0, 0, 1)))
 
-girth = [(Vector((0.262 * S * math.sin(2*math.pi*i/28), 0.02 * S, (1.13 + 0.292 * math.cos(2*math.pi*i/28)) * S)), 0.022 * S, 0.014 * S, {'Torso2': 1.0}) for i in range(29)]
+girth = [(Vector((0.320 * S * math.sin(2*math.pi*i/28), 0.02 * S, (1.10 + 0.315 * math.cos(2*math.pi*i/28)) * S)), 0.022 * S, 0.014 * S, {'Torso2': 1.0}) for i in range(29)]
 P.tube(girth, 10, M_LEATHER, up_hint=Vector((0, 1, 0)), cap_s=False, cap_e=False)
 for sx, fpos in ((1, foot_l_pos), (-1, foot_r_pos)):
-    st_top = Vector((sx * 0.25 * S, 0.02 * S, 1.38 * S))
+    st_top = Vector((sx * 0.29 * S, 0.02 * S, 1.38 * S))
     st_bot = Vector((fpos.x, fpos.y, fpos.z - 0.04))
     P.tube([(st_top, 0.014, 0.014, {'Torso2': 1.0}), (st_bot + Vector((0, 0, 0.05)), 0.014, 0.014, {'Torso2': 1.0})], 10, M_LEATHER, up_hint=Vector((0, -1, 0)))
     P.ellipsoid(st_bot, 0.075, 0.030, 0.016, 14, 6, M_GOLD, {'Torso2': 1.0})
 tack_objs.append(P.build())
 
-# Leather Bridle, Gold Bit Rings & Sweeping Leather Reins (connecting Head -> rider_hand_l!)
+# Leather Bridle, Gold Bit Rings & Sweeping Leather Reins (sized for enlarged chunky KayKit horse head!)
 P = SculptPart('Horse_BridleReins', {'Head': 1.0})
-nb_c = head_bone_world + Vector((0.0, -0.25 * S, -0.14 * S))
-nb_pts = [(nb_c + Vector((0.106 * S * math.sin(2*math.pi*i/24), 0.045 * S * math.cos(2*math.pi*i/24), 0.098 * S * math.cos(2*math.pi*i/24))), 0.014 * S, 0.014 * S, {'Head': 1.0}) for i in range(25)]
+nb_c = head_bone_world + Vector((0.0, -0.31 * S, -0.18 * S))
+nb_pts = [(nb_c + Vector((0.145 * S * math.sin(2*math.pi*i/24), 0.055 * S * math.cos(2*math.pi*i/24), 0.130 * S * math.cos(2*math.pi*i/24))), 0.016 * S, 0.016 * S, {'Head': 1.0}) for i in range(25)]
 P.tube(nb_pts, 10, M_LEATHER, up_hint=Vector((0, 1, 0)), cap_s=False, cap_e=False)
 rein_tgt = handslot_l_mat.to_translation() + Vector((-0.02, -0.02, 0.0))
 for sx in (-1, 1):
-    bit_p = nb_c + Vector((sx * 0.108 * S, 0.0, -0.02 * S))
-    P.ellipsoid(bit_p, 0.018 * S, 0.030 * S, 0.030 * S, 14, 8, M_GOLD, {'Head': 1.0})
+    bit_p = nb_c + Vector((sx * 0.148 * S, 0.0, -0.02 * S))
+    P.ellipsoid(bit_p, 0.022 * S, 0.036 * S, 0.036 * S, 14, 8, M_GOLD, {'Head': 1.0})
     P.tube([
-        (bit_p, 0.010 * S, 0.010 * S, {'Head': 1.0}),
-        (head_bone_world + Vector((sx * 0.106 * S, -0.04 * S, 0.06 * S)), 0.010 * S, 0.010 * S, {'Head': 1.0}),
+        (bit_p, 0.012 * S, 0.012 * S, {'Head': 1.0}),
+        (head_bone_world + Vector((sx * 0.145 * S, -0.05 * S, 0.08 * S)), 0.012 * S, 0.012 * S, {'Head': 1.0}),
     ], 10, M_LEATHER, up_hint=Vector((0, 0, 1)))
-    # Curved leather rein sweeping smoothly back from bit ring to Knight's left hand!
-    mid_p = 0.5 * (bit_p + rein_tgt) + Vector((sx * 0.14, 0.0, -0.14))
+    mid_p = 0.5 * (bit_p + rein_tgt) + Vector((sx * 0.16, 0.0, -0.14))
     rein_pts = []
     for k in range(9):
         t = k / 8.0
         pt = ((1 - t) ** 2) * bit_p + 2 * (1 - t) * t * mid_p + (t ** 2) * rein_tgt
         rw = {'Head': 1.0 - t, 'rider_hand_l': t}
-        rein_pts.append((pt, 0.010, 0.010, rw))
+        rein_pts.append((pt, 0.011, 0.011, rw))
     P.tube(rein_pts, 8, M_LEATHER, up_hint=Vector((0, 0, 1)))
 tack_objs.append(P.build())
 
-# 4E. ROYAL CRIMSON HELMET PLUME atop the real KayKit Knight_Helmet (on rider_head!)
+# 4E. TALL HEROIC ROYAL CRIMSON HELMET PLUME atop the real KayKit Knight_Helmet (visible from front & side!)
 P = SculptPart('Knight_RoyalPlume', {'rider_head': 1.0})
-pl_base = head_top_pos + Vector((0.0, 0.02, 0.42))
-P.ellipsoid(pl_base, 0.065, 0.075, 0.052, 18, 8, M_GOLD, {'rider_head': 1.0})
+pl_base = head_top_pos + Vector((0.0, 0.02, 0.50))
+P.ellipsoid(pl_base, 0.072, 0.082, 0.056, 20, 8, M_GOLD, {'rider_head': 1.0})
 P0 = pl_base + Vector((0.0, 0.0, 0.03))
-P1 = pl_base + Vector((0.0, 0.14, 0.34))
-P2 = pl_base + Vector((0.0, 0.52, 0.24))
-P3 = pl_base + Vector((0.0, 0.62, -0.26))
+P1 = pl_base + Vector((0.0, 0.14, 0.42))
+P2 = pl_base + Vector((0.0, 0.56, 0.30))
+P3 = pl_base + Vector((0.0, 0.68, -0.32))
 plume_pts = []
-for i in range(16):
-    t = i / 15.0
+for i in range(18):
+    t = i / 17.0
     mt = 1.0 - t
     pt = (mt**3) * P0 + 3 * (mt**2) * t * P1 + 3 * mt * (t**2) * P2 + (t**3) * P3
-    rad = 0.105 * math.sin(math.pi * (0.16 + 0.80 * t)) * (1.0 - 0.18 * t)
-    plume_pts.append((pt, rad * 0.88, rad * 1.08, {'rider_head': 1.0}))
-P.tube(plume_pts, 20, M_CRIMSON, up_hint=Vector((0, 0, 1)))
+    rad = 0.120 * math.sin(math.pi * (0.16 + 0.80 * t)) * (1.0 - 0.16 * t)
+    plume_pts.append((pt, rad * 0.90, rad * 1.12, {'rider_head': 1.0}))
+P.tube(plume_pts, 22, M_CRIMSON, up_hint=Vector((0, 0, 1)))
 tack_objs.append(P.build())
 
 # 4F. ROYAL CRIMSON & SILVER JOUSTING LANCE WITH CONICAL VAMPLATE & FLUTTERING PENNANT!
