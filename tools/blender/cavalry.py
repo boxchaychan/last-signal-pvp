@@ -351,9 +351,10 @@ def mk_mat(name, rgba, rough=0.55, met=0.10):
 
 M_CRIMSON = mk_mat('Cavalry_Crimson',   (0.42, 0.015, 0.015, 1.0), rough=0.62, met=0.02)
 M_GOLD    = mk_mat('Cavalry_Gold',      (0.84, 0.55, 0.09, 1.0),   rough=0.36, met=0.48)
-M_SILVER  = mk_mat('Cavalry_Silver',    (0.76, 0.80, 0.86, 1.0),   rough=0.38, met=0.44)
+M_SILVER  = mk_mat('Cavalry_Silver',    (0.76, 0.80, 0.86, 1.0),   rough=0.34, met=0.52)
+M_DARKSTL = mk_mat('Cavalry_DarkSteel', (0.28, 0.31, 0.36, 1.0),   rough=0.40, met=0.50)
 M_LEATHER = mk_mat('Cavalry_Leather',   (0.18, 0.08, 0.04, 1.0),   rough=0.66, met=0.04)
-M_CREAM   = mk_mat('Cavalry_Cream',     (0.92, 0.88, 0.80, 1.0),   rough=0.68, met=0.0)
+M_CREAM   = mk_mat('Cavalry_Cream',     (0.95, 0.91, 0.82, 1.0),   rough=0.58, met=0.02)
 M_EYE     = mk_mat('Cavalry_HorseEye',  (0.015, 0.015, 0.02, 1.0), rough=0.10, met=0.08)
 
 class SculptPart:
@@ -468,18 +469,18 @@ def fit_to_horse(ob, offset=0.022, thickness=0.020, transfer_weights=True):
 tack_objs = []
 S = HORSE_SCALE / 0.40  # 1.35
 
-# 4A. FULL-LENGTH ROYAL CRIMSON & GOLD WARHORSE CAPARISON (Saddlecloth + Rear Crupper Drape!)
+# 4A. FULL-LENGTH ROYAL CRIMSON & GOLD CAPARISON + STEEL CRUPPER RUMP ARMOR!
 P = SculptPart('Horse_Caparison', {'Torso2': 1.0})
 sc_grid = []
 for iy in range(19):
     ty = iy / 18.0
-    y = (-0.42 + 1.24 * ty) * S  # spans cleanly from front shoulder back across hindquarters!
+    y = (-0.42 + 1.28 * ty) * S
     row = []
     for ix in range(29):
         u = -1.0 + 2.0 * ix / 28.0
-        ang = math.radians(108.0 * u)
-        px = (0.36 * S) * math.sin(ang)
-        pz = (1.14 * S) + (0.36 * S) * math.cos(ang)
+        ang = math.radians(112.0 * u)
+        px = (0.38 * S) * math.sin(ang)
+        pz = (1.14 * S) + (0.38 * S) * math.cos(ang)
         row.append((Vector((px, y, pz)), {'Torso2': 1.0}))
     sc_grid.append(row)
 vgrid = [[P.vert(*pt) for pt in row] for row in sc_grid]
@@ -491,36 +492,114 @@ cap_ob = P.build()
 fit_to_horse(cap_ob, offset=0.018, thickness=0.024, transfer_weights=True)
 tack_objs.append(cap_ob)
 
-# 4B. TAILOR-FITTED ROYAL CHEST PEYTRAL (Wider Armored Crimson & Gold Breastplate + Gleaming Gold Crest!)
-P = SculptPart('Horse_Peytral', {'Torso3': 1.0})
-pey_grid = []
-for iz in range(13):
-    tz = iz / 12.0
-    pz = (1.25 - 0.38 * tz) * S
+# Gleaming Steel & Gold Crupper Plate Armor layered cleanly OVER the rear hindquarters of the caparison!
+P = SculptPart('Horse_CrupperArmor', {'Back': 1.0})
+cr_grid = []
+for iy in range(11):
+    ty = iy / 10.0
+    y = (0.28 + 0.56 * ty) * S
     row = []
     for ix in range(21):
         u = -1.0 + 2.0 * ix / 20.0
         ang = math.radians(82.0 * u)
-        px = (0.38 * S) * math.sin(ang)
-        py = (-0.62 - 0.38 * math.cos(ang)) * S
-        row.append((Vector((px, py, pz)), {'Torso3': 1.0}))
+        px = (0.40 * S) * math.sin(ang)
+        pz = (1.16 * S) + (0.40 * S) * math.cos(ang)
+        row.append((Vector((px, y, pz)), {'Back': 1.0}))
+    cr_grid.append(row)
+crv = [[P.vert(*pt) for pt in row] for row in cr_grid]
+for iy in range(10):
+    for ix in range(20):
+        is_trim = (iy == 0 or iy == 9 or ix == 0 or ix == 19 or iy == 5)
+        P.face((crv[iy][ix], crv[iy + 1][ix], crv[iy + 1][ix + 1], crv[iy][ix + 1]), M_GOLD if is_trim else M_SILVER)
+cr_ob = P.build()
+fit_to_horse(cr_ob, offset=0.044, thickness=0.022, transfer_weights=True)
+tack_objs.append(cr_ob)
+
+# 4B. HEAVY STEEL & GOLD CHEST PEYTRAL ARMOR + ROYAL CRIMSON APRON + GOLD CREST MEDALLION!
+P = SculptPart('Horse_Peytral', {'Torso2': 1.0})
+pey_grid = []
+for iz in range(13):
+    tz = iz / 12.0
+    pz = (1.26 - 0.42 * tz) * S
+    row = []
+    for ix in range(21):
+        u = -1.0 + 2.0 * ix / 20.0
+        ang = math.radians(88.0 * u)
+        px = (0.42 * S) * math.sin(ang)
+        py = (-0.60 - 0.42 * math.cos(ang)) * S
+        row.append((Vector((px, py, pz)), {'Torso2': 1.0}))
     pey_grid.append(row)
 pvgrid = [[P.vert(*pt) for pt in row] for row in pey_grid]
 for iz in range(12):
     for ix in range(20):
-        is_border = (iz == 0 or iz == 11 or ix == 0 or ix == 19)
-        P.face((pvgrid[iz][ix], pvgrid[iz + 1][ix], pvgrid[iz + 1][ix + 1], pvgrid[iz][ix + 1]), M_GOLD if is_border else M_CRIMSON)
+        if iz in (0, 6, 11) or ix in (0, 19):
+            mat_p = M_GOLD
+        elif iz < 6:
+            mat_p = M_SILVER
+        else:
+            mat_p = M_CRIMSON
+        P.face((pvgrid[iz][ix], pvgrid[iz + 1][ix], pvgrid[iz + 1][ix + 1], pvgrid[iz][ix + 1]), mat_p)
 pey_ob = P.build()
-fit_to_horse(pey_ob, offset=0.020, thickness=0.024, transfer_weights=True)
+fit_to_horse(pey_ob, offset=0.022, thickness=0.026, transfer_weights=False)
 tack_objs.append(pey_ob)
 
-# Gleaming Gold & Silver Medallion Crest centered on the Horse's armored chest!
+# Gleaming Gold & Silver Medallion Crest glued flush onto the exact center of the steel breastplate (Torso2)!
 chest_pts = [v.co for v in pey_ob.data.vertices if abs(v.co.x) < 0.05]
-chest_c = Vector((0.0, min(p.y for p in chest_pts) - 0.01, sum(p.z for p in chest_pts) / len(chest_pts)))
-P = SculptPart('Horse_ChestCrest', {'Torso3': 1.0})
-P.ellipsoid(chest_c, 0.12, 0.044, 0.12, 24, 10, M_GOLD, {'Torso3': 1.0})
-P.ellipsoid(chest_c + Vector((0, -0.028, 0)), 0.078, 0.034, 0.078, 22, 8, M_SILVER, {'Torso3': 1.0})
-P.ellipsoid(chest_c + Vector((0, -0.048, 0)), 0.040, 0.024, 0.040, 18, 6, M_CRIMSON, {'Torso3': 1.0})
+mid_z = sum(p.z for p in chest_pts) / len(chest_pts)
+mid_pts = [p for p in chest_pts if abs(p.z - mid_z) < 0.08] or chest_pts
+chest_c = Vector((0.0, sum(p.y for p in mid_pts) / len(mid_pts) - 0.015, mid_z))
+P = SculptPart('Horse_ChestCrest', {'Torso2': 1.0})
+P.ellipsoid(chest_c, 0.13, 0.048, 0.13, 24, 10, M_GOLD, {'Torso2': 1.0})
+P.ellipsoid(chest_c + Vector((0, -0.028, 0)), 0.084, 0.036, 0.084, 22, 8, M_SILVER, {'Torso2': 1.0})
+P.ellipsoid(chest_c + Vector((0, -0.048, 0)), 0.044, 0.024, 0.044, 18, 6, M_CRIMSON, {'Torso2': 1.0})
+tack_objs.append(P.build())
+
+# 4B2. FULL ARMORED STEEL & GOLD NECK CRINET (5 overlapping armor plates along the horse's arched neck!)
+P = SculptPart('Horse_NeckCrinet', {'Neck2': 1.0})
+n1_w = horse_arm.matrix_world @ horse_arm.data.bones['Neck1'].head_local
+n3_w = horse_arm.matrix_world @ horse_arm.data.bones['Neck3'].tail_local
+crn_grid = []
+for it in range(11):
+    t = it / 10.0
+    c_n = n1_w.lerp(n3_w, 0.12 + 0.78 * t)
+    rad_n = (0.34 - 0.09 * t) * S
+    row = []
+    for ix in range(17):
+        u = -1.0 + 2.0 * ix / 16.0
+        ang = math.radians(105.0 * u)
+        px = rad_n * math.sin(ang)
+        py = c_n.y + rad_n * 0.45 * math.cos(ang)
+        pz = c_n.z + rad_n * 0.85 * math.cos(ang)
+        row.append((Vector((px, py, pz)), {'Neck2': 1.0}))
+    crn_grid.append(row)
+cnv = [[P.vert(*pt) for pt in row] for row in crn_grid]
+for it in range(10):
+    for ix in range(16):
+        is_gold = (it % 2 == 0 or ix == 0 or ix == 15)
+        P.face((cnv[it][ix], cnv[it + 1][ix], cnv[it + 1][ix + 1], cnv[it][ix + 1]), M_GOLD if is_gold else M_SILVER)
+crn_ob = P.build()
+fit_to_horse(crn_ob, offset=0.018, thickness=0.022, transfer_weights=True)
+tack_objs.append(crn_ob)
+
+# 4B3. ARMORED STEEL & GOLD LEG GREAVES on all 4 chunky horse legs!
+P = SculptPart('Horse_LegGreaves', {'FrontLowerLeg.L': 1.0})
+for lbn in ('FrontLowerLeg.L', 'FrontLowerLeg.R', 'BackLowerLeg.L', 'BackLowerLeg.R'):
+    if lbn not in horse_arm.data.bones:
+        continue
+    b = horse_arm.data.bones[lbn]
+    h_w = horse_arm.matrix_world @ b.head_local
+    t_w = horse_arm.matrix_world @ b.tail_local
+    # Place sleek armored steel shin guard + gold top/bottom cuffs cleanly around lower leg!
+    p_top = h_w.lerp(t_w, 0.15)
+    p_mid = h_w.lerp(t_w, 0.50)
+    p_bot = h_w.lerp(t_w, 0.80)
+    # Offset slightly outward in X to match our KayKit leg widening (+0.09*HORSE_SCALE)
+    sx = 1.0 if h_w.x > 0 else -1.0
+    dx = Vector((sx * 0.045, 0.0, 0.0))
+    p_top += dx; p_mid += dx; p_bot += dx
+    P.tube([(p_top, 0.118, 0.122, {lbn: 1.0}), (p_mid, 0.105, 0.110, {lbn: 1.0}), (p_bot, 0.114, 0.118, {lbn: 1.0})], 18, M_SILVER, up_hint=Vector((0, -1, 0)))
+    P.ellipsoid(p_top, 0.126, 0.130, 0.032, 18, 6, M_GOLD, {lbn: 1.0})
+    P.ellipsoid(p_bot, 0.122, 0.126, 0.030, 18, 6, M_GOLD, {lbn: 1.0})
 tack_objs.append(P.build())
 
 # 4C. TAILOR-FITTED STEEL & GOLD CHANFRON + PROUD CURVED GOLD PALADIN HORN CREST!
@@ -597,22 +676,58 @@ for sx in (-1, 1):
     P.tube(rein_pts, 8, M_LEATHER, up_hint=Vector((0, 0, 1)))
 tack_objs.append(P.build())
 
-# 4E. TALL HEROIC ROYAL CRIMSON HELMET PLUME atop the real KayKit Knight_Helmet (visible from front & side!)
-P = SculptPart('Knight_RoyalPlume', {'rider_head': 1.0})
+# 4E. UPGRADED ROYAL COMMANDER KNIGHT ARMOR (Winged Gold-Crested Helm + Tall Plume + Heroic Layered Pauldrons + Chest Emblem!)
+P = SculptPart('Knight_RoyalArmorUpgrades', {'rider_head': 1.0})
 pl_base = head_top_pos + Vector((0.0, 0.02, 0.50))
-P.ellipsoid(pl_base, 0.072, 0.082, 0.056, 20, 8, M_GOLD, {'rider_head': 1.0})
+# Gold Crown Finial + Tall Sweeping Royal Crimson Plume
+P.ellipsoid(pl_base, 0.078, 0.088, 0.060, 20, 8, M_GOLD, {'rider_head': 1.0})
 P0 = pl_base + Vector((0.0, 0.0, 0.03))
-P1 = pl_base + Vector((0.0, 0.14, 0.42))
-P2 = pl_base + Vector((0.0, 0.56, 0.30))
-P3 = pl_base + Vector((0.0, 0.68, -0.32))
+P1 = pl_base + Vector((0.0, 0.15, 0.44))
+P2 = pl_base + Vector((0.0, 0.58, 0.32))
+P3 = pl_base + Vector((0.0, 0.70, -0.34))
 plume_pts = []
 for i in range(18):
     t = i / 17.0
     mt = 1.0 - t
     pt = (mt**3) * P0 + 3 * (mt**2) * t * P1 + 3 * mt * (t**2) * P2 + (t**3) * P3
-    rad = 0.120 * math.sin(math.pi * (0.16 + 0.80 * t)) * (1.0 - 0.16 * t)
+    rad = 0.125 * math.sin(math.pi * (0.16 + 0.80 * t)) * (1.0 - 0.16 * t)
     plume_pts.append((pt, rad * 0.90, rad * 1.12, {'rider_head': 1.0}))
 P.tube(plume_pts, 22, M_CRIMSON, up_hint=Vector((0, 0, 1)))
+
+# Twin Swept Gold-and-Ivory Winged Helm Crests on Left & Right of the KayKit Knight Helmet!
+helm_c = head_top_pos + Vector((0.0, 0.02, 0.24))
+for sx in (-1, 1):
+    P.ellipsoid(helm_c + Vector((sx * 0.44, 0.02, 0.0)), 0.055, 0.078, 0.078, 16, 8, M_GOLD, {'rider_head': 1.0})
+    for dz, dy, L, mat_f in (
+        ( 0.12, 0.02, 0.42, M_CREAM),
+        ( 0.03, 0.06, 0.36, M_CREAM),
+        (-0.05, 0.10, 0.29, M_CREAM),
+        (-0.13, 0.13, 0.22, M_GOLD),
+    ):
+        A0 = helm_c + Vector((sx * 0.43, 0.02 + dy * 0.3, dz * 0.35))
+        A1 = helm_c + Vector((sx * (0.46 + L * 0.45), 0.12 + dy * 0.8, dz * 0.85 + 0.14))
+        A2 = helm_c + Vector((sx * (0.44 + L * 0.92), 0.28 + dy * 1.3, dz + 0.22))
+        A3 = helm_c + Vector((sx * (0.42 + L),        0.40 + dy * 1.6, dz + 0.14))
+        f_pts = []
+        for i in range(9):
+            t = i / 8.0
+            mt = 1.0 - t
+            pt = (mt**3) * A0 + 3 * (mt**2) * t * A1 + 3 * mt * (t**2) * A2 + (t**3) * A3
+            f_pts.append((pt, 0.018 * math.sin(math.pi * (0.15 + 0.80 * t)) + 0.005, 0.048 * math.sin(math.pi * (0.18 + 0.78 * t)) + 0.008, {'rider_head': 1.0}))
+        P.tube(f_pts, 14, mat_f, up_hint=Vector((0, 0, 1)))
+
+# Heroic Layered Gold-Trimmed Heavy Cavalry Pauldrons (Shoulder Armor) on Left & Right Shoulders!
+for sx, abn in ((1, 'rider_arm_l'), (-1, 'rider_arm_r')):
+    sh_c = knight_posed_bones[abn][0] + Vector((sx * 0.08, 0.0, 0.05))
+    wp = {'rider_chest': 0.35, abn: 0.65}
+    P.ellipsoid(sh_c, 0.19, 0.20, 0.17, 22, 10, M_SILVER, wp)
+    P.ellipsoid(sh_c + Vector((sx * 0.03, 0.0, -0.09)), 0.20, 0.21, 0.045, 22, 6, M_GOLD, wp)
+    P.ellipsoid(sh_c + Vector((sx * 0.16, 0.0, 0.02)), 0.045, 0.068, 0.068, 16, 8, M_GOLD, wp)
+
+# Royal Gold Heraldic Chestplate Cross & Belt Buckle on Knight Torso!
+ch_pos = knight_posed_bones['rider_chest'][0] + Vector((0.0, -0.25, 0.05))
+P.tube([(ch_pos + Vector((0, 0, -0.10)), 0.024, 0.020, {'rider_chest': 1.0}), (ch_pos + Vector((0, 0, 0.12)), 0.024, 0.020, {'rider_chest': 1.0})], 14, M_GOLD, up_hint=Vector((0, -1, 0)))
+P.tube([(ch_pos + Vector((-0.09, 0, 0.04)), 0.022, 0.020, {'rider_chest': 1.0}), (ch_pos + Vector((0.09, 0, 0.04)), 0.022, 0.020, {'rider_chest': 1.0})], 14, M_GOLD, up_hint=Vector((0, 0, 1)))
 tack_objs.append(P.build())
 
 # 4F. ROYAL CRIMSON & SILVER JOUSTING LANCE WITH CONICAL VAMPLATE & FLUTTERING PENNANT!
