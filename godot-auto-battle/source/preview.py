@@ -73,6 +73,10 @@ for name in shots:
     x,z=frame['center']
     w,h=frame['view']
     studio(width,round(width*h/w),frame['width'],target=(x,-z,0),samples=samples)
+    yaw=Matrix.Rotation(frame.get('orbit',0),3,'Z')
+    center=V((x,-z,0))
+    scene.camera.location=center+yaw@(scene.camera.location-center)
+    scene.camera.rotation_euler.z=frame.get('orbit',0)
     bodies=pose_actors(frame)
     bodies.append(add_effects(frame))
     render(os.path.join(folder,name+'.png'))

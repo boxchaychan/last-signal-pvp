@@ -25,6 +25,15 @@ var portrait
 var status
 var commands
 var help_text
+const SKILLS = {"bastion":"โล่พิทักษ์", "wave":"คลื่นดาบ", "rain":"ฝนลูกศร",
+	"meteor":"ดาวเพลิง", "heal":"พรเยียวยา", "dash":"พุ่งทะลวง"}
+var recent = ["",""]
+var cast_time = [-10.,-10.]
+var feed
+var rows = []
+var mode
+var left_turn
+var right_turn
 var header
 var finished
 
@@ -96,6 +105,10 @@ func build(main):
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	status.add_theme_constant_override("outline_size",6)
 	status.add_theme_color_override("font_outline_color",INK)
+	feed = panel(self,Vector2.ZERO,Vector2(278,92),Color("0d1b30e6"),Color("e2c58480"))
+	for side in 2:
+		var row = label(feed,"",10,7+side*39,258,38,17,RED if side else BLUE)
+		rows.append(row)
 	editor = panel(self,Vector2.ZERO,Vector2(944,154))
 	label(editor,"จัดทัพ",15,8,107,32,18,GOLD)
 	for s in 2:
@@ -123,6 +136,12 @@ func build(main):
 	speed = button(commands,"1x",143,69,123,35,main.cycle_speed)
 	clip = button(commands,"ซ่อน UI  [C]",12,111,122,33,main.toggle_film,Color("24334a"),IVORY,16)
 	portrait = button(commands,"9:16  [V]",143,111,123,33,main.toggle_portrait,Color("24334a"),IVORY,16)
+	mode = button(self,"",0,0,172,42,main.toggle_detail,INK,GOLD,17)
+	left_turn = button(self,"Q",0,0,41,42,main.rotate_stage.bind(-1),INK,IVORY,17)
+	right_turn = button(self,"E",0,0,41,42,main.rotate_stage.bind(1),INK,IVORY,17)
+	left_turn.tooltip_text = "หมุนสวนไปทางซ้าย"
+	right_turn.tooltip_text = "หมุนสวนไปทางขวา"
+	mode.tooltip_text = "สลับสวน 3D กับฉากประหยัดเครื่อง"
 	finished = panel(self,Vector2.ZERO,Vector2(448,102))
 	label(finished,"",0,4,448,56,30,GOLD)
 	label(finished,"",0,56,448,36,16)
@@ -148,6 +167,21 @@ func refresh():
 	if finished.visible:
 		finished.get_child(0).text = ["รุ่งอรุณชนะ","สนธยาชนะ","เสมอ"][g.winner]
 		finished.get_child(1).text = "เวลา %.1f วินาที    /    ใช้สกิลรวม %d ครั้ง" % [g.elapsed,g.casts.reduce(func(a,b):return a+b,0)]
+	mode.text = "สวน 3D    [G]" if arena.detailed else "โหมดเบา    [G]"
+	left_turn.disabled = not arena.detailed
+	right_turn.disabled = not arena.detailed
+	# Only present the latest skill per house. Never label the battlefield.
+	if not arena.started:
+		recent.fill("")
+		cast_time.fill(-10.)
+	for e in g.effects:
+		if SKILLS.has(e.kind) and g.elapsed-e.time > cast_time[e.side]+.001:
+			cast_time[e.side] = g.elapsed-e.time
+			recent[e.side] = SKILLS[e.kind]
+	for side in 2:
+		rows[side].text = ("สนธยา" if side else "รุ่งอรุณ") + "   ·   " + (recent[side] if recent[side] != "" else "เตรียมสกิล")
+		rows[side].modulate.a = clampf(1.6-(g.elapsed-cast_time[side])*.55,.65,1.0)
+	feed.visible = arena.started and g.winner < 0 and cast_time.max() > -1
 	visible = not arena.film
 	editor.visible = not arena.started
 	layout()
@@ -159,12 +193,17 @@ func layout():
 	portrait.text = "16:9  [V]" if portrait_view else "9:16  [V]"
 	header.position = Vector2(mid-268,24 if portrait_view else 15)
 	status.position = Vector2(36,header.position.y)
+	mode.position = Vector2(view.x-244,header.position.y+8)
+	left_turn.position = mode.position-Vector2(47,0)
+	right_turn.position = mode.position+Vector2(178,0)
 	finished.position = Vector2(mid-224,100 if not portrait_view else 248)
 	editor.position = Vector2(mid-619,view.y-170)
 	commands.position = Vector2(mid+341,view.y-170)
+	feed.position = Vector2(21,view.y-108)
 	if arena.started:
 		commands.position.x = view.x-299
 	if portrait_view:
 		editor.position = Vector2(mid-472,view.y-407)
 		commands.position = Vector2(mid-139,view.y-203)
 		if arena.started: commands.position.y = view.y-182
+		feed.position = Vector2(mid-139,view.y-294)

@@ -3,6 +3,7 @@ const Battle = preload("res://battle.gd")
 const Knight = preload("res://knight.gd")
 const Console = preload("res://ui/console.gd")
 const Spells = preload("res://spells.gd")
+const Grove = preload("res://grove.gd")
 const ANGLE = 43.0
 const RATES = [1.0, 2.0, 0.5]
 
@@ -18,6 +19,12 @@ var focus = Vector2.ZERO
 var accumulator = 0.0
 var cam = Camera3D.new()
 var garden = ShaderMaterial.new()
+var grove = null
+var backdrop = null
+var sun = DirectionalLight3D.new()
+var detailed = true
+var orbit = 0.0
+var aim = 0.0
 var figures = []
 var models = []
 var shadow_mesh = Knight.contact_mesh()
@@ -44,6 +51,11 @@ func _ready():
 	var overlay = CanvasLayer.new()
 	add_child(overlay)
 	overlay.add_child(hud)
+	var options = OS.get_cmdline_user_args()
+	var device = RenderingServer.get_video_adapter_name().to_lower()
+	var software = "llvmpipe" in device or "swiftshader" in device or "softpipe" in device
+	var use_3d = "--3d" in options or (not software and "--lite" not in options)
+	set_detail(use_3d)
 	game.setup(teams)
 	hud.build(self)
 	deploy()
@@ -72,28 +84,70 @@ func build_set():
 	env.ambient_light_color = Color("cedbff")
 	env.ambient_light_energy = .86
 	cam.environment = env
-	# The set is rendered once in Cycles. A camera-parallel world-space plane
-	# keeps the same exact projection when panning or changing ortho size.
-	var backdrop = MeshInstance3D.new()
-	backdrop.mesh = QuadMesh.new()
-	backdrop.mesh.size = Vector2(36,24)
-	backdrop.rotation = cam.rotation
-	backdrop.position = -cam.basis.z*16
-	garden.shader = preload("res://shaders/garden.gdshader")
-	garden.set_shader_parameter("garden",preload("res://models/garden.webp"))
-	backdrop.material_override = garden
-	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(backdrop)
-	var sun = DirectionalLight3D.new()
 	add_child(sun)
 	sun.look_at(Vector3(.78,-1,.42))
 	sun.light_color = Color("fff0d6")
 	sun.light_energy = 1.65
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 62.0
+	sun.shadow_bias = .045
+	sun.shadow_normal_bias = .48
+	sun.shadow_opacity = .81
+	sun.shadow_blur = 1.5
 	var rim = DirectionalLight3D.new()
 	add_child(rim)
 	rim.look_at(Vector3(-.44,-.47,-1))
 	rim.light_color = Color("c4eaff")
 	rim.light_energy = .57
+	rim.light_cull_mask = 1
+
+func set_detail(enabled):
+	# Free the other mode's assets so a low-memory PC can stay on lite.
+	if enabled and grove == null:
+		grove = Grove.new()
+		if not grove.build():
+			grove.free()
+			grove = null
+			push_warning("Garden meshes unavailable, switching to the light set")
+			enabled = false
+		else:
+			add_child(grove)
+	detailed = enabled
+	if detailed:
+		if is_instance_valid(backdrop):
+			backdrop.free()
+			backdrop = null
+		garden.set_shader_parameter("garden",null)
+		grove.update_water(clock)
+	else:
+		if is_instance_valid(grove):
+			grove.free()
+			grove = null
+		aim = 0.0
+		orbit = 0.0
+		if not is_instance_valid(backdrop):
+			backdrop = MeshInstance3D.new()
+			backdrop.mesh = QuadMesh.new()
+			backdrop.mesh.size = Vector2(36,24)
+			backdrop.rotation_degrees.x = -ANGLE
+			backdrop.position = -backdrop.basis.z*16
+			garden.shader = preload("res://shaders/garden.gdshader")
+			garden.set_shader_parameter("garden",load("res://models/garden.webp"))
+			garden.set_shader_parameter("water_clock",clock)
+			backdrop.material_override = garden
+			backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(backdrop)
+	sun.shadow_enabled = detailed
+	for knight in figures: knight.set_shadows(detailed)
+	frame_camera(1.0)
+	if hud.arena != null: hud.refresh()
+
+func toggle_detail():
+	set_detail(not detailed)
+
+func rotate_stage(direction):
+	if detailed:
+		aim = clampf(aim + direction*deg_to_rad(6.0), -deg_to_rad(12.0), deg_to_rad(12.0))
 
 func total(s):
 	return teams[s].reduce(func(a,b): return a+b,0)
@@ -119,6 +173,7 @@ func deploy():
 		var knight = Knight.new()
 		add_child(knight)
 		knight.build(models[u.side][u.role],u,shadow_mesh)
+		knight.set_shadows(detailed)
 		figures.append(knight)
 	hud.refresh()
 	frame_camera(1)
@@ -136,6 +191,7 @@ func reset():
 	if not started: teams = Battle.DEFAULT.duplicate(true)
 	film = false
 	zoom = 1
+	aim = 0.0
 	manual = Vector2.ZERO
 	deploy()
 
@@ -200,6 +256,9 @@ func frame_camera(dt):
 	target += manual
 	var limit = Vector2(maxf(0,17.99-frame_width*.5),maxf(0,11.99-frame_width*.5/aspect)/Spells.SLOPE)
 	focus = focus.lerp(target,minf(1,dt*4)).clamp(-limit,limit)
+	orbit = lerpf(orbit,aim,minf(1,dt*6.5))
+	cam.rotation.y = orbit
+	fx.orbit = orbit
 	cam.size = frame_width
 	cam.position = Vector3(focus.x,0,focus.y)+cam.basis.z*38
 	fx.focus = focus
@@ -212,7 +271,8 @@ func advance(delta):
 	var dt = minf(delta,.13333) * (rate if started else 1.0)
 	if not hold:
 		clock += dt
-		garden.set_shader_parameter("water_clock",clock)
+		if detailed: grove.update_water(clock)
+		else: garden.set_shader_parameter("water_clock",clock)
 		if started and elapsed_end <= 1.18:
 			accumulator += dt
 			while accumulator >= Battle.STEP:
@@ -242,10 +302,14 @@ func _unhandled_input(event):
 			KEY_TAB: cycle_speed()
 			KEY_C: toggle_film()
 			KEY_V: toggle_portrait()
+			KEY_G: toggle_detail()
+			KEY_Q: rotate_stage(-1)
+			KEY_E: rotate_stage(1)
 			KEY_ESCAPE:
 				if film: toggle_film()
 				elif started and game.winner < 0: toggle()
 			KEY_0:
+				aim = 0.0
 				manual = Vector2.ZERO
 				zoom = 1.0
 			KEY_EQUAL,KEY_KP_ADD: zoom = minf(zoom*1.12,3.2)
@@ -259,5 +323,5 @@ func _unhandled_input(event):
 		if not event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			dragging = false
 		else:
-			manual -= event.relative / (fx.pixels*Vector2(1,Spells.SLOPE))
+			manual -= (event.relative / (fx.pixels*Vector2(1,Spells.SLOPE))).rotated(-orbit)
 			manual = manual.clamp(Vector2(-10,-5),Vector2(10,5))

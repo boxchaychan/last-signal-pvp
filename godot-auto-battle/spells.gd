@@ -4,6 +4,7 @@ extends Node2D
 var game
 var clock = 0.0
 var focus = Vector2.ZERO
+var orbit = 0.0
 var pixels = 1.0
 var center = Vector2.ZERO
 var film = false
@@ -18,7 +19,7 @@ var records = []
 var recording = false
 
 func screen(point, h=0.0):
-	return center + ((point-focus)*Vector2(1,SLOPE) - Vector2(0,RISE*h))*pixels
+	return center + ((point-focus).rotated(orbit)*Vector2(1,SLOPE) - Vector2(0,RISE*h))*pixels
 
 func stroke(points,color,width):
 	if recording:
@@ -109,7 +110,9 @@ func do_effect(e):
 				var q = g + Vector2.from_angle(i*2.4)*Vector2(1,SLOPE)*sqrt((i+1)/12.0)*r*.89
 				var v = Vector2(-.31 if e.side==0 else .31,-1)
 				q += v*(1-t)*r*2.24
-				line(q,q+v*r*.36,team,w*1.61)
+				line(q,q+v*r*.36,team,w*1.25)
+				var wing = v.orthogonal()*r*.039
+				stroke([q+v*r*.081+wing,q,q+v*r*.081-wing],GOLD,w*.89)
 				line(q,q+v*r*.25,WHITE,w*.75)
 				if t >= 1: disc(q,w*1.32,GOLD)
 		"meteor","heal","bastion":
@@ -127,11 +130,22 @@ func do_effect(e):
 				disc(point,w*1.56,Color(WHITE,opacity))
 			if fire:
 				var q = g - Vector2(-.17,1)*r*2.36*(1-f*f)
-				line(q,q+Vector2(-.2,-.49)*r,Color(FIRE,.51),w*5)
+				for i in 5:
+					var dir = Vector2(.17+sin(i*2.4)*.12,-.86+i*.09)
+					line(q+dir*r*.09,q+dir*r*.65,Color(FIRE,.36),w*(1.7+i*.44))
+				line(q,q+Vector2(.06,-.35)*r,Color(GOLD,.82),w*2)
 				flash(q,r*.29,GOLD)
 				for i in 8:
 					var spark_pos = q+Vector2(sin(i*7.72+f*5)*.16,-fposmod(i*.17+f,.61))*r
 					disc(spark_pos,w*(.57+i%3*.24),GOLD if i%2 else FIRE)
+			if e.kind == "bastion":
+				for i in 6:
+					var edge = g+Vector2.from_angle(i*TAU/6)*Vector2(1,SLOPE)*radius
+					var p = edge-Vector2(0,r*.14*f)
+					var unit = pixels*.187
+					var points = [Vector2(-.8,-.73),Vector2(0,-1),Vector2(.8,-.73),Vector2(.78,.3),Vector2(0,1),Vector2(-.78,.3),Vector2(-.8,-.73)]
+					for j in points.size(): points[j] = p+points[j]*unit
+					stroke(points,Color(team,opacity),w*1.3)
 			if heal:
 				line(a,b,Color(MINT,opacity*.67),w)
 				flash(a.lerp(b,sqrt(f)),r*.13,MINT)

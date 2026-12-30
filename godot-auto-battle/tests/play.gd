@@ -4,16 +4,43 @@ var app
 var failed = false
 var dest = ""
 var seen = {}
+var sequence = false
 
 func check(condition,what):
 	if not condition:
 		push_error("FAIL " + what)
 		failed = true
 
+# Optional geometry dump for offscreen validation, never needed for play.
+func dump_mesh(file,part):
+	var arrays = part.mesh.surface_get_arrays(0)
+	var v = arrays[Mesh.ARRAY_VERTEX]
+	var c = arrays[Mesh.ARRAY_COLOR]
+	var idx = arrays[Mesh.ARRAY_INDEX]
+	check(c != null and v.size()==c.size(), "vertex paint")
+	check(idx.size()%3==0,"indexed triangles")
+	file.store_32(v.size())
+	file.store_32(idx.size())
+	file.store_buffer(v.to_byte_array())
+	file.store_buffer(c.to_byte_array())
+	file.store_buffer(idx.to_byte_array())
+
+func dump_scene():
+	if dest == "" or not app.detailed: return
+	var file = FileAccess.open(dest.path_join("geometry.bin"),FileAccess.WRITE)
+	file.store_32(app.grove.get_child_count())
+	for tile in app.grove.get_children(): dump_mesh(file,tile)
+	for roster in app.models:
+		for scene in roster:
+			var body = scene.instantiate()
+			for key in ["BootL","BootR","Helm","Cuirass","Cape","SwordArm","OffArm"]:
+				dump_mesh(file,body.find_child(key,true,false))
+			body.free()
+
 func record(name):
 	if dest == "": return
 	var data = {"actors":[], "strokes":app.fx.snapshot(), "width":app.frame_width,
-		"center":[app.focus.x,app.focus.y],"time":app.game.elapsed,
+		"center":[app.focus.x,app.focus.y],"time":app.game.elapsed,"orbit":app.orbit, "clock":app.clock,
 		"view":[app.fx.center.x*2,app.fx.center.y*2]}
 	for u in app.game.units:
 		var figure = app.figures[u.id]
@@ -56,10 +83,11 @@ func run(main):
 	await get_tree().process_frame
 	print("View ",app.get_window().size," ",app.get_viewport().get_visible_rect())
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--sequence": sequence = true
 		if arg.begins_with("--preview-dir="): dest=arg.trim_prefix("--preview-dir=")
 	var h = app.hud
 	var g = app.game
-	for panel in [h.editor,h.commands,h.header,h.finished]: check_layout(panel)
+	for panel in [h.editor,h.commands,h.header,h.finished,h.feed]: check_layout(panel)
 	check(not h.editor.get_rect().intersects(h.commands.get_rect()), "landscape controls")
 	for screen in [Vector2i(540,960), Vector2i(1600,900), Vector2i(1024,768), Vector2i(1280,720)]:
 		app.get_window().size = screen
@@ -93,6 +121,11 @@ func run(main):
 	for i in 15: app.advance(.05)
 	push(h.start)
 	var stopped = g.elapsed
+	var initial = app.detailed
+	click_at(h.mode)
+	check(initial != app.detailed, "mode button")
+	push(h.mode)
+	check(initial == app.detailed and g.elapsed == stopped and app.hold, "mode changes preserve simulation")
 	app.advance(.12)
 	check(app.hold and is_equal_approx(stopped,g.elapsed),"pause")
 	push(h.start)
@@ -114,6 +147,28 @@ func run(main):
 	var drawn = app.fx.screen(Vector2(3.2,1.8),.6)
 	print("Projection: ",model_coord," / ",drawn)
 	check(model_coord.distance_to(drawn)<.12,"projection agreement")
+	var was_detailed = app.detailed
+	if was_detailed:
+		check(app.grove.get_child_count()==11 and app.backdrop==null,"real geometry")
+		check(app.sun.shadow_enabled and app.grove.triangles > 500000,"shadows and set")
+		print("Stage ",app.grove.vertices," vertices ",app.grove.triangles," triangles")
+		dump_scene()
+		app.rotate_stage(2)
+		app.frame_camera(1)
+		check(absf(rad_to_deg(app.orbit)-12.0)<.01,"right orbit stop")
+		check(app.cam.unproject_position(sample).distance_to(app.fx.screen(Vector2(3.2,1.8),.6))<.12,"turned projection")
+		record("orbit")
+		app.rotate_stage(-4)
+		app.zoom=1.42
+		app.frame_camera(1)
+		check(absf(rad_to_deg(app.orbit)+12.0)<.01,"left orbit stop")
+		check(app.cam.unproject_position(sample).distance_to(app.fx.screen(Vector2(3.2,1.8),.6))<.12,"zoomed projection")
+		record("close")
+		app.zoom = 1
+		app.aim = 0
+		app.frame_camera(1)
+	else:
+		check(app.grove==null and is_instance_valid(app.backdrop) and not app.sun.shadow_enabled,"lightweight scene")
 	record("deploy")
 	app.toggle()
 	var start = Time.get_ticks_usec()
@@ -121,12 +176,15 @@ func run(main):
 		app.advance(1./60.)
 		for effect in g.effects:
 			seen[effect.kind] = true
+		if sequence and i < 420 and i % 2 == 0:
+			record("scene_%04d" % (i / 2))
 		if dest != "" and i in [162,245,291,321,446,486,578]:
 			record("fight"+str(i))
 		if g.winner >= 0: break
 	print("Battle ",g.elapsed," s, headless CPU ",(Time.get_ticks_usec()-start)/1000.0," ms, winner ",g.winner," alive ",g.alive," casts ",g.casts)
 	for kind in ["bastion","wave","rain","meteor","heal","dash","fall","hit","flare"]:
 		check(seen.has(kind),"effect "+kind)
+	check(h.recent[0] != "" and h.recent[1] != "","skill labels")
 	check(g.winner>=0 and g.casts.min()>0 and g.healed.min()>0 and g.blocked.min()>0,"combat")
 	for i in 16: app.advance(.1)
 	app.toggle_film()
@@ -146,5 +204,16 @@ func run(main):
 	event.keycode = KEY_R
 	app.get_viewport().push_input(event,true)
 	check(not app.film and not app.started,"R input")
+	if "--stress" in OS.get_cmdline_user_args():
+		app.teams = [[3,3,3,3,3,3],[3,3,3,3,3,3]]
+		app.deploy()
+		app.toggle()
+		var t0 = Time.get_ticks_usec()
+		for frame in 4600:
+			app.advance(1./60.)
+			if g.winner >= 0: break
+		print("STRESS 18v18 ",g.elapsed,"s CPU ", (Time.get_ticks_usec()-t0)/1000., "ms, casts ",g.casts," winner ",g.winner)
+		check(g.units.size()==36 and g.winner >= 0 and g.casts.min()>0,"18v18")
+		app.reset()
 	print("SMOKE ", "FAILED" if failed else "PASSED")
 	get_tree().quit(1 if failed else 0)

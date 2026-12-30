@@ -29,6 +29,13 @@ func build(scene, soldier, shadow_mesh):
 	scale_factor *= [1.06,1.0,.95,1.0,.96,.94][soldier.role]
 	pose(soldier,0.0,1.0)
 
+func set_shadows(enabled):
+	for part in parts.values():
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A smaller grounding shadow keeps the boots readable on grass and stones.
+	shade.mesh.size = Vector2(1.17,.97) if enabled else Vector2(1.93,1.53)
+	shade.position = Vector3(.15,.067,.09) if enabled else Vector3(.29,.006,.16)
+
 static func contact_mesh():
 	var mesh = QuadMesh.new()
 	mesh.size = Vector2(1.93,1.53)
